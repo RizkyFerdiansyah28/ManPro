@@ -16,10 +16,10 @@ final readonly class InvoiceSourceSnapshot
         public ?string $existingInvoiceId,
     ) {}
 
-    public function eligibility(string $month, string $at): InvoiceEligibilityInput
+    public function eligibility(string $month, string $at, string $policy = InvoiceCalculator::POLICY_VERSION): InvoiceEligibilityInput
     {
         return new InvoiceEligibilityInput($this->elderlyId, $this->currentFamilyId, $this->residentActive,
-            $month, $at, InvoiceCalculator::POLICY_VERSION, $this->existingInvoiceId,
+            $month, $at, $policy, $this->existingInvoiceId,
             $this->enrollments, $this->periods, $this->actions);
     }
 }

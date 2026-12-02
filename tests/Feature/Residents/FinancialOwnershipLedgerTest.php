@@ -3,9 +3,11 @@
 namespace Tests\Feature\Residents;
 
 use App\Models\Elderly;
+use App\Models\ServiceClass;
 use App\Services\FinancialOwnershipLedgerService;
 use App\Services\ResidentService;
 use Carbon\CarbonImmutable;
+use Database\Seeders\ServiceClassSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use PDOException;
@@ -108,6 +110,32 @@ class FinancialOwnershipLedgerTest extends FinancialOwnershipFeatureTestCase
         $this->transfer($p['admin'], $resident, $p['next']);
         $this->assertSame(0, DB::table('financial_ownership_periods')->where('elderly_id', $resident->id)->count());
         $this->assertFalse(config('financial_ownership.enabled'));
+    }
+
+    public function test_new_onboarding_requires_paid_package_without_blocking_legacy_enrollment(): void
+    {
+        $p = $this->people();
+        $new = $this->resident($p);
+        config(['financial_ownership.enabled' => false]);
+        $legacy = $this->resident($p);
+        config(['financial_ownership.enabled' => true]);
+
+        $this->seed(ServiceClassSeeder::class);
+        $class = ServiceClass::where('code', 'vip')->sole();
+        $class->update(['monthly_price' => '3100000.00']);
+        $enroll = ['service_class_id' => $class->id, 'confirm_start' => true];
+        $this->actingAs($p['admin']);
+
+        $this->get(route('admin.residents.enrollments.create', $new))
+            ->assertRedirectToRoute('admin.residents.initial-package', $new);
+        $this->post(route('admin.residents.enrollments.store', $new), $enroll)
+            ->assertSessionHasErrors(['service_class_id' => 'Konfirmasi paket awal dan lunasi tagihan pertama sebelum enrollment diaktifkan.']);
+        $this->assertFalse($new->serviceEnrollments()->exists());
+
+        $this->post(route('admin.residents.enrollments.store', $legacy), $enroll)
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('admin.residents.operations', $legacy);
+        $this->assertSame('3100000.00', $legacy->activeServiceEnrollment()->sole()->monthly_price);
     }
 
     public function test_timestamp_uses_fresh_database_clock_even_when_php_clock_and_input_are_frozen(): void

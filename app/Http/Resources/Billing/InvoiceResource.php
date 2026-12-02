@@ -18,7 +18,9 @@ class InvoiceResource extends JsonResource
     {
         $r = $this->resource;
         $managed = $r['billing_schema_version'] === 1;
+        $package = $r['initial_service_package_id'] ?? null;
         if (($r['billing_schema_version'] !== null && ! $managed)
+            || ($managed && (($r['service_enrollment_id'] === null) === ($package === null)))
             || ($managed && (! $r['revision_id'] || $r['revision_id'] !== $r['current_revision_id']
                 || $r['revision_amount'] !== $r['amount'] || ! $r['bill_to_family_id'] || ! $r['financial_ownership_period_id']))) {
             throw new InvoiceHttpException('broken_graph');
@@ -27,9 +29,12 @@ class InvoiceResource extends JsonResource
             'resident' => ['id' => $r['elderly_id'], 'name_current' => $r['resident_name_current']],
             'amount' => $r['amount'], 'currency' => $r['currency'], 'status' => $r['status'],
             'due_date' => $r['due_date'], 'grace_period_ends_on' => $r['grace_period_ends_on'],
-            'record_kind' => $managed ? 'managed_v1' : 'legacy',
+            'record_kind' => $package !== null ? 'onboarding_v2' : ($managed ? 'managed_v1' : 'legacy'),
             'detail_url' => route('admin.billing.invoices.show', $r['id'], absolute: false)];
         if ($this->detail) {
+            if ($package !== null) {
+                $result['initial_service_package_id'] = $package;
+            }
             $result += ['financial_owner' => $managed ? ['id' => $r['bill_to_family_id'], 'name_current' => $r['owner_name_current']] : null,
                 'ownership_period_id' => $managed ? $r['financial_ownership_period_id'] : null,
                 'service_enrollment_id' => $r['service_enrollment_id'],

@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createCameraPlayback } from '../../utils/cameraPlayback';
 import Button from '../ui/Button';
 import StatusBadge from '../ui/StatusBadge';
+import CameraSimulationPlayer from './CameraSimulationPlayer';
 import MonitoringSection from './MonitoringSection';
 
 const statuses = {
@@ -27,7 +28,7 @@ export default function CameraMonitor({ cameras = [] }) {
     const camera = cameras.find((option) => option.id === cameraId);
 
     return (
-        <MonitoringSection title="Monitoring kamera demo" description="Pilih kamera untuk menandai kamar yang sedang didemokan. Video berasal dari webcam perangkat ini atau MP4 lokal dan hanya diputar di browser.">
+        <MonitoringSection title="Monitoring kamera demo" description="Pilih kamar untuk memantau klip simulasi yang disimpan Admin.">
             {cameras.length === 0 ? (
                 <p className="ui-monitoring-copy">Belum ada kamera terdaftar. Admin dapat mendaftarkan kamera pada kamar untuk memulai demo.</p>
             ) : (
@@ -41,7 +42,11 @@ export default function CameraMonitor({ cameras = [] }) {
                             ))}
                         </select>
                     </div>
-                    {camera && <CameraPreview key={`${camera.id}:${camera.room.id}`} />}
+                    {camera && <div key={`${camera.id}:${camera.room.id}`} className="space-y-4">
+                        <CameraSimulationPlayer refreshPath={`/monitoring/cameras/${camera.id}/simulation`}
+                            mediaPath={`/monitoring/cameras/${camera.id}/simulation/media`} />
+                        <details><summary className="cursor-pointer text-sm">Demo perangkat ini</summary><CameraPreview /></details>
+                    </div>}
                 </div>
             )}
         </MonitoringSection>

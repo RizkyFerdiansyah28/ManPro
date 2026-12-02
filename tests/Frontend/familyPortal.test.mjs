@@ -49,6 +49,43 @@ function service(state = 'staying', code = 'vip') {
 function resident(overrides = {}) { return { id, name: long, birth_date: '1950-01-02', age: 73, is_active: true, service: service(), ...overrides }; }
 const page = (data = [], overrides = {}) => ({ data, total: data.length, current_page: 1, last_page: 1, prev_page_url: null, next_page_url: null, ...overrides });
 const filters = { search: '', status: '', per_page: 15 };
+test('detail paket awal menampilkan tagihan Lunas dan aktivasi secara terpisah', async () => {
+    const initial_package = {
+        service_class: 'VIP', monthly_price: '123456.00', planned_start_on: '2026-11-25', period_ends_on: '2026-11-30',
+        activation_status: 'awaiting_activation',
+        invoice: { id: second, amount: '24691.20', status: 'paid', due_date: '2026-12-01', grace_period_ends_on: '2026-12-04' },
+    };
+    const source = { as_of: instant, resident: resident({ initial_package, service: service('none') }) };
+    const html = await render('Show', source);
+    assert.match(text(html), /Paket awal dan tagihan pertama.*VIP.*Rp 123\.456,00.*Rp 24\.691,20.*Lunas — Menunggu Aktivasi/);
+    assert.match(html, new RegExp('/keluarga/tagihan/' + second));
+    assert.doesNotMatch(html, /\/admin\/billing\/invoices|financial_ownership_period_id/);
+    const bare = await render('Show', { ...source, resident: resident({ service: service('none') }) });
+    assert.doesNotMatch(text(bare), /Paket awal dan tagihan pertama/);
+});
+test('progres onboarding berasal dari tagihan, pengajuan, enrollment, dan penempatan terkini', async () => {
+    for (const [invoiceStatus, payment, activation, state, label] of [
+        ['unpaid', null, 'awaiting_payment', 'none', 'Menunggu Pembayaran'],
+        ['unpaid', 'pending', 'awaiting_payment', 'none', 'Menunggu Konfirmasi Admin'],
+        ['unpaid', 'rejected', 'awaiting_payment', 'none', 'Pembayaran Ditolak'],
+        ['paid', 'verified', 'awaiting_activation', 'none', 'Lunas — Menunggu Aktivasi'],
+        ['paid', 'verified', 'activated', 'enrollment_only', 'Menunggu Penempatan Kamar'],
+        ['paid', 'verified', 'activated', 'staying', 'Layanan Aktif'],
+        ['paid', 'verified', 'activated', 'none', 'Layanan tidak aktif'],
+        ['cancelled', 'rejected', 'needs_review', 'none', 'Perlu review Admin'],
+    ]) {
+        const initial_package = {
+            service_class: 'VIP', monthly_price: '123456.00', planned_start_on: '2026-11-25', period_ends_on: '2026-11-30',
+            activation_status: activation, latest_payment_status: payment,
+            invoice: { id: second, amount: '24691.20', status: invoiceStatus, due_date: '2026-12-01', grace_period_ends_on: '2026-12-04' },
+        };
+        const html = await render('Show', { as_of: instant, resident: resident({ initial_package, service: service(state) }) });
+        assert.match(text(html), new RegExp('Progres layanan ' + label));
+        assert.equal(html.includes('UJI-01'), state === 'staying');
+        assert.equal(html.includes('melihat alasan penolakan'), invoiceStatus === 'unpaid' && payment === 'rejected');
+        assert.doesNotMatch(html, /href="[^"]*(?:cctv|gait)|<video\b/i);
+    }
+});
 const summary = { residents: 6, active_residents: 4, staying: 3, enrolled: 5, needs_review: 1, without_service: 0 };
 function props(name) {
     if (name === 'Dashboard') return { summary, residents: [resident()], as_of: instant };
@@ -76,6 +113,14 @@ for (const name of ['Dashboard', 'Index', 'Show']) {
         assert.match(text(html), /WIB/);
     });
 }
+
+test('detail Keluarga mengarahkan status pembayaran ke daftar Tagihan tanpa menebak status per lansia', async () => {
+    const html = await render('Show', { ...props('Show'), resident: resident({ service: service('none') }) });
+    assert.match(html, /href="\/keluarga\/tagihan"[^>]*>Lihat tagihan<\/a>/);
+    assert.match(text(html), /periksa status pembayaran|memeriksa status pembayaran/);
+    assert.match(text(html), /Belum ada layanan yang berlaku/);
+    assert.doesNotMatch(text(html), /\bLunas\b|\bUnpaid\b|Menunggu pembayaran/);
+});
 test('dashboard mendahulukan lansia; kelima angka berasal dari summary, bukan panjang preview', async () => {
     const value = { summary: { residents: 41, active_residents: 31, staying: 21, enrolled: 22, needs_review: 11 }, residents: [resident()], as_of: instant };
     const html = await render('Dashboard', value);
@@ -220,6 +265,52 @@ test('flag katalog yang tidak tersedia tidak disimpulkan sebagai tidak tercantum
     const html = await render('Benefits', { catalog: {} });
     assert.equal((html.match(/>Ketentuan belum tersedia<\/span>/g) ?? []).length, 6);
     assert.doesNotMatch(html, />Tidak tercantum dalam kelas<\/span>/);
+});
+test('detail menampilkan keputusan entitlement server dan tautan Tagihan per lansia', async () => {
+    const entitlement = { as_of: instant, benefits: {
+        instant_verified_emergency: { status: 'unavailable', reason: 'Notifikasi belum tersedia di portal.' },
+        verified_incident_summary: { status: 'allowed', reason: 'Sumber terverifikasi pada fixture.' },
+        monthly_gait_report: { status: 'payment_restricted', reason: 'Tagihan lansia ini lewat tenggang.' },
+        weekly_gait_report: { status: 'needs_review', reason: 'Informasi tagihan perlu diperiksa.' },
+        daily_gait_report: { status: 'not_in_class', reason: 'Tidak termasuk paket layanan.' },
+        family_live_cctv: { status: 'constructor' },
+    } };
+    const first = await render('Show', { resident: resident({ service: service('staying', 'class_2'), entitlement }), as_of: instant });
+    assert.match(text(first), /Notifikasi keluarga setelah verifikasi Belum tersedia Notifikasi belum tersedia di portal\./);
+    assert.match(text(first), /Riwayat insiden terverifikasi Tersedia/);
+    assert.match(text(first), /Rekap gait bulanan Dibatasi karena tunggakan Tagihan lansia ini lewat tenggang\./);
+    assert.match(text(first), /Rekap gait mingguan Perlu pemeriksaan/);
+    assert.match(text(first), /Laporan gait harian Tidak termasuk paket/);
+    assert.match(text(first), /Live CCTV keluarga Perlu pemeriksaan/);
+    assert.match(first, /href="\/keluarga\/tagihan"[^>]*>Lihat Tagihan untuk menyelesaikan tunggakan<\/a>/);
+    assert.doesNotMatch(first, /<video\b|href="[^"]*\/(?:cctv|gait|notifications)/i);
+    const other = await render('Show', { resident: resident({ id: second, entitlement: { as_of: instant, benefits: {
+        monthly_gait_report: { status: 'unavailable', reason: 'Belum tersedia di portal.' },
+    } } }), as_of: instant });
+    assert.doesNotMatch(other, /Dibatasi karena tunggakan|menyelesaikan tunggakan/);
+    assert.match(text(other), /Rekap gait bulanan Belum tersedia/);
+});
+test('detail menampilkan MP4 simulasi dari URL privat lansia yang sama setelah entitlement mengizinkan', async () => {
+    const privatePath = `/keluarga/residents/${id}/camera/${second}/media`;
+    const renderCamera = (status, path = privatePath, kind = 'simulation_mp4') => render('Show', { as_of: instant, resident: resident({
+        camera: { kind, media_path: path },
+        entitlement: { benefits: { family_live_cctv: { status } } },
+    }) });
+    const html = await renderCamera('allowed');
+    const video = html.match(/<video\b[^>]*>/)[0];
+    assert.match(video, /\bautoPlay=""|\bautoplay=""/i);
+    assert.match(video, /\bmuted=""/);
+    assert.match(video, /\bloop=""/);
+    assert.doesNotMatch(video, /\bcontrols=/);
+    assert.match(text(html), /Layar penuh/);
+    assert.ok(html.includes(`src="${privatePath}"`));
+    assert.match(text(html), /CCTV keluarga \(simulasi\).*Video simulasi CCTV/);
+    for (const denied of ['payment_restricted', 'not_in_class', 'needs_review', 'unavailable']) {
+        assert.doesNotMatch(await renderCamera(denied), /<video\b/);
+    }
+    assert.doesNotMatch(await renderCamera('allowed', privatePath.replace(id, second)), /<video\b/);
+    assert.doesNotMatch(await renderCamera('allowed', 'https://example.test/private.mp4'), /<video\b/);
+    assert.doesNotMatch(await renderCamera('allowed', privatePath, 'webcam'), /<video\b/);
 });
 for (const [code, entitled, absent] of [['vip', 6, 0], ['class_2', 4, 2], ['class_3', 3, 3]]) {
     test('katalog ' + code + ' tetap terpisah dari ketersediaan runtime', async () => {

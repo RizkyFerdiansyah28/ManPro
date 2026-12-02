@@ -4,16 +4,24 @@ namespace App\Services;
 
 use App\Http\Requests\Family\FamilyPortalRequest;
 use App\Http\Resources\FamilyResidentResource;
+use App\Models\Camera;
+use App\Services\Billing\InitialPackageRead;
 use App\Support\CanonicalServiceClasses;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class FamilyPortalReadService
 {
+    public function __construct(
+        private readonly FamilyServiceEntitlement $entitlement,
+        private readonly FamilyCameraMedia $cameraMedia,
+    ) {}
+
     public function dashboard(FamilyPortalRequest $request): array
     {
         $result = $this->read($request, null, 6, 0);
@@ -38,17 +46,107 @@ class FamilyPortalReadService
 
     public function show(FamilyPortalRequest $request, string $id): array
     {
-        Gate::forUser($request->user())->authorize('viewFamilyPortal');
+        $resident = $this->residentSnapshot($request, $id);
+        [$resident->entitlement] = $this->cameraEntitlement($request, $resident);
+        $resident->camera = $this->cameraMetadata($resident, $resident->entitlement);
+
+        return ['resident' => (new FamilyResidentResource($resident))->resolve($request), 'as_of' => $this->instant($resident->as_of)];
+    }
+
+    public function cameraInformation(FamilyPortalRequest $request, string $id): array
+    {
+        $resident = $this->residentSnapshot($request, $id);
+        [$entitlement] = $this->cameraEntitlement($request, $resident);
+
+        return [
+            'as_of' => $entitlement['as_of'],
+            'access' => $entitlement['benefits']['family_live_cctv'],
+            'camera' => $this->cameraMetadata($resident, $entitlement),
+        ];
+    }
+
+    public function cameraMedia(FamilyPortalRequest $request, string $id, string $camera): Response
+    {
+        $resident = $this->residentSnapshot($request, $id);
+        abort_unless($resident->camera_id === $camera, 404);
+        [, $media] = $this->cameraEntitlement($request, $resident, keepMedia: true);
+        abort_unless($media !== null, 403);
+
+        return $this->cameraMedia->response($request, $media);
+    }
+
+    private function residentSnapshot(FamilyPortalRequest $request, string $id): object
+    {
         abort_unless(Str::isUuid($id), 404);
         $result = $this->read($request, $id, 1, 0);
         abort_unless($result->total === 1, 404);
 
-        return ['resident' => $this->resources($result->records, $request)[0], 'as_of' => $this->instant($result->as_of)];
+        return json_decode($result->records, flags: JSON_THROW_ON_ERROR)[0];
+    }
+
+    private function cameraEntitlement(FamilyPortalRequest $request, object $resident, bool $keepMedia = false): array
+    {
+        // Evaluate domain eligibility first. Only then inspect the server-side source.
+        $entitlement = $this->entitlement->evaluate($request->user(), $resident, ['family_live_cctv' => true]);
+        if ($entitlement['benefits']['family_live_cctv']['status'] !== 'allowed') {
+            return [$entitlement, null];
+        }
+        $camera = (new Camera)->setRawAttributes([
+            'source_type' => $resident->camera_source_type,
+            'source_reference' => $resident->camera_source_reference,
+        ]);
+        $media = $this->cameraMedia->open($camera);
+        if ($media === null) {
+            return [$this->entitlement->evaluate($request->user(), $resident), null];
+        }
+        if (! $keepMedia) {
+            fclose($media['stream']);
+        }
+        $entitlement['benefits']['family_live_cctv']['reason'] = 'Video simulasi kamera tersedia untuk lansia ini.';
+
+        return [$entitlement, $keepMedia ? $media : null];
+    }
+
+    private function cameraMetadata(object $resident, array $entitlement): ?array
+    {
+        if ($entitlement['benefits']['family_live_cctv']['status'] !== 'allowed') {
+            return null;
+        }
+
+        return [
+            'kind' => 'simulation_mp4',
+            'name' => $resident->camera_name,
+            'room' => ['code' => $resident->room_code, 'name' => $resident->room_name],
+            'status' => 'active',
+            'as_of' => $entitlement['as_of'],
+            'started_at' => $resident->camera_started_at === null ? null : $this->instant($resident->camera_started_at),
+            'media_path' => route('keluarga.residents.camera.media', ['elderly' => $resident->id, 'camera' => $resident->camera_id], absolute: false),
+        ];
     }
 
     private function read(FamilyPortalRequest $request, ?string $id, int $limit, int $offset): object
     {
         Gate::forUser($request->user())->authorize('viewFamilyPortal');
+        try {
+            // A detail read can reference optional Billing tables. A savepoint
+            // also protects callers that already have a transaction.
+            return $id === null
+                ? $this->readSnapshot($request, null, $limit, $offset)
+                : DB::transaction(fn () => $this->readSnapshot($request, $id, $limit, $offset));
+        } catch (QueryException $error) {
+            if ($id !== null && in_array($error->errorInfo[0] ?? null, ['42P01', '42703', '42501'], true)) {
+                try {
+                    return DB::transaction(fn () => $this->readSnapshot($request, $id, $limit, $offset, withBilling: false));
+                } catch (QueryException) {
+                    // Fail with the generic portal response if the base read also fails.
+                }
+            }
+            throw new HttpException(503, 'Informasi keluarga belum dapat dimuat. Silakan coba kembali.');
+        }
+    }
+
+    private function readSnapshot(FamilyPortalRequest $request, ?string $id, int $limit, int $offset, bool $withBilling = true): object
+    {
         $fields = array_keys(CanonicalServiceClasses::DEFINITIONS['vip']);
         $definitions = [];
         foreach (CanonicalServiceClasses::DEFINITIONS as $code => $definition) {
@@ -73,15 +171,21 @@ class FamilyPortalReadService
                 $bindings[] = $status === 'active';
             }
         }
-        // Scope, clock, layanan, total/page dan actor eligibility memakai satu snapshot.
+        // Scope, clock, layanan, paket awal, total/page dan actor eligibility memakai satu snapshot.
+        $detailProjection = match (true) {
+            $id === null => '',
+            $withBilling => $this->detailProjection(),
+            default => $this->unavailableBillingProjection(),
+        };
+        $cameraJoin = $id !== null && $withBilling ? 'LEFT JOIN public.cameras fc ON fc.room_id=r.id AND fc.is_active' : '';
         $sql = "WITH clock AS MATERIALIZED (SELECT statement_timestamp() AS as_of),
             canonical AS (SELECT * FROM jsonb_to_recordset(?::jsonb) AS d(code text,$shape)),
             eligible AS MATERIALIZED (SELECT id FROM users WHERE id=? AND role='keluarga' AND is_active),
             owned AS MATERIALIZED (
-                SELECT e.id,e.name,e.birth_date::text,e.is_active FROM elderlies e
+                SELECT e.id,e.family_id,e.name,e.birth_date::text,e.is_active FROM elderlies e
                 JOIN eligible u ON u.id=e.family_id WHERE true $where
             ), context AS (
-                SELECT o.*,clock.as_of,st.effective_count AS stay_count,en.effective_count AS enrollment_count,
+                SELECT o.*,clock.as_of,$detailProjection st.effective_count AS stay_count,en.effective_count AS enrollment_count,
                     st.future_count+en.future_count AS future_count,cs.started_at AS stay_started_at,
                     ce.started_at AS enrollment_started_at,ce.monthly_price::text AS monthly_price,
                     r.code AS room_code,r.name AS room_name,r.capacity,r.service_class_id AS room_class_id,
@@ -105,6 +209,7 @@ class FamilyPortalReadService
                 LEFT JOIN LATERAL (SELECT service_class_id,started_at,monthly_price FROM service_enrollments WHERE elderly_id=o.id
                     AND ended_at IS NULL AND started_at<=clock.as_of ORDER BY id LIMIT 1) ce ON true
                 LEFT JOIN rooms r ON r.id=cs.room_id LEFT JOIN service_classes sc ON sc.id=ce.service_class_id
+                $cameraJoin
                 LEFT JOIN canonical c ON c.code=sc.code
             ), projection AS MATERIALIZED (
                 SELECT *,CASE
@@ -127,11 +232,7 @@ class FamilyPortalReadService
                     'without_service',count(*) FILTER (WHERE service_state='none')::int)::text FROM projection) AS summary,
                 COALESCE((SELECT jsonb_agg(to_jsonb(page)) FROM
                     (SELECT * FROM projection ORDER BY name,id LIMIT ? OFFSET ?) page),'[]'::jsonb)::text AS records FROM clock";
-        try {
-            $result = DB::selectOne($sql, [...$bindings, $limit, $offset]);
-        } catch (QueryException) {
-            throw new HttpException(503, 'Informasi keluarga belum dapat dimuat. Silakan coba kembali.');
-        }
+        $result = DB::selectOne($sql, [...$bindings, $limit, $offset]);
         abort_unless($result->authorized, 403);
 
         return $result;
@@ -139,7 +240,70 @@ class FamilyPortalReadService
 
     private function resources(string $json, FamilyPortalRequest $request): array
     {
-        return array_map(fn ($r) => (new FamilyResidentResource($r))->resolve($request), json_decode($json, flags: JSON_THROW_ON_ERROR));
+        return array_map(fn ($resident) => (new FamilyResidentResource($resident))->resolve($request),
+            json_decode($json, flags: JSON_THROW_ON_ERROR));
+    }
+
+    private function detailProjection(): string
+    {
+        $schema = DB::selectOne("SELECT
+            to_regclass('public.financial_ownership_periods') IS NOT NULL
+                AND to_regclass('public.invoice_revisions') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.invoices')
+                    AND attname='current_revision_id' AND NOT attisdropped) AS managed,
+            to_regclass('public.initial_service_packages') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.invoices')
+                    AND attname='initial_service_package_id' AND NOT attisdropped) AS onboarding");
+        $package = $schema->managed && $schema->onboarding ? '('.InitialPackageRead::projection(family: true).') AS initial_package,' : '';
+        $ownership = $schema->managed ? <<<'SQL'
+            SELECT jsonb_build_object('known',count(*)>0,
+                'current',COALESCE(jsonb_agg(jsonb_build_object('id',p.id,'family_id',p.family_id,'effective_from',p.effective_from)
+                    ) FILTER (WHERE p.effective_from<=clock.as_of AND p.effective_to IS NULL), '[]'::jsonb))
+            FROM public.financial_ownership_periods p WHERE p.elderly_id=o.id
+            SQL : "SELECT '{\"known\":false,\"current\":[]}'::jsonb";
+        $joins = $schema->managed ? 'LEFT JOIN public.financial_ownership_periods p
+            ON p.id=i.financial_ownership_period_id AND p.elderly_id=i.elderly_id AND p.family_id=i.bill_to_family_id
+            LEFT JOIN public.invoice_revisions v ON v.id=i.current_revision_id AND v.invoice_id=i.id AND v.elderly_id=i.elderly_id' : '';
+        $past = $schema->managed ? 'COALESCE(p.effective_to<=clock.as_of,false)' : 'false';
+        $valid = 'false';
+        if ($schema->managed) {
+            $validSource = 'i.service_enrollment_id IS NOT NULL AND v.service_enrollment_id=i.service_enrollment_id
+                AND EXISTS(SELECT 1 FROM public.service_enrollments src WHERE src.id=i.service_enrollment_id AND src.elderly_id=i.elderly_id)';
+            if ($schema->onboarding) {
+                $validSource = "(i.initial_service_package_id IS NULL AND v.initial_service_package_id IS NULL AND $validSource)
+                    OR (i.service_enrollment_id IS NULL AND v.service_enrollment_id IS NULL AND v.initial_service_package_id=i.initial_service_package_id
+                        AND EXISTS(SELECT 1 FROM public.initial_service_packages src WHERE src.id=i.initial_service_package_id
+                            AND src.elderly_id=i.elderly_id AND src.family_id=i.bill_to_family_id
+                            AND src.financial_ownership_period_id=i.financial_ownership_period_id))";
+            }
+            $valid = "COALESCE(i.amount>0 AND i.amount<>'NaN'::numeric AND v.amount=i.amount
+                AND v.due_date=i.due_date AND v.grace_period_ends_on=i.grace_period_ends_on
+                AND v.effective_started_at<v.effective_ended_at AND ($validSource),false)";
+        }
+
+        return "$package sc.is_active AS class_is_active, r.is_active AS room_is_active,
+            fc.id IS NOT NULL AS has_active_camera, fc.id AS camera_id, fc.name AS camera_name, fc.source_type AS camera_source_type,
+            CASE WHEN fc.source_type='uploaded_video' THEN fc.source_reference END AS camera_source_reference,
+            (SELECT cp.opened_at FROM public.camera_operating_periods cp WHERE cp.camera_id=fc.id
+                AND cp.room_id=r.id AND cp.source_type='uploaded_video' AND cp.closed_at IS NULL
+                AND cp.opened_at<=clock.as_of ORDER BY cp.opened_at DESC LIMIT 1) AS camera_started_at,
+            false AS billing_unavailable, ($ownership) AS entitlement_ownership,
+            (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+                'status',i.status,'schema_version',to_jsonb(i)->>'billing_schema_version',
+                'period_id',to_jsonb(i)->>'financial_ownership_period_id','family_id',to_jsonb(i)->>'bill_to_family_id',
+                'due_date',i.due_date,'grace_period_ends_on',i.grace_period_ends_on,
+                'past_owner',$past,'source_valid',$valid,
+                'legacy_ends_on', CASE WHEN extract(day FROM i.billing_month)=1
+                    THEN ((i.billing_month + interval '1 month')::date::timestamp AT TIME ZONE 'Asia/Jakarta') END
+            )), '[]'::jsonb) FROM public.invoices i $joins WHERE i.elderly_id=o.id AND i.status='unpaid') AS entitlement_invoices,";
+    }
+
+    private function unavailableBillingProjection(): string
+    {
+        return "sc.is_active AS class_is_active, r.is_active AS room_is_active, false AS has_active_camera,
+            NULL AS camera_id,
+            true AS billing_unavailable, '{\"known\":false,\"current\":[]}'::jsonb AS entitlement_ownership,
+            '[]'::jsonb AS entitlement_invoices,";
     }
 
     private function instant(string $value): string

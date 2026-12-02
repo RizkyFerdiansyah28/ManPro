@@ -88,7 +88,10 @@ final class ProtectedPaymentProof
         $elderly = DB::table('public.elderlies')->where('id', $observed->elderly_id)->sharedLock()->first(['family_id']);
         abort_unless($elderly && $elderly->family_id === $observed->current_family_id && $users->count() === count($ids), 404);
 
-        $enrollment = DB::table('public.service_enrollments')->where('id', $observed->service_enrollment_id)->sharedLock()->first(['id']);
+        $packageId = $observed->initial_service_package_id ?? null;
+        $source = $packageId !== null
+            ? DB::table('public.initial_service_packages')->where('id', $packageId)->where('elderly_id', $observed->elderly_id)->sharedLock()->first(['id'])
+            : DB::table('public.service_enrollments')->where('id', $observed->service_enrollment_id)->sharedLock()->first(['id']);
         DB::table('public.financial_ownership_periods')->where('elderly_id', $observed->elderly_id)->orderBy('id')->sharedLock()->get(['id']);
         $root = DB::table('public.invoices')->where('id', $observed->id)->sharedLock()->first();
         $payments = DB::table('public.payments')->where('invoice_id', $observed->id)->orderBy('id')->sharedLock()->get();
@@ -97,8 +100,11 @@ final class ProtectedPaymentProof
         $active = $users->get($actor->id);
         abort_unless($active && $active->is_active && $active->role === $actor->role
             && in_array($active->role, ['admin', 'keluarga'], true), 403);
-        abort_unless($enrollment && $root && $row && $root->billing_schema_version === 1
-            && $root->elderly_id === $observed->elderly_id && $root->service_enrollment_id === $enrollment->id
+        abort_unless($source && $root && $row && $root->billing_schema_version === 1
+            && $root->elderly_id === $observed->elderly_id
+            && ($packageId === null
+                ? $root->service_enrollment_id === $source->id && ($root->initial_service_package_id ?? null) === null
+                : $root->service_enrollment_id === null && $root->initial_service_package_id === $source->id)
             && $root->current_revision_id === $observed->current_revision_id
             && $root->bill_to_family_id === $observed->bill_to_family_id
             && $this->users($actor->id, $elderly->family_id, $root->bill_to_family_id) === $ids

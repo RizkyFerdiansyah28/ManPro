@@ -85,6 +85,27 @@ class InvoiceEligibilityEvaluatorTest extends TestCase
             ['cutover-before-service', '1200000.00'], ['closed-inactive', '1000000.00']];
     }
 
+    public function test_full_policy_waits_for_actual_anniversary_boundary_and_holds_partial_enrollment(): void
+    {
+        $evaluator = new InvoiceEligibilityEvaluator;
+        $full = [
+            'policyVersion' => InvoiceCalculator::FULL_CYCLE_POLICY,
+            'billingMonth' => '2028-02-01',
+            'enrollments' => [$this->enrollment(['startedAt' => '2028-01-31T12:30:00+07:00'])],
+        ];
+        $completed = $evaluator->evaluate($this->input($full + ['asOf' => '2028-03-31T00:00:00+07:00']));
+        $this->assertSame(InvoiceDecision::Issue, $completed->decision);
+        $this->assertSame('3100000.00', $completed->calculation->amount);
+        $notEnded = $evaluator->evaluate($this->input($full + ['asOf' => '2028-03-30T23:59:59.999999+07:00']));
+        $this->assertSame(InvoiceReason::MonthNotEnded, $notEnded->reason);
+        $partial = $evaluator->evaluate($this->input(array_replace($full, [
+            'asOf' => '2028-03-31T00:00:00+07:00',
+            'enrollments' => [$this->enrollment(['startedAt' => '2028-01-31T12:30:00+07:00', 'endedAt' => '2028-03-29T10:00:00+07:00'])],
+        ])));
+        $this->assertSame(InvoiceDecision::Hold, $partial->decision);
+        $this->assertSame(InvoiceReason::IncompleteCycle, $partial->reason);
+    }
+
     #[DataProvider('validCases')]
     public function test_valid_snapshots_issue_domain_decision_without_issuing_invoice(string $case, string $amount): void
     {

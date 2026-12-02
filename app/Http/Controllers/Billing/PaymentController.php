@@ -39,6 +39,11 @@ final class PaymentController extends Controller
         return response()->json($this->result($result), $result->replayed ? 200 : 201);
     }
 
+    public function inspectHold(PaymentHttpRequest $request, string $invoice, PaymentHttpService $service)
+    {
+        return response()->json(['invoice_id' => $invoice, ...$service->inspectHold($request, $invoice, $request->validated('observation'))]);
+    }
+
     public function verify(PaymentHttpRequest $request, string $invoice, string $payment, PaymentHttpService $service)
     {
         return response()->json($this->result($service->review($request, $invoice, $payment, 'verify')));

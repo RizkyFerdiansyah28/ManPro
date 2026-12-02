@@ -123,21 +123,28 @@ final class PaymentR2IntegrationRuntime
             && $role->replication === 'origin', 'database_role_or_version_mismatch');
     }
 
-    public static function migrate(Application $app, ?PostgresTestGuard $c3Guard = null): array
+    public static function migrate(Application $app, ?PostgresTestGuard $c3Guard = null, ?BillingOnboardingWebsite $website = null): array
     {
         $base = dirname(__DIR__, 2);
         if ($c3Guard === null) {
             Identity::pins($base);
         }
         $files = glob($base.'/database/migrations/*.php');
+        if ($website !== null) {
+            Identity::require($c3Guard !== null, 'website_migration_guard_required');
+            $website->assertOwned(Runtime::root(), getenv('SILANSIA_BILLING_C2_RUN') ?: '');
+        }
+        $onboarding = $website !== null ? ['2026_11_24_000012_create_initial_service_packages', '2026_11_24_000013_support_initial_package_invoices'] : [];
         $expected = array_map(static fn (string $file) => $base.'/database/migrations/'.$file.'.php', self::MIGRATIONS);
         Identity::require(array_map(static fn ($p) => str_replace('\\', '/', $p), $files) === array_map(
-            static fn ($p) => str_replace('\\', '/', $p), $expected), 'migration_source_order_mismatch');
+            static fn ($p) => str_replace('\\', '/', $p), [...$expected, ...array_map(fn ($name) => $base.'/database/migrations/'.$name.'.php', $onboarding)]),
+            'migration_source_order_mismatch');
         Identity::require(DB::scalar("SELECT to_regclass('public.migrations')") === null, 'fresh_owned_database_required');
         $groups = [array_slice($expected, 0, -2), [$expected[count($expected) - 2]], [$expected[count($expected) - 1]]];
         $financial = $app->make(InvoiceSchemaContract::class);
         $technical = $app->make(ProofScanSchemaContract::class);
         foreach ($groups as $index => $paths) {
+            $website?->migrationStage(['m01_m09_apply', 'm10_apply', 'm11_apply'][$index]);
             self::checkDatabase($app, DB::connection(), $c3Guard);
             Identity::require((int) DB::scalar('SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()') === 0,
                 'migration_peers_present');
@@ -146,6 +153,7 @@ final class PaymentR2IntegrationRuntime
                 'owned_migration_failed');
             $applied = DB::table('migrations')->orderBy('id')->pluck('migration')->all();
             Identity::require($applied === array_slice(self::MIGRATIONS, 0, count(self::MIGRATIONS) - 2 + $index), 'migration_records_mismatch');
+            $website?->migrationStage(['financial_v1_verify', 'm10_verify', 'm11_verify'][$index]);
             $financial->assertReady();
             if ($index > 0) {
                 $technical->prepareExpected();
@@ -156,6 +164,20 @@ final class PaymentR2IntegrationRuntime
             WHERE tgrelid='public.payments'::regclass AND tgname='proof_scan_payment_initial_final' AND NOT tgisinternal");
         Identity::require($deferred?->tgdeferrable === true && $deferred->tginitdeferred === true && $deferred->tgenabled === 'O',
             'deferred_completeness_missing');
+        if ($website !== null) {
+            $website->migrationStage('m12_m13_apply');
+            self::checkDatabase($app, DB::connection(), $c3Guard);
+            Identity::require((int) DB::scalar('SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()') === 0,
+                'migration_peers_present');
+            Identity::require($app->make(Kernel::class)->call('migrate', ['--database' => 'silansia_testing',
+                '--path' => array_map(fn ($name) => $base.'/database/migrations/'.$name.'.php', $onboarding),
+                '--realpath' => true, '--force' => true, '--no-interaction' => true], new BufferedOutput) === 0, 'owned_onboarding_migration_failed');
+            $applied = DB::table('migrations')->orderBy('id')->pluck('migration')->all();
+            Identity::require($applied === [...self::MIGRATIONS, ...$onboarding], 'migration_records_mismatch');
+            $website->migrationStage('financial_v2_verify');
+            $financial->assertOnboardingReady();
+            $technical->assertReady(true);
+        }
 
         return ['migrations' => $applied, 'financial_sha256' => $financial->fingerprint(), 'technical_contract' => true, 'm11_deferred' => true];
     }

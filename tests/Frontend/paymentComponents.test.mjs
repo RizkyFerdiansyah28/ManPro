@@ -7,6 +7,8 @@ import { createServer } from './isolatedVite.mjs';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { resolveObjectURL } from 'node:buffer';
+import { simulationReferences } from '../../resources/js/utils/payments/simulation.js';
+import { invoice as parseInvoice } from '../../resources/js/utils/payments/api.js';
 
 let vite, parts;
 before(async () => {
@@ -24,6 +26,12 @@ test('payment list renders safe labels, exact money, pagination and nested detai
     const html = await list({ page: { data: [row], page: 2, has_more: true } });
     for (const value of ['Antrean pembayaran', 'Penanggung sintetis', '999.999.999.999,99', 'Sebelumnya', 'Berikutnya', 'Halaman 2', row.invoice_id + '/' + row.id]) assert.ok(html.includes(value), value);
     assert.match(html, /&lt;img/); assert.doesNotMatch(html, /<img src=x|MUST-NOT-RENDER/);
+});
+test('all-status Admin queue renders pending, verified and rejected proof independently of scanner', async () => {
+    const data = [row, { ...row, id: row.invoice_id, status: 'verified' }, { ...row, id: row.id.slice(0, -1) + '4', status: 'rejected' }];
+    const html = await list({ status: '', page: { data, page: 1, has_more: false } });
+    assert.match(html, /<option value="" selected="">Semua status/);
+    for (const label of ['Menunggu keputusan Admin', 'Terverifikasi', 'Ditolak']) assert.ok(html.includes(label));
 });
 test('family list uses the invoice calendar without exposing Admin owner or private fields', async (t) => {
     t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-08T17:00:00Z') });
@@ -58,6 +66,13 @@ for (const state of ['unknown','unresolved','conflict','manual_hold','session_lo
     assert.match(html, /aria-live="polite"/); assert.doesNotMatch(html, /Pembayaran gagal|Terverifikasi|Tindakan tercatat/);
     assert.equal(html.includes('Periksa hasil tindakan yang sama'), ['unknown','unresolved','conflict'].includes(state));
     if (state === 'manual_hold') assert.match(html, /Context asli sudah tidak tersedia/);
+});
+
+test('family manual hold shows the server check and wait without a payment submission action', async () => {
+    const html = await render('PaymentFlowNotice', { state: { name: 'manual_hold', retryAfter: 301 }, onInspectHold: noop });
+    assert.match(html, /Periksa status pengajuan/);
+    assert.match(html, /301 detik/);
+    assert.doesNotMatch(html, /Kirim bukti pembayaran/);
 });
 const unavailableProof = {
     code: 'proof_use_unavailable', status: 503,
@@ -155,6 +170,57 @@ const rejectedAttempt = {
 const familyDetail = props => render('FamilyPaymentDetails', {
     invoice: familyInvoice, payments: [], api: { proof: () => assert.fail('Rendering history must not request proof') },
     stateName: 'idle', locked: false, generation: 0, onNewAttempt: noop, onSubmit: noop, ...props,
+});
+
+test('tagihan pertama menampilkan QR lokal, VA dummy, dan unduhan sampel tanpa mengubah form bukti', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAADUlEQVR4AQECAP3/AEAAQgBBILCZywAAAABJRU5ErkJggg==';
+    const invoice = { ...familyInvoice, charge_kind: 'initial_package', simulation_proof_png: png };
+    const references = simulationReferences(invoice);
+    assert.deepEqual(references, { qr: 'SILANSIA DEMO REF ' + invoice.id.toUpperCase(), va: 'DEMO-VA-' + invoice.id.toUpperCase() });
+    assert.doesNotMatch(references.qr, /https?:|bank|qris/i);
+    assert.equal(simulationReferences(familyInvoice), null);
+    const html = await familyDetail({ invoice });
+    assert.match(html, /QR pembayaran simulasi/);
+    assert.match(html, /Virtual Account simulasi/);
+    assert.match(html, /src="data:image\/gif;base64,R0lGOD/);
+    assert.match(html, /SILANSIA DEMO REF/);
+    assert.match(html, /download="silansia-bukti-simulasi.png"/);
+    assert.ok(html.includes('data:image/png;base64,' + png));
+    assert.match(html, /INV-SYNTHETIC/);
+    assert.equal((html.match(/id="payment-proof"/g) ?? []).length, 1);
+    assert.doesNotMatch(html, /https?:\/\/|name="(?:amount|method|account)"/i);
+    for (const overrides of [{ locked: true }, { payments: [pendingAttempt] }, { invoice: { ...invoice, status: 'paid' } },
+        { invoice: { ...invoice, status: 'cancelled' } }, { invoice: { ...invoice, amount: '0.00' } }, { invoice: familyInvoice }]) {
+        assert.doesNotMatch(await familyDetail({ invoice, ...overrides }), /Metode pembayaran simulasi|Unduh bukti simulasi/);
+    }
+    const { resident, financial_owner, ...safe } = invoice;
+    assert.equal(parseInvoice(safe).simulation_proof_png, png);
+    assert.throws(() => parseInvoice({ ...safe, status: 'paid' }));
+    assert.throws(() => parseInvoice({ ...safe, charge_kind: undefined }));
+    assert.throws(() => parseInvoice({ ...safe, simulation_proof_png: 'https://example.invalid/anything' }));
+});
+
+test('Admin melihat nama paket pada review onboarding dengan status dan bukti privat existing', async () => {
+    const invoice = { ...familyInvoice, charge_kind: 'initial_package', service_package_name: 'VIP sintetis', current_revision_id: row.id };
+    const payment = { ...pendingAttempt, invoice_revision_id: row.id, amount: invoice.amount };
+    const html = await render('AdminPaymentDetails', { invoice, payment, api: {}, onSubmit: noop });
+    assert.match(html, /VIP sintetis/);
+    assert.match(html, /Penanggung sintetis/);
+    assert.match(html, /Menunggu keputusan Admin/);
+    assert.match(html, /Buka bukti transfer/);
+    assert.doesNotMatch(html, /Metode pembayaran simulasi|data:image\/png|\bLunas</);
+});
+
+test('tagihan bulanan development menyediakan fixture akademik dan petunjuk PNG', async () => {
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAADUlEQVR4AQECAP3/AEAAQgBBILCZywAAAABJRU5ErkJggg==';
+    const { resident, financial_owner, ...safe } = familyInvoice;
+    const invoice = parseInvoice({ ...safe, proof_profile: 'development_fixture_png', simulation_proof_png: png });
+    const html = await familyDetail({ invoice });
+    assert.match(html, /Unduh bukti simulasi \(PNG\)/);
+    assert.match(html, /Unggah PNG sampel/);
+    assert.match(html, /accept="\.png,image\/png"/);
+    assert.doesNotMatch(html, /Virtual Account simulasi/);
+    assert.throws(() => parseInvoice({ ...invoice, proof_profile: 'unknown' }));
 });
 
 test('family list clearly identifies the academic simulation while loading', async () => {

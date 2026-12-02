@@ -22,9 +22,9 @@ class PaymentService
         private readonly PaymentPolicy $policy,
     ) {}
 
-    public function submit(PaymentCommand $command): PaymentResult
+    public function submit(PaymentCommand $command, ?Closure $assertFence = null): PaymentResult
     {
-        return $this->command($command, 'submit');
+        return $this->command($command, 'submit', $assertFence);
     }
 
     public function verify(PaymentCommand $command): PaymentResult
@@ -77,16 +77,16 @@ class PaymentService
             });
     }
 
-    private function command(PaymentCommand $command, string $operation): PaymentResult
+    private function command(PaymentCommand $command, string $operation, ?Closure $assertFence = null): PaymentResult
     {
         if ($command->data['operation'] !== $operation) {
             throw new PaymentFailure('invalid_command');
         }
 
-        return $this->run($command, false);
+        return $this->run($command, false, $assertFence);
     }
 
-    private function run(PaymentCommand $command, bool $reconcile): PaymentResult
+    private function run(PaymentCommand $command, bool $reconcile, ?Closure $assertFence = null): PaymentResult
     {
         $d = $command->data;
         $proof = null;
@@ -136,7 +136,8 @@ class PaymentService
             }
         };
 
-        $write = function ($root, $row) use ($d, $command, $reconcile, &$proof, &$proofError, &$scanReadiness, &$scanDescriptor, &$verifyUse) {
+        $write = function ($root, $row) use ($d, $command, $reconcile, $assertFence, &$proof, &$proofError, &$scanReadiness, &$scanDescriptor, &$verifyUse) {
+            $assertFence?->__invoke();
             $hash = $this->canonical->intent($command, $proof);
             $prior = DB::table('public.billing_requests')->where('actor_id', $d['actor_id'])->where('request_id', $d['request_id'])->first();
             if ($prior) {
@@ -275,13 +276,27 @@ class PaymentService
             if (! $latest || $this->users($actorId, $latest) !== $ids) {
                 throw new PaymentFailure('stale_owner_context');
             }
-            DB::table('public.service_enrollments')->where('id', $latest->service_enrollment_id)->lockForUpdate()->first();
+            $packageId = $latest->initial_service_package_id ?? null;
+            if ($packageId !== null) {
+                $package = DB::table('public.initial_service_packages')->where('id', $packageId)->lockForUpdate()->first();
+                if (! $package || $package->elderly_id !== $latest->elderly_id) {
+                    throw new PaymentFailure('integrity_violation');
+                }
+            } else {
+                DB::table('public.service_enrollments')->where('id', $latest->service_enrollment_id)->lockForUpdate()->first();
+            }
             DB::table('public.financial_ownership_periods')->where('elderly_id', $latest->elderly_id)->orderBy('id')->lockForUpdate()->get();
             DB::table('public.invoices')->where('id', $invoiceId)->lockForUpdate()->first();
             DB::table('public.payments')->where('invoice_id', $invoiceId)->orderBy('id')->lockForUpdate()->get();
             $root = $this->root($invoiceId);
             $row = $paymentId ? $this->payment($invoiceId, $paymentId) : null;
             $this->authorize($users->get($actorId), $root, $row, $operation, $paymentId);
+            if ($packageId !== null && ($operation === 'submit' || ($operation === 'verify' && $row?->status === 'pending'))
+                && ($package->status === 'needs_review' || $package->family_id !== $root->current_family_id
+                    || ! DB::table('public.financial_ownership_periods')->where('id', $package->financial_ownership_period_id)
+                        ->whereNull('effective_to')->exists())) {
+                throw new PaymentFailure('stale_owner_context');
+            }
             DB::select('SELECT public.billing_validate_invoice(?)', [$invoiceId]);
             DB::select('SELECT public.billing_validate_ownership(?)', [$root->elderly_id]);
             $result = $body($root, $row);
@@ -296,12 +311,12 @@ class PaymentService
                     DB::rollBack();
                 }
             } catch (Throwable) {
-                DB::purge('silansia_testing');
+                DB::purge();
                 throw new PaymentFailure('unknown_commit_outcome', $state);
             }
             $knownAbort = $state !== null && (str_starts_with($state, '23') || in_array($state, ['55P03', '57014', '40001', '40P01'], true));
             if ($committing && ! $knownAbort) {
-                DB::purge('silansia_testing');
+                DB::purge();
                 throw new PaymentFailure('unknown_commit_outcome', $state);
             }
             if ($error instanceof PaymentFailure) {

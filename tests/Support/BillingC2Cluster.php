@@ -52,9 +52,13 @@ final class BillingC2Cluster
         return $path;
     }
 
-    public function verify(string &$stage, ?BillingC3Runtime $c3 = null, ?Application $demoApp = null): array
+    public function verify(string &$stage, ?BillingC3Runtime $c3 = null, ?Application $demoApp = null, ?BillingOnboardingWebsite $website = null): array
     {
         Identity::require(($c3 === null) === ($this->windowsHelpers === null), 'billing_c3_windows_helper_profile_required');
+        if ($website !== null) {
+            Identity::require($c3 === null && $demoApp === null, 'onboarding_website_mode_conflict');
+            $website->assertOwned($this->root, $this->run);
+        }
         if ($demoApp !== null) {
             Identity::require($c3 === null, 'billing_demo_invocation_required');
             BillingMinimumDemo::assertInvocation($this->root, $this->run);
@@ -98,7 +102,7 @@ final class BillingC2Cluster
         Identity::require($control['state'] === 'shut down', 'billing_c2_initialized_cluster_state_invalid');
 
         $stage = 'start_cluster';
-        $reservation = @stream_socket_server('tcp://'.self::HOST.':0');
+        $reservation = @stream_socket_server('tcp://'.self::HOST.':'.($website?->databasePort ?? '0'));
         Identity::require(is_resource($reservation), 'billing_c2_port_reservation_failed');
         try {
             $endpoint = stream_socket_get_name($reservation, false);
@@ -148,8 +152,8 @@ final class BillingC2Cluster
         $demoResult = null;
         $oid = self::withDisconnectedConnection(
             new PostgresConnection(Identity::neutral(self::HOST, $port, $this->owner, $password), 'postgres'),
-            function (PostgresConnection $admin) use ($expected, $password, &$stage, $c3, &$c3Checks, $demoApp, &$demoResult): string {
-                return $this->verifyDisposableDatabase($admin, $expected, $password, $stage, $c3, $c3Checks, $demoApp, $demoResult);
+            function (PostgresConnection $admin) use ($expected, $password, &$stage, $c3, &$c3Checks, $demoApp, &$demoResult, $website): string {
+                return $this->verifyDisposableDatabase($admin, $expected, $password, $stage, $c3, $c3Checks, $demoApp, $demoResult, $website);
             },
             function () use ($expected, $proof, &$stage): void {
                 $stage = 'stop_cluster';
@@ -170,13 +174,13 @@ final class BillingC2Cluster
             },
         );
 
-        return ['database_dropped' => true, 'cluster_stopped' => true, 'loopback_port' => $port, 'database_oid' => $oid,
+        return ['database_dropped' => $website === null, 'cluster_stopped' => true, 'loopback_port' => $port, 'database_oid' => $oid,
             'negative_catalog_checks' => 3, ...($c3 === null ? [] : ['c3_checks' => $c3Checks]),
             ...($demoApp === null ? [] : ['demo' => $demoResult])];
     }
 
     private function verifyDisposableDatabase(PostgresConnection $admin, array $expected, #[\SensitiveParameter] string $password, string &$stage,
-        ?BillingC3Runtime $c3, array &$c3Checks, ?Application $demoApp, ?array &$demoResult): string
+        ?BillingC3Runtime $c3, array &$c3Checks, ?Application $demoApp, ?array &$demoResult, ?BillingOnboardingWebsite $website): string
     {
         $neutral = $admin->getPdo();
         $port = $expected['port'];
@@ -185,7 +189,11 @@ final class BillingC2Cluster
         Identity::require(Identity::catalog($neutral, $this->database) === false, 'billing_c2_target_already_exists');
 
         $stage = 'create_database';
-        BillingC2Baseline::verify(dirname(__DIR__, 2));
+        if ($website === null) {
+            BillingC2Baseline::verify(dirname(__DIR__, 2));
+        } else {
+            $website->assertOwned($this->root, $this->run);
+        }
         $this->assertOwnedCluster($neutral, $expected);
         $cache = BillingC2Preflight::assertCachePreconditions();
         if ($c3 !== null) {
@@ -222,15 +230,31 @@ final class BillingC2Cluster
                 Identity::verifyCatalog($neutral, $identity);
             }, $stage);
         }
+        if ($website !== null) {
+            $website->serve($guard, $password, function () use ($neutral, $expected, $identity): void {
+                $this->assertOwnedCluster($neutral, $expected);
+                Identity::verifyCatalog($neutral, $identity);
+            });
+        }
 
         $stage = 'drop_database';
         Runtime::assertProtected();
-        BillingC2Baseline::verify(dirname(__DIR__, 2));
+        if ($website === null) {
+            BillingC2Baseline::verify(dirname(__DIR__, 2));
+        } else {
+            $stage = 'verify_retained_database';
+            $website->assertOwned($this->root, $this->run);
+        }
         $this->assertOwnedCluster($neutral, $expected);
         Identity::verifyReceipt(Identity::read($this->root.'/database-receipt.json'), $this->run, $identity, getenv('SILANSIA_RUNTIME_OWNER'));
         $guard->assertOwnedForCleanup($admin);
         $this->assertNoPeerClients($neutral);
         Identity::verifyCatalog($neutral, $identity);
+        if ($website !== null) {
+            $this->assertDatabaseList($neutral, true);
+
+            return $identity['oid'];
+        }
         if ($c3 !== null) {
             $this->assertC3ClusterCleanup();
         }

@@ -245,11 +245,87 @@ test('reload without ephemeral context reads only boolean hold and never guesses
     const g = fixture(); for (const [k,v] of f.values) g.values.set(k,v); await g.flow.initialize();
     assert.equal(g.flow.snapshot().name, 'manual_hold'); await g.flow.reconcile(); await g.flow.execute({ file, confirm:true }); assert.deepEqual(g.calls, []);
 });
+test('family can clear only the scoped hold after a waiting and released response without sending a payment', async () => {
+    const key = paymentHoldKey(context.hold_key);
+    const values = new Map([[key, '1'], ['another-resource', '1']]);
+    const legacy = new Map([[key, '1'], ['another-resource', '1']]);
+    const checks = [];
+    const f = fixture({ inspectHold: async (invoiceId, observation) => {
+        checks.push([invoiceId, observation]);
+        return observation === null ? { status: 'waiting', observation: command, retryAfter: 301 } : { status: 'released' };
+    } }, 'keluarga', '/held', { values, legacyStorage: memoryStorage(legacy) });
+    await f.flow.initialize();
+    await f.flow.inspectManualHold();
+    assert.equal(f.flow.snapshot().retryAfter, 301);
+    assert.equal(values.get(key), '1');
+    assert.equal(legacy.get(key), '1');
+    await f.flow.execute({ file, confirm: true });
+    assert.deepEqual(f.calls, []);
+    await f.flow.inspectManualHold();
+    assert.deepEqual(checks, [[id, null], [id, command]]);
+    assert.deepEqual(f.flow.snapshot(), { name: 'idle', error: null, fact: null, holdReleased: true });
+    assert.deepEqual([...values], [['another-resource', '1']]);
+    assert.deepEqual([...legacy], [['another-resource', '1']]);
+    assert.ok(!JSON.stringify(f.states).includes(command));
+    assert.deepEqual(f.calls, []);
+});
+
+for (const reason of ['submission_in_progress','proof_review_required','payment_review_required','invoice_not_eligible']) test('hold inspection preserves the marker when ' + reason, async () => {
+    const key = paymentHoldKey(context.hold_key);
+    const values = new Map([[key, '1']]);
+    const f = fixture({ inspectHold: async () => ({ status: 'blocked', reason }) }, 'keluarga', '/held', { values });
+    await f.flow.initialize();
+    await f.flow.inspectManualHold();
+    await f.flow.execute({ file, confirm: true });
+    assert.equal(f.flow.snapshot().holdReason, reason);
+    assert.equal(values.get(key), '1');
+    assert.deepEqual(f.calls, []);
+});
+
+test('hold inspection rejects a premature release and a late release after account changes', async () => {
+    const key = paymentHoldKey(context.hold_key);
+    const values = new Map([[key, '1']]);
+    const f = fixture({ inspectHold: async () => ({ status: 'released' }) }, 'keluarga', '/held', { values });
+    await f.flow.initialize();
+    await f.flow.inspectManualHold();
+    assert.equal(f.flow.snapshot().name, 'manual_hold');
+    assert.equal(values.get(key), '1');
+    let switched = false;
+    const g = fixture({
+        uiContext: async () => switched ? { ...context, actor_id: payment } : context,
+        inspectHold: async (_, observation) => {
+            if (observation === null) return { status: 'waiting', observation: command, retryAfter: 1 };
+            switched = true;
+            return { status: 'released' };
+        },
+    }, 'keluarga', '/held', { values });
+    await g.flow.initialize();
+    await g.flow.inspectManualHold();
+    await g.flow.inspectManualHold();
+    assert.equal(g.flow.snapshot().name, 'session_lost');
+    assert.equal(values.get(key), '1');
+    assert.deepEqual(g.calls, []);
+});
+
+test('hold inspection only sends JSON observation to the dedicated route and verifies the returned scope', async () => {
+    const requests = [];
+    const api = createPaymentApi({ doc: { cookie: 'XSRF-TOKEN=fixture' }, fetcher: async (path, options) => {
+        requests.push([path, options.method, JSON.parse(options.body), options.headers['X-XSRF-TOKEN']]);
+        return response(requests.length === 1 ? { invoice_id: id, status: 'waiting', observation: command, retry_after: 301 }
+            : { invoice_id: payment, status: 'released' });
+    } });
+    assert.deepEqual(await api.inspectHold(id, null), { status: 'waiting', observation: command, retryAfter: 301 });
+    await assert.rejects(api.inspectHold(id, command), error => error.code === 'malformed_response');
+    assert.deepEqual(requests, [
+        ['/keluarga/billing/invoices/' + id + '/hold-inspection', 'POST', {}, 'fixture'],
+        ['/keluarga/billing/invoices/' + id + '/hold-inspection', 'POST', { observation: command }, 'fixture'],
+    ]);
+});
 test('storage failure blocks first financial POST', async () => {
     const f = fixture(); f.storage.setItem = () => { throw new Error('quota'); }; await f.flow.initialize(); await f.flow.execute({ file, confirm:true }); assert.equal(f.flow.snapshot().name, 'unavailable'); assert.deepEqual(f.calls, ['context']);
 });
 test('definitive validation rejection permits manual correction, without automatic retry', async () => {
-    let count = 0; const f = fixture({ mutate: async () => { count++; throw new PaymentApiError('invalid_proof',422); } });
+    let count = 0; const f = fixture({ mutate: async () => { count++; throw new PaymentApiError('academic_fixture_required',422); } });
     await f.flow.initialize(); await f.flow.execute({ file, confirm:true }); assert.equal(f.flow.snapshot().name,'rejected'); assert.equal(count,1); assert.equal(f.values.size,0);
 });
 test('logout during in-flight mutation clears original context and cannot publish a late fact', async () => {
@@ -292,6 +368,8 @@ test('exact file limit is allowed for server validation and amounts remain exact
     assert.equal(validateProofFile({...file,size:2097152}),null);
     const value = {id,elderly_id:payment,number:'F1',billing_month:'2026-10-01',amount:'999999999999.99',status:'unpaid',due_date:'2026-11-23',grace_period_ends_on:'2026-11-26'};
     assert.equal(invoice(value).amount,value.amount); assert.throws(() => invoice({...value,amount:1}));
+    assert.equal(invoice({ ...value, charge_kind: 'initial_package' }).charge_kind, 'initial_package');
+    assert.throws(() => invoice({ ...value, charge_kind: 'unknown' }));
 });
 test('dedicated payment session channel does not purge normal family navigation', () => {
     const handlers = {}, emitted = []; let broadcasts = 0;

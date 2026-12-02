@@ -7,12 +7,12 @@ import OperationSummary from '../../../components/OperationSummary';
 import formatOperationalTime from '../../../utils/formatOperationalTime';
 import formatPrice from '../../../utils/formatPrice';
 
-export default function Index({ resident, operations, stays, enrollments }) {
+export default function Index({ resident, operations, stays, enrollments, initialPackage = null, initialPackageRequired = false }) {
     return <ManagementLayout>
         <Head title="Masa tinggal dan layanan · Silansia" />
         <ManagementPageHeader><Link href={`/admin/residents/${resident.id}`} className="ui-management-link">← Detail lansia</Link>
         <h1 className="ui-management-title">Masa tinggal dan layanan</h1><p className="mt-3 text-ui-neutral">{resident.name}</p></ManagementPageHeader>
-        <OperationSummary resident={resident} operations={operations} />
+        <OperationSummary resident={resident} operations={operations} initialPackage={initialPackage} initialPackageRequired={initialPackageRequired} />
         <section className="ui-management-panel">
             <p>Enrollment boleh aktif tanpa kamar. Masa tinggal memerlukan enrollment aktif dengan kelas yang sesuai. Penutupan dilakukan terpisah; tidak ada pemindahan atau penutupan otomatis.</p>
             <div className="ui-management-actions">

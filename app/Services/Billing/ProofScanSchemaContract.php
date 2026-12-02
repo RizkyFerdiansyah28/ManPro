@@ -15,6 +15,17 @@ final class ProofScanSchemaContract
         'app/Services/Billing/ProofScanReadiness.php' => '53e58c7d639fd55c67be650ac91538aca7ff20821b27442aa8068834ff09f40b',
     ];
 
+    // The reviewed onboarding readiness supports both catalog versions during migration.
+    private const ONBOARDING_READINESS_SHA256 = 'f910cf32aed0559c43a5be28a8481d8529e4c4bd9c0cb230b3289d6adc7ecfe7';
+
+    private const DEVELOPMENT_READINESS_SHA256 = '743234199e41964b97fc07804255c7af8dfe5e582075a6a473fdbb1f3f3cb0c4';
+
+    private const FULL_CYCLE_READINESS_SHA256 = 'f72335926095fde5102bb0e12be254bd08bcb603dac4fc4d5cb18c290fd2436c';
+
+    private const DEVELOPMENT_SOURCE = 'database/migrations/2026_11_25_000014_add_local_billing_scanner_admission.php';
+
+    private const DEVELOPMENT_SCHEMA_SHA256 = 'be2e1920ee90128e01bfa180ede8010378c05b96af7b66f7894fd1b9d52a0942';
+
     private const CATALOG = <<<'JSON'
     {
         "tables": [
@@ -1749,19 +1760,26 @@ final class ProofScanSchemaContract
     private ?array $expected = null;
 
     /** Off-lock only. Loads reviewed definitions, never requires/executes a migration. */
-    public function prepareExpected(): void
+    public function prepareExpected(bool $development = false): void
     {
         if (DB::transactionLevel() !== 0) {
             throw new PaymentFailure('proof_scan_preparation_outside_transaction_required');
         }
         $functions = [];
-        foreach (self::SOURCES as $path => $hash) {
+        $sources = self::SOURCES;
+        if ($development) {
+            $sources[self::DEVELOPMENT_SOURCE] = self::DEVELOPMENT_SCHEMA_SHA256;
+        }
+        foreach ($sources as $path => $hash) {
             $fullPath = base_path($path);
             if (! is_file($fullPath) || is_link($fullPath)) {
                 throw new PaymentFailure('proof_scan_source_unavailable');
             }
             $source = str_replace("\r\n", "\n", file_get_contents($fullPath));
-            if (! hash_equals($hash, hash('sha256', $source))) {
+            $actual = hash('sha256', $source);
+            $reviewedReadiness = $path === 'app/Services/Billing/ProofScanReadiness.php'
+                && in_array($actual, [self::ONBOARDING_READINESS_SHA256, self::DEVELOPMENT_READINESS_SHA256, self::FULL_CYCLE_READINESS_SHA256], true);
+            if (! hash_equals($hash, $actual) && ! $reviewedReadiness) {
                 throw new PaymentFailure('proof_scan_source_mismatch');
             }
             if (! str_starts_with($path, 'database/')) {
@@ -1769,7 +1787,10 @@ final class ProofScanSchemaContract
             }
             // Nowdoc indentation is eight spaces; mirror PHP's removal without executing it.
             $source = preg_replace('/^ {8}/m', '', $source);
-            preg_match_all('/CREATE FUNCTION public\.(proof_scan_[a-z_0-9]+)\((.*?)\) RETURNS ([^\n]+)\nLANGUAGE plpgsql (IMMUTABLE|VOLATILE) SECURITY INVOKER SET search_path = pg_catalog, public AS \$fn\$(.*?)\$fn\$;/s', $source, $matches, PREG_SET_ORDER);
+            preg_match_all('/CREATE (?:OR REPLACE )?FUNCTION public\.(proof_scan_[a-z_0-9]+)\((.*?)\) RETURNS ([^\n]+)\nLANGUAGE plpgsql (IMMUTABLE|VOLATILE) SECURITY INVOKER SET search_path = pg_catalog, public AS \$fn\$(.*?)\$fn\$;/s', $source, $matches, PREG_SET_ORDER);
+            if ($path === self::DEVELOPMENT_SOURCE && (count($matches) !== 1 || $matches[0][1] !== 'proof_scan_authority')) {
+                throw new PaymentFailure('proof_scan_source_inventory_mismatch');
+            }
             foreach ($matches as $match) {
                 $types = $match[2] === '' ? [] : array_map(
                     static fn (string $arg): string => preg_replace('/\(\d+\)/', '', preg_replace('/^[a-z_0-9]+\s+/', '', trim($arg))),
@@ -1777,7 +1798,7 @@ final class ProofScanSchemaContract
                 );
                 $functions[$match[1]] = ['signature' => $match[1].'('.implode(', ', $types).')',
                     'body' => $match[5], 'result' => $match[3], 'volatility' => $match[4] === 'IMMUTABLE' ? 'i' : 'v',
-                    'stage' => str_contains($path, '_000010_') ? 'M10' : 'M11', 'argc' => count($types),
+                    'stage' => str_contains($path, '_000010_') ? 'M10' : ($path === self::DEVELOPMENT_SOURCE ? 'M14' : 'M11'), 'argc' => count($types),
                     'argnames' => $match[2] === '' ? null : array_map(static fn (string $arg): string => explode(' ', trim($arg), 2)[0], explode(',', $match[2]))];
             }
         }
@@ -1811,10 +1832,10 @@ final class ProofScanSchemaContract
             }
         }
         foreach ($this->expected['tables'] as $table) {
-            $columns = DB::select("SELECT a.attname,format_type(a.atttypid,a.atttypmod) AS type,a.attnotnull,
+            $columns = DB::select('SELECT a.attname,format_type(a.atttypid,a.atttypmod) AS type,a.attnotnull,
                 a.attidentity,a.attgenerated,a.atthasdef,a.attcollation=t.typcollation AS default_collation
                 FROM pg_attribute a JOIN pg_type t ON t.oid=a.atttypid
-                WHERE a.attrelid=?::regclass AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum", ['public.'.$table['name']]);
+                WHERE a.attrelid=?::regclass AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum', ['public.'.$table['name']]);
             if (count($columns) !== count($table['columns'])) {
                 $this->fail();
             }
@@ -1976,12 +1997,12 @@ final class ProofScanSchemaContract
     {
         $wanted = array_filter($this->expected['triggers'], static fn (array $t): bool => $completeness || $t['table'] !== 'payments');
         foreach ($wanted as $trigger) {
-            $row = DB::selectOne("SELECT t.tgtype,t.tgenabled,t.tgdeferrable,t.tginitdeferred,t.tgnargs,octet_length(t.tgargs) AS arg_bytes,
+            $row = DB::selectOne('SELECT t.tgtype,t.tgenabled,t.tgdeferrable,t.tginitdeferred,t.tgnargs,octet_length(t.tgargs) AS arg_bytes,
                 t.tgattr::text AS attrs,t.tgnewtable,t.tgoldtable,p.proname,n.nspname,pg_get_triggerdef(t.oid) AS definition,
                 c.contype,c.condeferrable,c.condeferred,c.conname
                 FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_namespace n ON n.oid=p.pronamespace
                 LEFT JOIN pg_constraint c ON c.oid=t.tgconstraint
-                WHERE t.tgrelid=?::regclass AND t.tgname=? AND NOT t.tgisinternal", ['public.'.$trigger['table'], $trigger['name']]);
+                WHERE t.tgrelid=?::regclass AND t.tgname=? AND NOT t.tgisinternal', ['public.'.$trigger['table'], $trigger['name']]);
             if (! $row || (int) $row->tgtype !== $trigger['type'] || $row->tgenabled !== 'O'
                 || $row->tgdeferrable !== $trigger['deferred'] || $row->tginitdeferred !== $trigger['deferred']
                 || $row->tgnargs !== 0 || (int) $row->arg_bytes !== 0 || $row->attrs !== ''

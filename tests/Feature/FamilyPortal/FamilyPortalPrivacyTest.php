@@ -93,6 +93,10 @@ class FamilyPortalPrivacyTest extends FamilyPortalFeatureTestCase
         }
         $this->assertSame('staying', $this->detail($e)['resident']['service']['state']);
         $this->assertSame('123.45', $this->detail($e)['resident']['service']['enrollment']['monthly_price']);
+        $benefits = $this->detail($e)['resident']['entitlement']['benefits'];
+        $this->assertSame(in_array($case, ['absent', 'paid', 'cancelled'], true) ? 'unavailable' : 'needs_review',
+            $benefits['monthly_gait_report']['status']);
+        $this->assertSame('unavailable', $benefits['verified_incident_summary']['status']);
         $this->assertSame($before, $this->snapshot());
         $this->assertSame(0, DB::table('jobs')->count());
         $this->get('/notifications')->assertForbidden();

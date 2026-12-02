@@ -21,7 +21,7 @@ final class InvoiceCanonical
             $command->billingMonth, $command->confirmation->fingerprint]);
     }
 
-    public function source(InvoiceSourceSnapshot $snapshot, string $month): string
+    public function source(InvoiceSourceSnapshot $snapshot, string $month, string $policy = InvoiceCalculator::POLICY_VERSION): string
     {
         $enrollments = array_map(fn ($e) => [$e->id, $e->elderlyId, $e->serviceClassId,
             $this->sourceInstant($e->startedAt), $this->sourceInstant($e->endedAt), $e->monthlyPrice], $snapshot->enrollments);
@@ -35,13 +35,20 @@ final class InvoiceCanonical
         unset($rows);
 
         return self::digest('silansia.invoice.source.v1', ['pg-billing-source-v1', $snapshot->elderlyId,
-            $snapshot->currentFamilyId, $month, InvoiceCalculator::POLICY_VERSION, $enrollments, $periods, $actions]);
+            $snapshot->currentFamilyId, $month, $policy, $enrollments, $periods, $actions]);
     }
 
     public function content(array $facts): string
     {
+        $onboarding = isset($facts['initial_service_package_id']);
+        if ($onboarding && isset($facts['service_enrollment_id'])) {
+            throw new InvoiceIssuanceFailure('invalid_content');
+        }
         $ordered = [];
         foreach (self::CONTENT_FIELDS as $field) {
+            if ($onboarding && $field === 'service_enrollment_id') {
+                $field = 'initial_service_package_id';
+            }
             if (! array_key_exists($field, $facts)) {
                 throw new InvoiceIssuanceFailure('invalid_content');
             }
@@ -67,7 +74,7 @@ final class InvoiceCanonical
             $ordered[] = $value;
         }
 
-        return self::digest('silansia.invoice.revision.content.v1', $ordered);
+        return self::digest($onboarding ? 'silansia.invoice.onboarding.revision.content.v1' : 'silansia.invoice.revision.content.v1', $ordered);
     }
 
     private function sourceInstant(?string $at): ?string

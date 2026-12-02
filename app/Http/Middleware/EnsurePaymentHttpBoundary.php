@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Billing\PaymentFailure;
 use App\Services\Billing\PaymentProofEnvironment;
 use App\Support\Billing\PaymentHttpResponse;
 use App\Support\Billing\PaymentPageResponse;
@@ -61,17 +62,22 @@ final class EnsurePaymentHttpBoundary
         app(PaymentProofEnvironment::class)->root();
         if (! $request->isMethodSafe()) {
             $upload = $request->routeIs('payment.family.submit');
+            $proof = $upload ? $request->file('proof') : null;
             if ((int) $request->server('CONTENT_LENGTH', 0) > ($upload ? 2162688 : 16384)) {
-                abort(413);
-            }
-            if ($upload && $request->file('proof') && ! $request->file('proof') instanceof UploadedFile) {
-                abort(422);
-            }
-            if ($upload && $request->file('proof') && $request->file('proof')->getSize() > 2097152) {
                 abort(413);
             }
             if ($upload ? ! str_starts_with(strtolower($request->header('Content-Type', '')), 'multipart/form-data;') : strtolower(trim(explode(';', $request->header('Content-Type', ''))[0])) !== 'application/json') {
                 abort(415);
+            }
+            if ($proof !== null) {
+                abort_unless($proof instanceof UploadedFile, 422);
+                $error = $proof->getError();
+                abort_if(in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true), 413);
+                if (in_array($error, [UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE], true)) {
+                    throw new PaymentFailure('proof_storage_unavailable');
+                }
+                abort_unless($proof->isValid(), 422);
+                abort_if($proof->getSize() > 2097152, 413);
             }
             if (! $upload && (! is_array(json_decode($request->getContent(), true)) || ! str_starts_with(ltrim($request->getContent()), '{'))) {
                 abort(422);

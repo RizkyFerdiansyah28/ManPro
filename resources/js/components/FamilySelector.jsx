@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { ManagementControl } from './Management/ManagementForm';
 import Button from './ui/Button';
 
-export default function FamilySelector({ value, onChange, error, disabled = false }) {
+export default function FamilySelector({ value, onChange, error, disabled = false, initialFamily = null }) {
     const [search, setSearch] = useState('');
     const [result, setResult] = useState(null);
     const [resultQuery, setResultQuery] = useState('');
-    const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(true);
     const [failure, setFailure] = useState('');
-    const [selected, setSelected] = useState(null);
+    const [selected, setSelected] = useState(initialFamily);
     const controller = useRef(null);
 
     async function load(page = 1, query = search) {
@@ -55,7 +55,7 @@ export default function FamilySelector({ value, onChange, error, disabled = fals
                     placeholder="Nama atau email keluarga" />
                 <Button variant="secondary" type="button" onClick={() => load()} disabled={loading}>Cari</Button>
             </div>
-            {selected?.id === value && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">Dipilih: {selected.name} ({selected.email})</p>}
+            {selected && selected.id === value && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">Dipilih: {selected.name} ({selected.email})</p>}
             <div aria-busy={loading} className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2">
                 {loading ? <p role="status" className="p-3 text-sm text-ui-text-secondary">Memuat keluarga…</p> : result?.data.length ? result.data.map((family) => (
                     <label key={family.id} className="ui-management-choice">

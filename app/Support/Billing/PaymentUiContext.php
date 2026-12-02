@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Billing;
 
+use App\Services\Billing\DevelopmentBillingAdmission;
 use Illuminate\Http\Request;
 
 final class PaymentUiContext
@@ -11,7 +12,10 @@ final class PaymentUiContext
     public function forRequest(Request $request): array
     {
         $actor = $request->user();
-        $audience = hash_hmac('sha256', 'silansia.payment.ui.audience.v1|'.app()->environment().'|'.config('database.default').'|'.(getenv('SILANSIA_TEST_IDENTITY') ?: 'operational-disabled'), config('app.key'));
+        $scope = app()->environment('local')
+            ? app(DevelopmentBillingAdmission::class)->audienceScope()
+            : (getenv('SILANSIA_TEST_IDENTITY') ?: 'operational-disabled');
+        $audience = hash_hmac('sha256', 'silansia.payment.ui.audience.v1|'.app()->environment().'|'.config('database.default').'|'.$scope, config('app.key'));
         $resource = $request->route('invoice', 'queue').'|'.$request->route('payment', 'invoice');
 
         return ['version' => 1, 'actor_id' => $actor->id, 'role' => $actor->role,

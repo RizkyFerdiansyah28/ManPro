@@ -125,13 +125,14 @@ final class InvoiceHttpReadService
         return "SELECT i.id,i.number,i.elderly_id,i.billing_month,i.amount::text AS amount,i.currency,i.status,
             i.due_date,i.grace_period_ends_on,i.billing_schema_version,i.bill_to_family_id,i.financial_ownership_period_id,
             i.current_revision_id,i.initial_issued_at,i.initial_issued_by,i.service_enrollment_id,
+            to_jsonb(i)->>'initial_service_package_id' AS initial_service_package_id,
             e.name AS resident_name_current,u.name AS owner_name_current,
             r.id AS revision_id,r.revision_no,r.amount::text AS revision_amount,r.monthly_price::text AS monthly_price,
             r.effective_started_at,r.effective_ended_at,r.chargeable_days,r.days_in_month,r.issued_at,r.policy_version,
             CASE WHEN i.billing_schema_version=1 THEN public.billing_validate_invoice(i.id)::text END AS checked,
             CASE WHEN i.billing_schema_version=1 THEN public.billing_validate_ownership(i.elderly_id)::text END AS ownership_checked,
             COALESCE((SELECT jsonb_agg(jsonb_build_object('action',a.action,'sequence',a.invoice_sequence,'occurred_at',a.occurred_at) ORDER BY a.invoice_sequence)
-                FROM public.billing_actions a WHERE a.invoice_id=i.id AND a.action IN ('invoice_issued','zero_charge')),'[]'::jsonb) AS actions
+                FROM public.billing_actions a WHERE a.invoice_id=i.id AND a.action IN ('invoice_issued','zero_charge','invoice_cancelled')),'[]'::jsonb) AS actions
             FROM public.invoices i LEFT JOIN public.invoice_revisions r ON r.invoice_id=i.id AND r.id=i.current_revision_id
             LEFT JOIN public.elderlies e ON e.id=i.elderly_id LEFT JOIN public.users u ON u.id=i.bill_to_family_id";
     }

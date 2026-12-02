@@ -19,6 +19,7 @@ final class PaymentHttpRequest extends FormRequest
             'payment.admin.index' => ['page' => 'sometimes|integer|min:1|max:10000', 'status' => 'sometimes|in:pending,verified,rejected'],
             'payment.admin.context' => ['operation' => 'required|in:verify,reject'],
             'payment.family.submit' => ['command_context' => 'required|string|max:12000', 'confirm' => 'required|accepted', 'proof' => 'required|file|max:2048'],
+            'payment.family.hold-inspection' => ['observation' => 'sometimes|required|string|max:3000'],
             'payment.admin.verify' => ['command_context' => 'required|string|max:12000', 'confirm' => 'required|boolean|accepted', 'bank_receipt_checked' => 'required|boolean|accepted'],
             'payment.admin.reject' => ['command_context' => 'required|string|max:12000', 'confirm' => 'required|boolean|accepted', 'reason_code' => ['required', 'regex:/\A[a-z][a-z0-9_]{0,39}\z/'], 'public_reason' => 'required|string|max:2000', 'private_note' => 'nullable|string|max:2000'],
             'payment.reconcile' => ['command_context' => 'required|string|max:12000', 'recovery_context' => 'required|string|max:3000'],

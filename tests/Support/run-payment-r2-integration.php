@@ -6,8 +6,16 @@ use Symfony\Component\Process\Process;
 use Tests\Support\BillingC2Preflight;
 use Tests\Support\BillingC3Admission;
 use Tests\Support\BillingC3Bootstrap;
+use Tests\Support\BillingOnboardingWebsite;
 use Tests\Support\FrameworkRuntimeIsolation as Runtime;
 use Tests\Support\PaymentR2IntegrationIdentity as Identity;
+
+if (PHP_SAPI === 'cli' && in_array($argv[1] ?? '', ['--authorized-onboarding-website', '--onboarding-website-child'], true)) {
+    ini_set('display_errors', '0');
+    require dirname(__DIR__, 2).'/vendor/autoload.php';
+
+    exit(BillingOnboardingWebsite::entry(array_slice($argv, 1)));
+}
 
 if (PHP_SAPI === 'cli' && in_array($argv[1] ?? '', ['--authorized-billing-c3', '--billing-c3-owned-child', '--billing-c3-control'], true)) {
     ini_set('display_errors', '0');

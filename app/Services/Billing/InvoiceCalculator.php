@@ -8,8 +8,23 @@ class InvoiceCalculator
 {
     public const POLICY_VERSION = 'calendar-wib-daily-half-up-v1';
 
+    public const FULL_CYCLE_POLICY = 'wib-anniversary-full-v2';
+
     public function calculate(InvoiceCalculationInput $input): InvoiceCalculationResult
     {
+        if ($input->policyVersion === self::FULL_CYCLE_POLICY) {
+            $anchor = BillingTime::instant($input->startedAt);
+            [$start, $end] = BillingTime::monthlyCycle($input->billingMonth, $anchor);
+            if ($anchor->setTimezone($start->getTimezone())->format('Y-m-d') > $start->format('Y-m-d')
+                || ($input->endedAt !== null && BillingTime::instant($input->endedAt) < $end)) {
+                throw new InvoiceCalculationException(InvoiceReason::IncompleteCycle);
+            }
+            [$rate] = $this->rate($input->monthlyPrice);
+            $days = (int) $start->diff($end)->days;
+
+            return new InvoiceCalculationResult($input->billingMonth, BillingTime::format($start),
+                BillingTime::format($end), $days, $days, $rate, $rate, self::FULL_CYCLE_POLICY);
+        }
         if ($input->policyVersion !== self::POLICY_VERSION) {
             throw new InvoiceCalculationException(InvoiceReason::UnsupportedPolicy);
         }

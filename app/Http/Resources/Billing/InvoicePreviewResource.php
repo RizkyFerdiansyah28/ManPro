@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Billing;
 
+use App\Services\Billing\InvoiceCalculator;
 use App\Services\Billing\InvoiceIssuePreview;
 
 final class InvoicePreviewResource
@@ -16,6 +17,7 @@ final class InvoicePreviewResource
                 'monthly_price' => $calculation->monthlyRate, 'amount' => $calculation->amount, 'currency' => 'IDR',
                 'effective_started_at' => $calculation->effectiveStartedAt, 'effective_ended_at' => $calculation->effectiveEndedAt,
                 'chargeable_days' => $calculation->chargeableDays, 'days_in_month' => $calculation->daysInMonth,
+                ...($calculation->policyVersion === InvoiceCalculator::FULL_CYCLE_POLICY ? ['policy_version' => $calculation->policyVersion] : []),
                 'financial_owner_id' => $eligible->financialOwnerId, 'ownership_period_id' => $eligible->ownershipPeriodId,
             ] : null, 'confirmation' => $confirmation];
     }

@@ -3,13 +3,44 @@ import ManagementLayout from '../../../components/Management/ManagementLayout';
 import ManagementForm, { ManagementControl } from '../../../components/Management/ManagementForm';
 import ManagementPageHeader from '../../../components/Management/ManagementPageHeader';
 import Button from '../../../components/ui/Button';
+import { dateLabel } from '../../../components/Billing/InvoiceParts';
 import formatPrice from '../../../utils/formatPrice';
 
-export default function CreateEnrollment({ resident, operations, classes }) {
-    const form = useForm({ service_class_id: '', confirm_start: false });
+export default function CreateEnrollment({ resident, operations, classes, initialPackage = null }) {
+    const onboarding = initialPackage && initialPackage.activation_status !== 'activated';
+    const form = useForm({ service_class_id: onboarding ? initialPackage.service_class_id : '', confirm_start: false });
     const selected = classes.find((item) => item.id === form.data.service_class_id);
     const blocked = !resident.is_active || Boolean(operations.enrollment);
-    function save(event) { event.preventDefault(); form.post(`/admin/residents/${resident.id}/enrollments`); }
+    const canActivate = onboarding && !blocked && !operations.stay
+        && initialPackage.activation_status === 'awaiting_activation' && initialPackage.activation_today === true
+        && initialPackage.invoice.status === 'paid' && selected?.is_active && selected.is_canonical;
+    function save(event) {
+        event.preventDefault();
+        if (form.processing || (onboarding && (!canActivate || !form.data.confirm_start))) return;
+        form.post(`/admin/residents/${resident.id}/enrollments`);
+    }
+    if (onboarding) return <ManagementLayout>
+        <Head title="Aktifkan layanan · Silansia" />
+        <ManagementPageHeader>
+            <Link href={`/admin/residents/${resident.id}`} className="ui-management-link">← Detail lansia</Link>
+            <h1 className="ui-management-title">Aktifkan layanan</h1><p>{resident.name}</p>
+        </ManagementPageHeader>
+        <ManagementForm label="Aktivasi paket awal" kind="editor" form={form} onSubmit={save}>
+            <dl className="ui-management-facts">
+                <div><dt>Paket yang dibayar</dt><dd>{initialPackage.service_class}</dd></div>
+                <div><dt>Tarif snapshot</dt><dd>{formatPrice(initialPackage.monthly_price)} / bulan</dd></div>
+                <div><dt>Rencana mulai (WIB)</dt><dd>{dateLabel(initialPackage.planned_start_on)}</dd></div>
+            </dl>
+            {canActivate ? <>
+                <p>Kamar dipilih setelah enrollment aktif.</p>
+                <label className="ui-management-choice"><ManagementControl field="confirm_start" type="checkbox" required checked={form.data.confirm_start}
+                    onChange={event => form.setData('confirm_start', event.target.checked)} />
+                    <span>Saya mengonfirmasi aktivasi sesuai paket dan tanggal yang disepakati.</span>
+                </label>
+                <Button type="submit" processing={form.processing} disabled={form.processing || !form.data.confirm_start}>Aktifkan layanan</Button>
+            </> : <p role="status">Aktivasi memerlukan tagihan Lunas, kelas yang tersedia, dan tanggal mulai yang disepakati (WIB). Periksa detail lansia bila paket perlu ditinjau.</p>}
+        </ManagementForm>
+    </ManagementLayout>;
     return <ManagementLayout>
         <Head title="Buat enrollment · Silansia" />
         <ManagementPageHeader><Link href={`/admin/residents/${resident.id}/operations`} className="ui-management-link">← Masa tinggal dan layanan</Link>

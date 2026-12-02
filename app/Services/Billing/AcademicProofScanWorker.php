@@ -83,6 +83,7 @@ final class AcademicProofScanWorker
                     return ['status' => $this->failureStatus($expiryError), 'phase' => 'expire'];
                 }
             }
+
             return ['status' => $this->failureStatus($error), 'phase' => $phase];
         } catch (Throwable $error) {
             return ['status' => $this->failureStatus($error), 'phase' => $phase];
@@ -112,21 +113,30 @@ final class AcademicProofScanWorker
     /** One owned SQL transaction, with no retry or continuation after uncertain outcome. */
     private function transition(Closure $operation): mixed
     {
-        if (! app()->runningInConsole() || ! app()->environment('testing') || app()->configurationIsCached()
-            || getenv('APP_ENV') !== 'testing' || getenv(self::FLAG) !== '1'
-            || getenv('DB_CONNECTION') !== self::CONNECTION || config('database.default') !== self::CONNECTION) {
+        if (! app()->runningInConsole()) {
             throw new RuntimeException('academic_gate_closed');
         }
 
-        // Resolve and prepare the pinned existing guard before opening a transaction.
-        // prepare() is nonthrowing on denial. Never open a PDO ourselves after a failed preparation.
-        $db = DB::connection(self::CONNECTION);
-        if ($db->transactionLevel() !== 0 || $db->getDriverName() !== 'pgsql'
-            || ! preg_match('/\Asilansia_test_[a-f0-9]{16}\z/', $db->getDatabaseName())) {
+        $development = app()->environment('local');
+        if ($development ? config('billing_development.mode') !== 'active'
+            : (! app()->environment('testing') || app()->configurationIsCached()
+                || getenv('APP_ENV') !== 'testing' || getenv(self::FLAG) !== '1'
+                || getenv('DB_CONNECTION') !== self::CONNECTION || config('database.default') !== self::CONNECTION)) {
             throw new RuntimeException('academic_gate_closed');
         }
+        $connection = $development ? 'pgsql' : self::CONNECTION;
+        $db = DB::connection($connection);
+        if ($db->transactionLevel() !== 0 || $db->getDriverName() !== 'pgsql'
+            || (! $development && ! preg_match('/\Asilansia_test_[a-f0-9]{16}\z/', $db->getDatabaseName()))) {
+            throw new RuntimeException('academic_gate_closed');
+        }
+
+        // Prepare the pinned guard before beginning a transaction.
         $readiness = app(ProofScanReadiness::class);
         $readiness->prepare();
+        if ($development) {
+            $readiness->assertPrepared();
+        }
         if (! $db->getRawPdo() instanceof PDO) {
             throw new RuntimeException('academic_gate_closed');
         }
@@ -154,11 +164,11 @@ final class AcademicProofScanWorker
                     $db->rollBack();
                 }
             } catch (Throwable) {
-                DB::purge(self::CONNECTION);
+                DB::purge($connection);
                 throw new RuntimeException('academic_commit_unknown');
             }
             if ($committing) {
-                DB::purge(self::CONNECTION);
+                DB::purge($connection);
                 throw new RuntimeException('academic_commit_unknown');
             }
 

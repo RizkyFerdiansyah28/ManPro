@@ -39,6 +39,12 @@ Jika respons POST hilang, **jangan mengganti intent atau mengulang POST otomatis
 
 Absent/uncommitted → 409 `outcome_unresolved`, tidak berarti rollback. Candidate committed → core menghitung ulang canonical intent lalu mengembalikan command fact asli. Reject semantics direkonstruksi di server dari durable action/payment dan expected state asli; private note tidak perlu dipertahankan browser. Reconcile memakai row locks bila candidate ada, bukan transaksi SQL READ ONLY. Reconcile tidak membuat file/registry baru.
 
+### Pemeriksaan hold pada development lokal
+
+`POST /keluarga/billing/invoices/{invoice}/hold-inspection` adalah pemeriksaan baca-saja untuk Keluarga aktif yang masih memiliki invoice tersebut. Route memerlukan admission development, sesi, CSRF, scope ownership saat ini dan snapshot invoice, serta throttle rekonsiliasi. Kirim JSON kosong untuk memulai observasi. Respons `waiting` memberi observation token terikat ke akun, sesi, invoice dan revisi, serta `retry_after` dalam detik. Token hanya berada di memori halaman dan tidak memberi izin transaksi.
+
+Setelah masa berlaku maksimum command asal lewat, kirim ulang endpoint pemeriksaan dengan `observation`. Respons `released` berarti backend telah memeriksa jurnal, status pembayaran, dan kecocokan registry bukti dalam penguncian yang juga dipakai submit development. Respons `blocked` mempertahankan penanda bila proses masih berjalan, pembayaran perlu ditinjau, bukti belum direkonsiliasi, atau invoice tidak lagi memenuhi syarat. Pemeriksaan ini tidak mengulang submit dan tidak memberi status finansial. Pelepasan hanya berlaku pada penanda browser untuk invoice tersebut. Pengajuan baru tetap memerlukan tindakan eksplisit, context baru, dan seluruh guard submit.
+
 Response sukses: `command_fact`, `invoice_id`, `revision_id`, `payment_id`, `amount`, `recorded_at`, `replayed`. Fact `submission_recorded` tetap demikian setelah attempt ditolak atau invoice sudah paid; fact bukan status terkini.
 
 ## Storage dan operator

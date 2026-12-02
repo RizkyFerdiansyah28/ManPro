@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Billing;
 
+use App\Services\Billing\BillingTime;
 use App\Services\Billing\InvoiceCalculationException;
 use App\Services\Billing\InvoiceCalculationInput;
 use App\Services\Billing\InvoiceCalculator;
@@ -50,6 +51,31 @@ class InvoiceCalculatorTest extends TestCase
             'century-not-leap' => [['billingMonth' => '1900-02-01', 'startedAt' => '1899-01-01T00:00:00Z', 'monthlyPrice' => '2800.00'], 28, 28, '2800.00'],
             'century-leap' => [['billingMonth' => '2000-02-01', 'startedAt' => '1999-01-01T00:00:00Z', 'monthlyPrice' => '2900.00'], 29, 29, '2900.00'],
         ];
+    }
+
+    public static function anniversaryCycles(): array
+    {
+        return [
+            ['2026-11-25', '2026-12-01', '2026-12-25', '2027-01-25'],
+            ['2027-01-31', '2027-02-01', '2027-02-28', '2027-03-31'],
+            ['2028-01-31', '2028-02-01', '2028-02-29', '2028-03-31'],
+            ['2027-01-30', '2027-03-01', '2027-03-30', '2027-04-30'],
+            ['2027-01-29', '2027-02-01', '2027-02-28', '2027-03-29'],
+            ['2028-03-31', '2028-04-01', '2028-04-30', '2028-05-31'],
+        ];
+    }
+
+    #[DataProvider('anniversaryCycles')]
+    public function test_billing_cycle_keeps_the_original_anchor(string $anchor, string $month, string $start, string $exclusiveEnd): void
+    {
+        $result = (new InvoiceCalculator)->calculate($this->input([
+            'billingMonth' => $month, 'startedAt' => $anchor.'T12:30:00+07:00',
+            'policyVersion' => InvoiceCalculator::FULL_CYCLE_POLICY,
+        ]));
+        $this->assertSame(BillingTime::format(BillingTime::instant($start.'T00:00:00+07:00')), $result->effectiveStartedAt);
+        $this->assertSame(BillingTime::format(BillingTime::instant($exclusiveEnd.'T00:00:00+07:00')), $result->effectiveEndedAt);
+        $this->assertSame('3100000.00', $result->amount);
+        $this->assertSame($result->daysInMonth, $result->chargeableDays);
     }
 
     #[DataProvider('vectors')]

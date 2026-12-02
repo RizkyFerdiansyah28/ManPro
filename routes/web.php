@@ -12,9 +12,11 @@ use App\Http\Controllers\Admin\ResidentOperationsController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\ServiceClassController;
 use App\Http\Controllers\Auth\SessionController;
+use App\Http\Controllers\Family\CameraController as FamilyCameraController;
 use App\Http\Controllers\Family\DashboardController as FamilyDashboardController;
 use App\Http\Controllers\Family\ResidentController as FamilyResidentController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Monitoring\CameraSimulationController;
 use App\Http\Controllers\Monitoring\IncidentActionController;
 use App\Http\Controllers\Monitoring\IncidentController;
 use App\Http\Controllers\Monitoring\MonitoringDashboardController;
@@ -39,6 +41,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/{notification}/read', [NotificationController::class, 'read'])->name('read');
     });
     Route::middleware('can:viewMonitoring')->prefix('monitoring')->name('monitoring.')->group(function () {
+        Route::get('/cameras/{camera}/simulation', [CameraSimulationController::class, 'show'])->whereUuid('camera')->name('cameras.simulation.show');
+        Route::get('/cameras/{camera}/simulation/media', [CameraSimulationController::class, 'media'])->whereUuid('camera')->name('cameras.simulation.media');
         Route::get('/records', MonitoringRecordsController::class)->name('records');
         Route::get('/open-incidents', OpenIncidentController::class)->name('open-incidents');
         Route::get('/incidents', [IncidentController::class, 'index'])->name('incidents.index');
@@ -67,6 +71,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/cameras/create', [CameraController::class, 'create'])->name('cameras.create');
         Route::post('/cameras', [CameraController::class, 'store'])->name('cameras.store');
         Route::get('/cameras/{camera}', [CameraController::class, 'show'])->name('cameras.show');
+        Route::post('/cameras/{camera}/simulation', [CameraController::class, 'uploadSimulation'])->whereUuid('camera')->name('cameras.simulation.upload');
+        Route::get('/cameras/{camera}/simulation/preview', [CameraSimulationController::class, 'preview'])->whereUuid('camera')->name('cameras.simulation.preview');
         Route::get('/cameras/{camera}/edit', [CameraController::class, 'edit'])->name('cameras.edit');
         Route::patch('/cameras/{camera}', [CameraController::class, 'update'])->name('cameras.update');
         Route::post('/cameras/{camera}/activate', [CameraController::class, 'activate'])->name('cameras.activate');
@@ -90,6 +96,8 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/residents/create', [AdminResidentController::class, 'create'])->name('residents.create');
         Route::prefix('residents/{elderly}')->name('residents.')->scopeBindings()->group(function () {
             Route::get('/operations', [ResidentOperationsController::class, 'index'])->name('operations');
+            Route::get('/initial-package', [ResidentOperationsController::class, 'initialPackage'])->whereUuid('elderly')->name('initial-package');
+            Route::post('/initial-package', [ResidentOperationsController::class, 'confirmInitialPackage'])->whereUuid('elderly')->middleware('throttle:invoice-issue')->name('initial-package.confirm');
             Route::get('/enrollments/create', [ResidentOperationsController::class, 'enrollmentForm'])->name('enrollments.create');
             Route::post('/enrollments', [ResidentOperationsController::class, 'enroll'])->name('enrollments.store');
             Route::get('/stays/create', [ResidentOperationsController::class, 'stayForm'])->name('stays.create');
@@ -121,5 +129,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::prefix('keluarga/residents')->name('keluarga.residents.')->middleware('role:keluarga')->group(function () {
         Route::get('/', [FamilyResidentController::class, 'index'])->name('index');
         Route::get('/{elderly}', [FamilyResidentController::class, 'show'])->name('show');
+        Route::get('/{elderly}/camera', [FamilyCameraController::class, 'show'])->whereUuid('elderly')->name('camera.show');
+        Route::get('/{elderly}/camera/{camera}/media', [FamilyCameraController::class, 'media'])->whereUuid(['elderly', 'camera'])->name('camera.media');
     });
 });

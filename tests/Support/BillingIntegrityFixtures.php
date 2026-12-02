@@ -17,9 +17,9 @@ trait BillingIntegrityFixtures
         return (string) Str::uuid();
     }
 
-    protected function billingGraph(string $amount = '3100.00'): array
+    protected function billingGraph(string $amount = '3100.00', string $policyVersion = 'synthetic-fixture-v1'): array
     {
-        return DB::transaction(function () use ($amount) {
+        return DB::transaction(function () use ($amount, $policyVersion) {
             (new ServiceClassSeeder)->run();
             // Committed fixtures survive between suites; Faker uniqueness is process-local.
             $family = User::factory()->create(['role' => 'keluarga', 'is_active' => true, 'email' => 'integrity-'.Str::uuid().'@example.test']);
@@ -43,7 +43,7 @@ trait BillingIntegrityFixtures
                 'initial_issued_at' => '2026-11-01 00:00:00.123456+07', 'current_revision_id' => $this->billingId()];
             $revision = ['id' => $invoice['current_revision_id'], 'invoice_id' => $invoice['id'], 'elderly_id' => $p['elderly'],
                 'service_enrollment_id' => $p['enrollment'], 'revision_no' => 1, 'previous_revision_id' => null, 'issued_by' => $p['admin'],
-                'issued_at' => $invoice['initial_issued_at'], 'policy_version' => 'synthetic-fixture-v1', 'monthly_price' => '3100.00',
+                'issued_at' => $invoice['initial_issued_at'], 'policy_version' => $policyVersion, 'monthly_price' => '3100.00',
                 'effective_started_at' => '2026-10-01 00:00:00+07', 'effective_ended_at' => '2026-11-01 00:00:00+07',
                 'chargeable_days' => 31, 'days_in_month' => 31, 'amount' => $amount, 'currency' => 'IDR',
                 'due_date' => $invoice['due_date'], 'grace_period_ends_on' => $invoice['grace_period_ends_on'],

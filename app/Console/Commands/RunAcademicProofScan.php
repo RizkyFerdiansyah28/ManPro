@@ -10,18 +10,30 @@ use Illuminate\Console\Command;
 
 final class RunAcademicProofScan extends Command
 {
-    protected $signature = 'silansia:academic-proof-scan';
+    protected $signature = 'silansia:academic-proof-scan {--watch : Ulangi setiap empat detik pada development aktif}';
 
-    protected $description = AcademicProofScanner::LABEL.' | Jalankan satu putaran scanner akademik pada runtime uji terisolasi.';
+    protected $description = AcademicProofScanner::LABEL.' | Jalankan scanner akademik pada target yang terverifikasi.';
 
     public function handle(AcademicProofScanWorker $worker): int
     {
         $this->line(AcademicProofScanner::LABEL);
-        $result = $worker->run();
-        $this->line(json_encode(['is_simulation' => true, ...$result], JSON_THROW_ON_ERROR));
+        $watch = $this->option('watch');
+        if ($watch && (! app()->environment('local') || config('billing_development.mode') !== 'active')) {
+            return self::FAILURE;
+        }
+        do {
+            $result = $worker->run();
+            if (! $watch || $result['status'] !== 'idle') {
+                $this->line(json_encode(['is_simulation' => true, ...$result], JSON_THROW_ON_ERROR));
+            }
+            if (! in_array($result['status'], ['accepted', 'expired', 'idle', 'busy'], true)) {
+                return self::FAILURE;
+            }
+            if ($watch) {
+                sleep(4);
+            }
+        } while ($watch);
 
-        return in_array($result['status'], ['accepted', 'expired', 'idle', 'busy'], true)
-            ? self::SUCCESS
-            : self::FAILURE;
+        return self::SUCCESS;
     }
 }

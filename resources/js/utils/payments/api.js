@@ -17,6 +17,20 @@ export function invoice(v) {
         && ['unpaid', 'paid', 'cancelled'].includes(v.status) && date(v.due_date) && date(v.grace_period_ends_on));
     const result = Object.fromEntries(['id', 'elderly_id', 'number', 'billing_month', 'amount', 'status', 'due_date', 'grace_period_ends_on'].map(k => [k, v[k]]));
     if (v.current_revision_id !== undefined) { insist(uuid(v.current_revision_id)); result.current_revision_id = v.current_revision_id; }
+    if (v.charge_kind !== undefined) { insist(v.charge_kind === 'initial_package'); result.charge_kind = v.charge_kind; }
+    if (v.service_package_name !== undefined) {
+        insist(result.charge_kind === 'initial_package' && (v.service_package_name === null || text(v.service_package_name)));
+        result.service_package_name = v.service_package_name;
+    }
+    if (v.proof_profile !== undefined) {
+        insist(v.proof_profile === 'development_fixture_png' && v.simulation_proof_png !== undefined);
+        result.proof_profile = v.proof_profile;
+    }
+    if (v.simulation_proof_png !== undefined) {
+        insist((result.charge_kind === 'initial_package' || result.proof_profile === 'development_fixture_png') && v.status === 'unpaid' && v.amount !== '0.00'
+            && text(v.simulation_proof_png, 512) && /^iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(v.simulation_proof_png));
+        result.simulation_proof_png = v.simulation_proof_png;
+    }
     if (v.resident !== undefined) result.resident = label(v.resident);
     if (v.financial_owner !== undefined) result.financial_owner = label(v.financial_owner);
     if (v.service_period !== undefined) { insist(object(v.service_period) && stamp(v.service_period.started_at) && stamp(v.service_period.ended_at)); result.service_period = { started_at: v.service_period.started_at, ended_at: v.service_period.ended_at }; }
@@ -40,7 +54,7 @@ function fact(v, operation, invoiceId, paymentId) {
     return Object.fromEntries(['command_fact', 'invoice_id', 'revision_id', 'payment_id', 'amount', 'recorded_at', 'replayed'].map(k => [k, v[k]]));
 }
 const codes = new Set(['authentication_required','forbidden','not_found','method_not_allowed','json_required','request_too_large','unsupported_media','session_expired','invalid_input','rate_limited','request_failed',
-    'invalid_command','invalid_rejection','invalid_proof','bank_confirmation_required','context_invalid','context_expired','target_not_found','invalid_payment_target','unmanaged_invoice','unauthorized','idempotency_conflict',
+    'invalid_command','invalid_rejection','invalid_proof','academic_fixture_required','bank_confirmation_required','context_invalid','context_expired','target_not_found','invalid_payment_target','unmanaged_invoice','unauthorized','idempotency_conflict',
     'invoice_not_eligible','pending_payment_exists','stale_payment_state','stale_owner_context','outcome_unresolved','integrity_violation','gate_closed','proof_boundary_unavailable','proof_validation_unavailable',
     'proof_storage_unavailable','proof_integrity_failure','proof_use_unavailable','proof_scan_unavailable','unknown_commit_outcome','infrastructure_failure','lock_timeout','statement_timeout','transient_failure','owned_test_database_required']);
 function csrf(doc) {
@@ -109,6 +123,24 @@ export function createPaymentApi({ fetcher = (...args) => fetch(...args), doc = 
             const recovery = await request(commands + '/recovery-context', { parser: v => { insist(object(v) && token(v.recovery_context) && v.expires_in === 300); return v.recovery_context; } });
             if (!await beforeSend()) throw new PaymentApiError('read_aborted');
             return request(commands + '/reconcile', { method: 'POST', body: { command_context: command, recovery_context: recovery }, parser: v => fact(v, operation, id, payment) });
+        },
+        inspectHold: (id, observation, signal) => {
+            insist(uuid(id) && (observation === null || token(observation)));
+            return request(family + '/' + id + '/hold-inspection', {
+                method: 'POST', body: observation === null ? {} : { observation }, signal, parser: v => {
+                    insist(object(v) && v.invoice_id === id);
+                    if (v.status === 'waiting') {
+                        insist(token(v.observation) && Number.isInteger(v.retry_after) && v.retry_after > 0 && v.retry_after <= 301);
+                        return { status: 'waiting', observation: v.observation, retryAfter: v.retry_after };
+                    }
+                    if (v.status === 'blocked') {
+                        insist(['invoice_not_eligible','payment_review_required','proof_review_required','submission_in_progress'].includes(v.reason));
+                        return { status: 'blocked', reason: v.reason };
+                    }
+                    insist(v.status === 'released');
+                    return { status: 'released' };
+                },
+            });
         },
         proof: (id, payment, signal) => { insist(uuid(id) && uuid(payment)); return request('/billing/invoices/' + id + '/payments/' + payment + '/proof', { signal, binary: true }); },
         uiContext: (path, signal) => request(path, { signal, inertia: true, parser: v => { insist(object(v) && object(v.props) && object(v.props.payment_ui_context)); return v.props.payment_ui_context; } }),

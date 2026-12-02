@@ -15,7 +15,11 @@ final class PaymentReadiness
         }
         try {
             $this->invoice->entry();
-            $this->schema->assertReady();
+            if (app()->environment('local')) {
+                $this->schema->assertOnboardingReady();
+            } else {
+                $this->schema->assertReady();
+            }
         } catch (InvoiceIssuanceFailure $error) {
             throw new PaymentFailure($error->kind);
         }

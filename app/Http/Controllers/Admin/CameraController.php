@@ -3,17 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Monitoring\CameraSimulationController;
 use App\Http\Requests\Cameras\CameraIndexRequest;
 use App\Http\Requests\Cameras\CameraStatusRequest;
 use App\Http\Requests\Cameras\StoreCameraRequest;
 use App\Http\Requests\Cameras\UpdateCameraRequest;
+use App\Http\Requests\Cameras\UploadCameraSimulationRequest;
 use App\Http\Resources\CameraResource;
 use App\Models\Camera;
 use App\Models\Room;
 use App\Services\CameraService;
+use App\Services\FamilyCameraMedia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -46,7 +50,7 @@ class CameraController extends Controller
     {
         Gate::authorize('create', Camera::class);
 
-        return Inertia::render('Admin/Cameras/Create');
+        return Inertia::render('Admin/Cameras/Create', ['upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize())]);
     }
 
     public function store(StoreCameraRequest $request, CameraService $service): RedirectResponse
@@ -56,12 +60,23 @@ class CameraController extends Controller
         return redirect()->route('admin.cameras.show', $camera)->with('status', 'Kamera didaftarkan dalam status nonaktif. Aktivasi dilakukan terpisah; koneksi belum diuji.');
     }
 
-    public function show(Request $request, Camera $camera): Response
+    public function show(Request $request, Camera $camera, FamilyCameraMedia $media): Response
     {
         Gate::authorize('view', $camera);
         $camera->load('room.serviceClass:id,code,name,is_active')->loadCount('aiDetections');
 
-        return Inertia::render('Admin/Cameras/Show', ['camera' => (new CameraResource($camera))->resolve($request)]);
+        return Inertia::render('Admin/Cameras/Show', [
+            'camera' => (new CameraResource($camera))->resolve($request),
+            'simulation' => CameraSimulationController::metadata($camera, $media, preview: true),
+            'upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize()),
+        ]);
+    }
+
+    public function uploadSimulation(UploadCameraSimulationRequest $request, Camera $camera, CameraService $service, FamilyCameraMedia $media): RedirectResponse
+    {
+        $service->uploadSimulation($request->user(), $camera, $request->validated('version'), $request->file('video'), $media);
+
+        return redirect()->route('admin.cameras.show', $camera)->with('status', 'Klip simulasi disimpan. Periksa pratinjau lalu aktifkan kamera untuk ditampilkan ke penonton.');
     }
 
     public function edit(Request $request, Camera $camera): Response

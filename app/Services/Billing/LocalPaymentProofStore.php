@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Billing;
 
 use Closure;
+use FilesystemIterator;
 use Illuminate\Http\UploadedFile;
 use Throwable;
 
@@ -21,6 +22,9 @@ final class LocalPaymentProofStore extends PaymentProofStore
         }
         $bytes = $this->read($file->getPathname(), 2097152);
         $mime = $this->validator->validate($bytes, $file->getClientOriginalExtension());
+        if (app()->environment('local') && ($mime !== 'image/png' || ! AcademicProofScanner::recognizes($bytes))) {
+            throw new PaymentFailure('academic_fixture_required');
+        }
 
         return $this->locked($reference, function (string $directory) use ($reference, $submitter, $invoice, $bytes, $mime) {
             $proof = new StoredPaymentProof('payment-proofs/'.$reference.'/object.'.($mime === 'image/png' ? 'png' : 'jpg'),
@@ -74,6 +78,62 @@ final class LocalPaymentProofStore extends PaymentProofStore
 
             return $this->verifyBytes($directory, $proof);
         }, false);
+    }
+
+    /** Read-only scan while the invoice's submission fence is held. */
+    public function hasUnreconciledProof(string $invoice, array $committedProofs): bool
+    {
+        $root = $this->environment->root();
+        if (! file_exists($root)) {
+            if ($committedProofs !== [] || ! is_readable(dirname($root))) {
+                return true;
+            }
+            // An inaccessible entry is not proof that the directory is absent.
+            try {
+                foreach (new FilesystemIterator(dirname($root)) as $entry) {
+                    if (strcasecmp($entry->getFilename(), basename($root)) === 0) {
+                        return true;
+                    }
+                }
+            } catch (Throwable) {
+                return true;
+            }
+
+            return false;
+        }
+        $count = 0;
+        try {
+            foreach (new FilesystemIterator($root) as $entry) {
+                $directory = $entry->getPathname();
+                $reference = $entry->getFilename();
+                $this->environment->confined($directory);
+                if (++$count > 2000 || ! $entry->isDir() || ! BillingTime::uuid($reference)) {
+                    return true;
+                }
+                // An incomplete publication without an owner cannot safely be attributed.
+                $registry = json_decode($this->read($directory.'/registry.json', 4096), true, 16, JSON_THROW_ON_ERROR);
+                if (! is_array($registry) || ! BillingTime::uuid($registry['invoice'] ?? null)
+                    || ! BillingTime::uuid($registry['submitter'] ?? null)) {
+                    return true;
+                }
+                $proof = $this->metadata($directory, $registry['submitter'], $registry['invoice']);
+                if ($registry['invoice'] !== $invoice) {
+                    continue;
+                }
+                $object = $directory.'/'.basename($proof->path);
+                $this->environment->confined($object);
+                $stored = $committedProofs[$proof->path] ?? null;
+                if (! $stored || $stored->submitted_by !== $registry['submitter']
+                    || StoredPaymentProof::fromRow($stored)->row() !== $proof->row() || ! is_file($object)) {
+                    return true;
+                }
+                unset($committedProofs[$proof->path]);
+            }
+        } catch (Throwable) {
+            return true;
+        }
+
+        return $committedProofs !== [];
     }
 
     // Internal operator inventory only; a complete object is not proof of SQL COMMIT.

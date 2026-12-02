@@ -73,11 +73,12 @@ class CameraSourcePrivacyTest extends CameraFeatureTestCase
     public function test_private_file_reference_requires_existing_file_and_does_not_upload_or_serve_it(): void
     {
         Storage::fake('local');
-        Storage::disk('local')->put('videos/fixture.mp4', 'fixture only; no playback claim');
-        $room = $this->room();
-        $this->post('/admin/cameras', $this->cameraPayload($room, ['source_type' => 'uploaded_video', 'source_reference' => 'videos/fixture.mp4']))->assertSessionHasNoErrors();
-        $camera = $room->camera()->sole();
-        $this->assertSame('videos/fixture.mp4', $camera->source_reference);
+        Storage::disk('local')->put('videos/fixture.mp4', file_get_contents(dirname(__DIR__, 2).'/Fixtures/cctv-simulation.mp4'));
+        $camera = $this->camera();
+        $this->patch('/admin/cameras/'.$camera->id, $this->cameraUpdate($camera, [
+            'source_type' => 'uploaded_video', 'source_action' => 'replace', 'source_reference' => 'videos/fixture.mp4',
+        ]))->assertSessionHasNoErrors();
+        $this->assertSame('videos/fixture.mp4', $camera->fresh()->source_reference);
         $this->get("/admin/cameras/{$camera->id}")->assertOk()->assertDontSee('videos/fixture.mp4', false);
         $this->post("/admin/cameras/{$camera->id}/activate", $this->statusPayload($camera))->assertSessionHasNoErrors();
         Storage::disk('local')->delete('videos/fixture.mp4');
@@ -97,10 +98,12 @@ class CameraSourcePrivacyTest extends CameraFeatureTestCase
     {
         Storage::fake('local');
         Storage::disk('local')->put('videos/fixture.mp4', 'fixture');
-        $room = $this->room();
-        $this->post('/admin/cameras', $this->cameraPayload($room, ['source_type' => 'uploaded_video', 'source_reference' => $source]))
+        $camera = $this->camera();
+        $this->patch('/admin/cameras/'.$camera->id, $this->cameraUpdate($camera, [
+            'source_type' => 'uploaded_video', 'source_action' => 'replace', 'source_reference' => $source,
+        ]))
             ->assertSessionHasErrors('source_reference')->assertSessionMissing('_old_input.source_reference');
-        $this->assertDatabaseCount('cameras', 0);
+        $this->assertNull($camera->fresh()->source_reference);
     }
 
     public function test_sources_can_be_kept_replaced_or_cleared_only_explicitly_while_inactive(): void

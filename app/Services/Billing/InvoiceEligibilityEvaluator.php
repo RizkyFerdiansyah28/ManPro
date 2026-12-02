@@ -17,7 +17,8 @@ final class InvoiceEligibilityEvaluator
         } catch (InvoiceCalculationException $exception) {
             return $this->reject($exception->reason);
         }
-        if ($input->policyVersion !== InvoiceCalculator::POLICY_VERSION) {
+        $fullCycle = $input->policyVersion === InvoiceCalculator::FULL_CYCLE_POLICY;
+        if (! $fullCycle && $input->policyVersion !== InvoiceCalculator::POLICY_VERSION) {
             return $this->reject(InvoiceReason::UnsupportedPolicy);
         }
         if (! BillingTime::uuid($input->elderlyId) || ! BillingTime::uuid($input->currentFamilyId)
@@ -29,7 +30,7 @@ final class InvoiceEligibilityEvaluator
         } catch (InvoiceCalculationException) {
             return $this->reject(InvoiceReason::InvalidClock);
         }
-        if ($asOf < $monthEnd) {
+        if (! $fullCycle && $asOf < $monthEnd) {
             return $this->reject(InvoiceReason::MonthNotEnded);
         }
         if ($input->existingInvoiceId !== null) {
@@ -39,7 +40,7 @@ final class InvoiceEligibilityEvaluator
             return $this->hold(InvoiceReason::IncompleteEvidence);
         }
         $candidates = [];
-        $seen = [];
+        $seen = $bounds = [];
         foreach ($input->enrollments as $enrollment) {
             $id = strtolower($enrollment->id);
             if (! BillingTime::uuid($id) || isset($seen[$id]) || ! $this->sameId($enrollment->elderlyId, $input->elderlyId)
@@ -56,7 +57,12 @@ final class InvoiceEligibilityEvaluator
             if ($end !== null && $end <= $start) {
                 return $this->hold(InvoiceReason::InvalidEnrollment);
             }
-            if ($start < $monthEnd && ($end === null || $end > $monthStart)) {
+            $bounds[$id] = [$start, $end];
+            [$windowStart, $windowEnd] = $fullCycle
+                ? BillingTime::monthlyCycle($input->billingMonth, $start)
+                : [$monthStart, $monthEnd];
+            if ($start < $windowEnd && ($end === null || $end > $windowStart)
+                && (! $fullCycle || $start->setTimezone($windowStart->getTimezone())->format('Y-m-d') <= $windowStart->format('Y-m-d'))) {
                 $candidates[] = $enrollment;
             }
         }
@@ -67,6 +73,17 @@ final class InvoiceEligibilityEvaluator
             return $this->hold(InvoiceReason::MultipleEnrollments);
         }
         $enrollment = $candidates[0];
+        if ($fullCycle) {
+            [$monthStart, $monthEnd] = BillingTime::monthlyCycle($input->billingMonth, $bounds[strtolower($enrollment->id)][0]);
+            if ($asOf < $monthEnd) {
+                return $this->reject(InvoiceReason::MonthNotEnded);
+            }
+            foreach ($bounds as $id => [$start, $end]) {
+                if ($id !== strtolower($enrollment->id) && $start < $monthEnd && ($end === null || $end > $monthStart)) {
+                    return $this->hold(InvoiceReason::MultipleEnrollments);
+                }
+            }
+        }
         try {
             $calculation = $this->calculator->calculate(new InvoiceCalculationInput($input->billingMonth,
                 $enrollment->startedAt, $enrollment->endedAt, $enrollment->monthlyPrice, $input->policyVersion));

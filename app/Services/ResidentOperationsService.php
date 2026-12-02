@@ -9,6 +9,8 @@ use App\Models\ServiceClass;
 use App\Models\ServiceEnrollment;
 use App\Models\User;
 use App\Rules\MonthlyPrice;
+use App\Services\Billing\InitialPackageActivation;
+use App\Services\Billing\InitialPackageRead;
 use App\Support\CanonicalServiceClasses;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -39,11 +41,13 @@ class ResidentOperationsService
                 if ($stay && $room->service_class_id !== $class->id) {
                     $this->reject('service_class_id', 'Kelas enrollment harus sesuai dengan kamar pada masa tinggal aktif.');
                 }
-                if ($class->monthly_price === null) {
+                $started = CarbonImmutable::now()->startOfSecond();
+                $package = $this->paidInitialPackage($elderly, $class, $started);
+                $rate = $package ? $package->monthly_price : $class->monthly_price;
+                if ($rate === null) {
                     $this->reject('service_class_id', 'Tarif kelas belum diatur. Atur tarif sebelum membuat enrollment.');
                 }
-                $price = MonthlyPrice::normalize($class->monthly_price);
-                $started = CarbonImmutable::now()->startOfSecond();
+                $price = MonthlyPrice::normalize($rate);
                 $this->noFutureHistory($elderly->serviceEnrollments(), $started);
                 $enrollment = new ServiceEnrollment;
                 $enrollment->elderly_id = $elderly->id;
@@ -51,9 +55,46 @@ class ResidentOperationsService
                 $enrollment->monthly_price = $price;
                 $enrollment->started_at = $started;
                 $enrollment->save();
+                if ($package) {
+                    DB::table('public.initial_service_packages')->where('id', $package->id)
+                        ->update(['status' => 'activated', 'activated_enrollment_id' => $enrollment->id]);
+                }
 
                 return $enrollment;
             });
+    }
+
+    private function paidInitialPackage(Elderly $resident, ServiceClass $class, CarbonImmutable $started): ?object
+    {
+        $packages = app(InitialPackageRead::class);
+        $package = $packages->available()
+            ? DB::table('public.initial_service_packages')->where('elderly_id', $resident->id)
+                ->orderByRaw("(status<>'needs_review') DESC")->orderByDesc('confirmed_at')->orderByDesc('id')->lockForUpdate()->first()
+            : null;
+        if (! $package) {
+            if ($packages->requiresConfirmation($resident->id)) {
+                $this->reject('service_class_id', 'Konfirmasi paket awal dan lunasi tagihan pertama sebelum enrollment diaktifkan.');
+            }
+
+            return null;
+        }
+        if ($package->status === 'activated') {
+            return null;
+        }
+        $invoiceStatus = DB::table('public.invoices')->where('initial_service_package_id', $package->id)->lockForUpdate()->value('status');
+        $ownerIsCurrent = DB::table('public.financial_ownership_periods')->where('id', $package->financial_ownership_period_id)->whereNull('effective_to')->exists();
+        $blocked = InitialPackageActivation::blockedReason($package, $resident->family_id, $ownerIsCurrent, $class->id,
+            $invoiceStatus, $started->setTimezone('Asia/Jakarta')->toDateString());
+        if ($blocked !== null) {
+            $message = match ($blocked) {
+                'requires_payment' => 'Tagihan pertama harus Lunas sebelum enrollment diaktifkan.',
+                'future_start' => 'Aktivasi tersedia pada tanggal mulai yang disepakati (WIB).',
+                default => 'Paket awal memerlukan review Admin. Tagihan yang telah diterbitkan tetap tersimpan.',
+            };
+            $this->reject('service_class_id', $message);
+        }
+
+        return $package;
     }
 
     public function startStay(User $actor, Elderly $target, string $roomId, string $enrollmentId): ElderlyStay

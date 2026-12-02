@@ -26,6 +26,11 @@ final class AcademicProofScanner
         return hex2bin($hex);
     }
 
+    public static function recognizes(string $bytes): bool
+    {
+        return in_array(bin2hex($bytes), self::PNG, true);
+    }
+
     /** Simulate only when the claimed descriptor matches known synthetic bytes. */
     public function scan(array $assignment): string
     {

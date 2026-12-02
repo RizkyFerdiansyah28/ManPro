@@ -87,10 +87,22 @@ test('daftar dan detail Admin sama-sama menggunakan jadwal invoice', async (t) =
 });
 test('managed detail shows only explicit snapshot/current labels; legacy never fabricates owner', async () => {
     const managed = await render('Show', { invoice: detailInvoice });
-    assert.match(managed, /nama saat ini/); assert.match(managed, /UUID penanggung berasal dari snapshot/); assert.match(managed, /Riwayat penerbitan immutable/);
+    assert.match(managed, /nama saat ini/); assert.match(managed, /UUID penanggung berasal dari snapshot/); assert.match(managed, /Riwayat invoice/);
     for (const text of ['source_fingerprint', 'confirmation_token', 'content_hash', 'proof_path', '>Edit<', '>Refund<', '>Bayar<']) assert.ok(!managed.includes(text));
+    const onboarding = { ...detailInvoice, record_kind: 'onboarding_v2', initial_service_package_id: detailInvoice.service_enrollment_id, service_enrollment_id: null };
+    assert.match(await render('Show', { invoice: onboarding }), /Paket awal · prabayar/);
+    assert.match(await render('Show', { invoice: { ...onboarding, service_enrollment_id: detailInvoice.service_enrollment_id } }), /integritasnya/);
     const legacy = await render('Show', { invoice: legacyInvoice }); assert.match(legacy, /Owner historis tidak tersedia/); assert.doesNotMatch(legacy, /Keluarga fixture/);
     const broken = await render('Show', { invoice: { ...detailInvoice, current_revision: null } }); assert.match(broken, /integritasnya/);
+});
+
+test('preview bulanan penuh shows inclusive WIB dates and no proration fraction', async () => {
+    const calculation = { ...preview.calculation, effective_started_at: '2026-11-24T17:00:00.000000Z',
+        effective_ended_at: '2026-12-24T17:00:00.000000Z', policy_version: 'wib-anniversary-full-v2' };
+    const html = await render('Preview', { preview: { decision: 'ISSUE', reason: 'eligible', calculation } });
+    assert.match(html, /25 Nov 2026 – 24 Des 2026/);
+    assert.match(html, /Tarif bulanan penuh/);
+    assert.doesNotMatch(html, /Hari ditagih/);
 });
 for (const decision of ['ISSUE', 'HOLD', 'SKIP', 'REJECT']) {
     test('preview ' + decision + ' never says issued or invents due/grace', async () => {

@@ -7,13 +7,16 @@ use App\Http\Middleware\EnsureInvoiceResponsePrivacy;
 use App\Http\Middleware\EnsurePaymentHttpBoundary;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireRole;
+use App\Services\Billing\PaymentFailure;
 use App\Support\Billing\InvoiceHttpResponse;
 use App\Support\Billing\PaymentHttpResponse;
 use App\Support\Billing\PaymentPageResponse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -51,8 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return false;
             }
             if (app()->bound('request') && PaymentHttpResponse::matches(request())) {
-                Log::warning('Permintaan HTTP pembayaran gagal.', ['category' => 'payment_http_failure']);
-
+                // The response hook logs the same support ID sent to the client.
                 return false;
             }
             if (app()->bound('request') && InvoiceHttpResponse::matches(request())) {
@@ -71,7 +73,28 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response->getStatusCode() >= 400 ? PaymentPageResponse::error($request, $response, $exception) : PaymentHttpResponse::privacy($response);
             }
             if (PaymentHttpResponse::matches($request)) {
-                return $response->getStatusCode() >= 400 ? PaymentHttpResponse::error($exception, $response) : PaymentHttpResponse::privacy($response);
+                if ($response->getStatusCode() < 400) {
+                    return PaymentHttpResponse::privacy($response);
+                }
+                $paymentResponse = PaymentHttpResponse::error($exception, $response);
+                if ($paymentResponse instanceof JsonResponse && $request->routeIs('payment.family.submit', 'payment.reconcile')) {
+                    $body = $paymentResponse->getData(true);
+                    $proof = $request->routeIs('payment.family.submit') ? $request->file('proof') : null;
+                    $context = ['correlation_id' => $body['correlation_id'], 'operation' => $request->route()->getName(),
+                        'status' => $paymentResponse->getStatusCode(), 'code' => $body['error']['code']];
+                    if ($proof instanceof UploadedFile) {
+                        $context['php_upload_error'] = $proof->getError();
+                    }
+                    if ($exception instanceof PaymentFailure && preg_match('/\A[0-9A-Z]{5}\z/', $exception->sqlState ?? '')) {
+                        $context['sql_state'] = $exception->sqlState;
+                    }
+                    if ($exception instanceof PaymentFailure && preg_match('/\A[a-z0-9_]{1,80}\z/', $exception->rule ?? '')) {
+                        $context['constraint'] = $exception->rule;
+                    }
+                    Log::warning('Permintaan HTTP pembayaran gagal.', $context);
+                }
+
+                return $paymentResponse;
             }
             if (InvoiceHttpResponse::matches($request)) {
                 return $response->getStatusCode() >= 400

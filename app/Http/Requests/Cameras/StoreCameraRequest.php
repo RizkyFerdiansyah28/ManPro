@@ -14,6 +14,10 @@ class StoreCameraRequest extends CameraInformationRequest
 
     public function rules(): array
     {
-        return [...parent::rules(), 'confirm_create' => ['accepted'], 'source_action' => ['missing'], 'version' => ['missing'], 'current_room_id' => ['missing']];
+        $rules = parent::rules();
+        $rules['source_reference'][] = 'prohibited_if:source_type,uploaded_video';
+
+        return [...$rules, 'video' => $this->videoRules('required_if:source_type,uploaded_video', 'prohibited_unless:source_type,uploaded_video'),
+            'confirm_create' => ['accepted'], 'source_action' => ['missing'], 'version' => ['missing'], 'current_room_id' => ['missing']];
     }
 }

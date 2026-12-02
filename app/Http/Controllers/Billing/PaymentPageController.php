@@ -26,6 +26,7 @@ final class PaymentPageController extends Controller
         $factory->resolveUrlUsing(fn (Request $r) => $r->getBaseUrl().$r->getPathInfo());
 
         return $factory->render($page.($invoice ? 'Show' : 'Index'), ['payment_ui_context' => $context->forRequest($request),
-            'invoice_id' => $invoice, 'payment_id' => $payment]);
+            'invoice_id' => $invoice, 'payment_id' => $payment,
+            'hold_inspection_available' => $invoice !== null && $role === 'keluarga' && app()->environment('local')]);
     }
 }

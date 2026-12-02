@@ -35,7 +35,7 @@ const children = {
     '/admin/pembayaran': [[uuid + '/' + uuid, 'Detail pembayaran']],
     '/admin/billing/invoices': [['create', 'Terbitkan invoice'], [uuid, 'Detail invoice']],
     '/admin/accounts': [['create', 'Buat akun'], [uuid + '/password', 'Atur ulang kata sandi']],
-    '/admin/residents': [['create', 'Tambah lansia'], [uuid, 'Detail lansia'], [uuid + '/edit', 'Edit lansia'], [uuid + '/operations', 'Operasional lansia'], [uuid + '/enrollments/create', 'Buat enrollment'], [uuid + '/stays/create', 'Buat masa tinggal']],
+    '/admin/residents': [['create', 'Tambah lansia'], [uuid, 'Detail lansia'], [uuid + '/edit', 'Edit lansia'], [uuid + '/operations', 'Operasional lansia'], [uuid + '/initial-package', 'Pratinjau paket awal'], [uuid + '/enrollments/create', 'Buat enrollment'], [uuid + '/stays/create', 'Buat masa tinggal']],
     '/admin/service-classes': [[uuid, 'Detail kelas layanan'], [uuid + '/edit', 'Edit kelas layanan']],
     '/admin/rooms': [['create', 'Tambah kamar'], [uuid, 'Detail kamar'], [uuid + '/edit', 'Edit kamar']],
     '/admin/cameras': [['create', 'Tambah kamera'], [uuid, 'Detail kamera'], [uuid + '/edit', 'Edit kamera']],
@@ -54,7 +54,7 @@ export function navigationContext(role, url) {
         const child = children[item.href]?.find(([pattern]) => new RegExp('^' + item.href + '/' + pattern + '$').test(path));
         if (child) {
             const ancestors = [...crumbs, { label: item.label, href: item.href }];
-            const resident = path.match(new RegExp('^/admin/residents/(' + uuid + ')/(?:operations|enrollments/create|stays/create|edit)$'));
+            const resident = path.match(new RegExp('^/admin/residents/(' + uuid + ')/(?:operations|initial-package|enrollments/create|stays/create|edit)$'));
             if (resident) {
                 ancestors.push({ label: 'Detail lansia', href: '/admin/residents/' + resident[1] });
                 if (/\/(enrollments|stays)\/create$/.test(path)) ancestors.push({ label: 'Operasional lansia', href: '/admin/residents/' + resident[1] + '/operations' });

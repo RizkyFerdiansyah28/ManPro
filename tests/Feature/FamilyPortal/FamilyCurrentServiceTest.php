@@ -96,6 +96,10 @@ class FamilyCurrentServiceTest extends FamilyPortalFeatureTestCase
         $props = $this->detail($e);
         $this->assertSame(CanonicalServiceClasses::DEFINITIONS[$code], $props['resident']['service']['catalog_benefits']);
         $this->assertTrue($props['resident']['service']['catalog_benefits']['instant_verified_emergency']);
+        $this->assertSame($props['as_of'], $props['resident']['entitlement']['as_of']);
+        foreach ($props['resident']['entitlement']['benefits'] as $key => $benefit) {
+            $this->assertSame(CanonicalServiceClasses::DEFINITIONS[$code][$key] ? 'unavailable' : 'not_in_class', $benefit['status']);
+        }
         foreach (['allowed', 'entitled', 'paid', 'live_url', 'incident_count', 'gait_count'] as $key) {
             $this->assertStringNotContainsString('"'.$key.'"', json_encode($props));
         }

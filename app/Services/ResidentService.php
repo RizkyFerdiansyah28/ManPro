@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Elderly;
 use App\Models\User;
+use App\Services\Billing\InvoiceIssuanceFailure;
+use App\Services\Billing\InvoiceIssuanceReadiness;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -14,11 +16,19 @@ class ResidentService
 
     public function create(User $actor, array $data): Elderly
     {
-        return DB::transaction(function () use ($actor, $data) {
+        $ledgerEnabled = $this->ledger->enabled();
+        if (app()->environment('local') && config('billing_development.mode') === 'active') {
+            try {
+                app(InvoiceIssuanceReadiness::class)->entry();
+            } catch (InvoiceIssuanceFailure) {
+                throw ValidationException::withMessages(['operation' => 'Pendaftaran layanan belum siap. Hubungi administrator sistem.']);
+            }
+        }
+
+        return DB::transaction(function () use ($actor, $data, $ledgerEnabled) {
             [$admin, $family] = $this->lockUsers($actor, $data['family_id']);
             Gate::forUser($admin)->authorize('create', Elderly::class);
             $this->requireEligibleFamily($family);
-            $ledgerEnabled = $this->ledger->enabled();
             if ($ledgerEnabled) {
                 $this->ledger->assertReady();
             }

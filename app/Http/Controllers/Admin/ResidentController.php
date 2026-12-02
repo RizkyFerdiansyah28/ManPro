@@ -12,12 +12,15 @@ use App\Http\Requests\Residents\UpdateResidentRequest;
 use App\Http\Resources\ResidentResource;
 use App\Models\Elderly;
 use App\Models\User;
+use App\Services\Billing\InitialPackageRead;
 use App\Services\ResidentOperationsReadService;
 use App\Services\ResidentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -40,11 +43,18 @@ class ResidentController extends Controller
         return Inertia::render('Admin/Residents/Index', compact('residents', 'filters'));
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', Elderly::class);
+        $familyId = $request->query('family_id');
+        $family = is_string($familyId) && Str::isUuid($familyId)
+            ? $this->activeFamilies()->find($familyId)
+            : null;
 
-        return Inertia::render('Admin/Residents/Create');
+        return Inertia::render('Admin/Residents/Create', [
+            'initialFamily' => $family?->only(['id', 'name', 'email']),
+            'familyUnavailable' => $familyId !== null && $family === null,
+        ]);
     }
 
     public function store(StoreResidentRequest $request, ResidentService $service): RedirectResponse
@@ -54,13 +64,20 @@ class ResidentController extends Controller
         return redirect()->route('admin.residents.show', $elderly)->with('status', 'Data lansia berhasil dibuat.');
     }
 
-    public function show(Request $request, Elderly $elderly, ResidentOperationsReadService $operations): Response
+    public function show(Request $request, Elderly $elderly, ResidentOperationsReadService $operations, InitialPackageRead $packages): Response
     {
         Gate::authorize('view', $elderly);
         $elderly->load('family:id,name,email,is_active');
+        $package = $packages->forAdmin($elderly->id);
+        $replacement = ($package['invoice']['status'] ?? null) === 'cancelled'
+            ? $packages->replacementSource($elderly->id, $elderly->family_id)
+            : null;
 
         return Inertia::render('Admin/Residents/Show', ['resident' => (new ResidentResource($elderly))->resolve($request),
-            'operations' => $operations->summary($elderly, $request)]);
+            'operations' => $operations->summary($elderly, $request),
+            'initialPackage' => $package,
+            'canReplacePackage' => $replacement !== null,
+            'initialPackageRequired' => $packages->requiresConfirmation($elderly->id)]);
     }
 
     public function edit(Request $request, Elderly $elderly): Response
@@ -87,7 +104,7 @@ class ResidentController extends Controller
 
     public function familyOptions(FamilyOptionsRequest $request): JsonResponse
     {
-        $query = User::query()->select(['id', 'name', 'email'])->where('role', 'keluarga')->where('is_active', true);
+        $query = $this->activeFamilies();
         $search = trim($request->validated('search') ?? '');
         if ($search !== '') {
             $pattern = '%'.addcslashes($search, '\\%_').'%';
@@ -95,6 +112,11 @@ class ResidentController extends Controller
         }
 
         return response()->json($query->orderBy('name')->orderBy('id')->paginate(15)->withQueryString());
+    }
+
+    private function activeFamilies(): Builder
+    {
+        return User::query()->select(['id', 'name', 'email'])->where('role', 'keluarga')->where('is_active', true);
     }
 
     public function activate(ResidentStatusRequest $request, Elderly $elderly, ResidentService $service): RedirectResponse

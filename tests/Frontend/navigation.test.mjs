@@ -80,7 +80,7 @@ for (const role of Object.keys(expected)) {
 const childRoutes = [
     ['/admin/accounts', 'create'], ['/admin/accounts', id + '/password'],
     ['/admin/residents', 'create'], ['/admin/residents', id], ['/admin/residents', id + '/edit'],
-    ['/admin/residents', id + '/operations'], ['/admin/residents', id + '/enrollments/create'], ['/admin/residents', id + '/stays/create'],
+    ['/admin/residents', id + '/operations'], ['/admin/residents', id + '/initial-package'], ['/admin/residents', id + '/enrollments/create'], ['/admin/residents', id + '/stays/create'],
     ['/admin/service-classes', id], ['/admin/service-classes', id + '/edit'],
     ['/admin/rooms', 'create'], ['/admin/rooms', id], ['/admin/rooms', id + '/edit'],
     ['/admin/cameras', 'create'], ['/admin/cameras', id], ['/admin/cameras', id + '/edit'],

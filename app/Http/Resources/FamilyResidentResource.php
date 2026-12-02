@@ -27,6 +27,9 @@ class FamilyResidentResource extends JsonResource
 
         return ['id' => $r->id, 'name' => $r->name, 'birth_date' => $r->birth_date,
             'age' => (int) CarbonImmutable::parse($r->birth_date, 'Asia/Jakarta')->diffInYears(CarbonImmutable::parse($r->as_of)->setTimezone('Asia/Jakarta')->startOfDay()),
-            'is_active' => $r->is_active, 'service' => $service];
+            'is_active' => $r->is_active, 'service' => $service,
+            ...(! empty($r->entitlement) ? ['entitlement' => $r->entitlement] : []),
+            ...(! empty($r->camera) ? ['camera' => $r->camera] : []),
+            ...(! empty($r->initial_package) ? ['initial_package' => $r->initial_package] : [])];
     }
 }

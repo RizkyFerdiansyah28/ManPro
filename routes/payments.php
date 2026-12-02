@@ -9,6 +9,7 @@ Route::middleware(['auth', 'auth.session'])->name('payment.')->group(function ()
         Route::get('/', [PaymentController::class, 'index'])->middleware('throttle:payment-read')->name('index');
         Route::get('/{invoice}', [PaymentController::class, 'showInvoice'])->whereUuid('invoice')->middleware('throttle:payment-read')->name('show');
         Route::get('/{invoice}/payment-context', [PaymentController::class, 'context'])->whereUuid('invoice')->middleware('throttle:payment-context')->name('context');
+        Route::post('/{invoice}/hold-inspection', [PaymentController::class, 'inspectHold'])->whereUuid('invoice')->middleware('throttle:payment-reconcile')->name('hold-inspection');
         Route::post('/{invoice}/payments', [PaymentController::class, 'submit'])->whereUuid('invoice')->middleware('throttle:payment-submit')->name('submit');
     });
     Route::prefix('admin/billing')->middleware('role:admin')->name('admin.')->group(function () {

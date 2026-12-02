@@ -61,19 +61,48 @@ function mockForm(data = {}) {
 for (const [path, bindings, expected] of [
     ['Accounts/Create', {}, { form: { name: '', email: '', password: '', password_confirmation: '' } }],
     ['Accounts/ResetPassword', {}, { form: { current_password: '', password: '', password_confirmation: '' } }],
-    ['Residents/Create', {}, { form: { name: '', birth_date: '', family_id: '' } }],
+    ['Residents/Create', { initialFamily: null }, { form: { name: '', birth_date: '', family_id: '' } }],
     ['Residents/Edit', { resident }, { info: { name: resident.name, birth_date: resident.birth_date }, family: { family_id: '', current_family_id: second, confirm_reassignment: false } }],
     ['Residents/Show', {}, { status: { confirm_status_change: true } }],
     ['ServiceClasses/Edit', { item: { name: 'VIP fixture', monthly_price: null } }, { form: { name: 'VIP fixture', monthly_price: '' } }],
     ['Rooms/Create', {}, { form: { code: '', name: '', service_class_id: '', capacity: '' } }],
     ['Rooms/Edit', { room }, { form: { code: 'UJI', name: room.name, service_class_id: second, current_service_class_id: second, capacity: '2', confirm_class_change: false } }],
-    ['Cameras/Create', {}, { form: { room_id: '', name: '', source_type: 'webcam', source_reference: '', confirm_create: false } }],
+    ['Cameras/Create', {}, { form: { room_id: '', name: '', source_type: 'webcam', source_reference: '', confirm_create: false, video: null } }],
     ['Cameras/Edit', { camera }, { form: { room_id: second, current_room_id: second, name: camera.name, source_type: 'rtsp', source_reference: '', source_action: 'keep', version: camera.version, confirm_reassignment: false } }],
-    ['Operations/CreateEnrollment', {}, { form: { service_class_id: '', confirm_start: false } }],
+    ['Operations/CreateEnrollment', { onboarding: false }, { form: { service_class_id: '', confirm_start: false } }],
     ['Operations/StartStay', { filters: { search: 'UJI' }, operations: { enrollment: { id: second } } }, { filter: { search: 'UJI' }, form: { room_id: '', enrollment_id: second, confirm_start: false } }],
 ]) {
     test('payload awal tetap: ' + path, () => assert.deepEqual(initial('pages/Admin/' + path, bindings), expected));
 }
+
+test('pendaftaran video kamera memakai multipart dan mengabaikan referensi manual', () => {
+    const form = mockForm({ room_id: id, name: 'Kamera uji', source_type: 'uploaded_video', source_reference: 'PRIVATE', confirm_create: true, video: { name: 'klip.mp4', size: 2000 } });
+    handler('pages/Admin/Cameras/Create', 'save', { form, uploadedVideo: true, videoInvalid: false })(event());
+    const [request] = form.requests;
+    assert.equal(request.url, '/admin/cameras');
+    assert.equal(request.options.forceFormData, true);
+    assert.deepEqual(request.data, { room_id: id, name: 'Kamera uji', source_type: 'uploaded_video', confirm_create: true, video: { name: 'klip.mp4', size: 2000 } });
+    handler('pages/Admin/Cameras/Create', 'save', { form, uploadedVideo: true, videoInvalid: true })(event());
+    assert.equal(form.requests.length, 1);
+});
+
+test('pendaftaran dari akun Keluarga memuat UUID pilihan server dalam form existing', () => {
+    const data = initial('pages/Admin/Residents/Create', { initialFamily: { id: second } }).form;
+    assert.deepEqual(data, { name: '', birth_date: '', family_id: second });
+    const form = mockForm({ ...data, name: resident.name, birth_date: resident.birth_date });
+    handler('pages/Admin/Residents/Create', 'submit', { form })(event());
+    assert.deepEqual(form.requests.map(({ method, url, data }) => ({ method, url, data })), [
+        { method: 'post', url: '/admin/residents', data: { name: resident.name, birth_date: resident.birth_date, family_id: second } },
+    ]);
+});
+
+test('pratinjau paket memakai GET dan hanya membawa kelas serta tanggal rencana', () => {
+    const data = { service_class_id: second, planned_start_on: '2026-11-24' };
+    const form = mockForm(initial('pages/Admin/Operations/InitialPackage', { selection: data, minimumStartDate: '2026-11-24' }).form);
+    const path = '/admin/residents/' + id;
+    handler('pages/Admin/Operations/InitialPackage', 'showPreview', { form, path })(event());
+    assert.deepEqual(form.requests, [{ method: 'get', url: path + '/initial-package', data, options: { preserveScroll: true } }]);
+});
 
 for (const [path, values] of [
     ['Accounts/Index', { search: 'dua kata', role: 'keluarga', status: 'inactive' }],
@@ -182,7 +211,7 @@ for (const [path, name, key, payload, bindings, method, url] of [
     ['ServiceClasses/Edit', 'save', 'form', { name: 'VIP fixture', monthly_price: '0.00' }, { item: { id } }, 'patch', '/admin/service-classes/' + id],
     ['Rooms/Create', 'save', 'form', { code: 'UJI', name: 'Fixture', service_class_id: second, capacity: '1' }, {}, 'post', '/admin/rooms'],
     ['Rooms/Edit', 'save', 'form', { code: 'UJI', name: 'Fixture', service_class_id: second, current_service_class_id: second, capacity: '2', confirm_class_change: false }, { room }, 'patch', '/admin/rooms/' + id],
-    ['Operations/CreateEnrollment', 'save', 'form', { service_class_id: second, confirm_start: true }, { resident }, 'post', '/admin/residents/' + id + '/enrollments'],
+    ['Operations/CreateEnrollment', 'save', 'form', { service_class_id: second, confirm_start: true }, { resident, onboarding: false }, 'post', '/admin/residents/' + id + '/enrollments'],
     ['Operations/StartStay', 'save', 'form', { room_id: second, enrollment_id: id, confirm_start: true }, { resident }, 'post', '/admin/residents/' + id + '/stays'],
 ]) {
     test('submit hanya payload dan endpoint existing: ' + path, () => {
@@ -192,6 +221,22 @@ for (const [path, name, key, payload, bindings, method, url] of [
         assert.deepEqual(form.resets, []);
     });
 }
+
+test('handler aktivasi hanya mengirim kelas tersimpan dan konfirmasi melalui endpoint enrollment existing', () => {
+    const path = 'pages/Admin/Operations/CreateEnrollment';
+    const data = initial(path, { onboarding: true, initialPackage: { service_class_id: second } }).form;
+    assert.deepEqual(data, { service_class_id: second, confirm_start: false });
+    for (const [canActivate, confirm_start, processing] of [[false, true, false], [true, false, false], [true, true, true], [true, true, false]]) {
+        const form = mockForm({ ...data, confirm_start });
+        form.processing = processing;
+        const trigger = event();
+        handler(path, 'save', { form, resident, onboarding: true, canActivate })(trigger);
+        assert.equal(trigger.prevented, 1);
+        assert.deepEqual(form.requests, canActivate && confirm_start && !processing
+            ? [{ method: 'post', url: '/admin/residents/' + id + '/enrollments', data: { service_class_id: second, confirm_start: true }, options: undefined }]
+            : []);
+    }
+});
 
 for (const accepted of [false, true]) {
     test('reassign keluarga mempertahankan konfirmasi, referensi lama, dan isian; persetujuan=' + accepted, () => {
@@ -221,13 +266,13 @@ for (const accepted of [false, true]) {
 for (const path of ['Create', 'Edit']) {
     test('sumber privat tidak dipantulkan; hanya isian sumber baru dibersihkan pada validation/success: ' + path, () => {
         const form = mockForm({ room_id: second, name: 'Fixture', source_type: 'rtsp', source_reference: 'rtsp://fixture.invalid/test', source_action: 'replace' });
-        handler('pages/Admin/Cameras/' + path, 'save', { form, camera, window: { confirm: () => true } })(event());
+        handler('pages/Admin/Cameras/' + path, 'save', { form, camera, videoInvalid: false, uploadedVideo: false, window: { confirm: () => true } })(event());
         assert.equal(form.requests[0].method, path === 'Create' ? 'post' : 'patch');
         assert.equal(form.requests[0].url, '/admin/cameras' + (path === 'Edit' ? '/' + id : ''));
         assert.deepEqual(form.resets, []);
         form.requests[0].options.onError();
         form.requests[0].options.onSuccess();
-        assert.deepEqual(form.resets, [['source_reference'], ['source_reference']]);
+        assert.deepEqual(form.resets, [['source_reference'], path === 'Create' ? ['source_reference', 'video'] : ['source_reference']]);
         assert.equal(form.data.name, 'Fixture');
     });
 }

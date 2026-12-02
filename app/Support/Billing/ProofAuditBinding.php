@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Billing;
 
 use App\Services\Billing\BillingTime;
+use App\Services\Billing\DevelopmentBillingAdmission;
 use App\Services\Billing\PaymentFailure;
 use Closure;
 use Illuminate\Auth\SessionGuard;
@@ -59,8 +60,11 @@ final class ProofAuditBinding
                 throw new PaymentFailure('proof_use_unavailable');
             }
         }
+        $environment = app()->environment();
+        $admitted = $environment === 'testing' || ($environment === 'local' && config('billing_development.mode') === 'active'
+            && DevelopmentBillingAdmission::allowsRequest($request));
         if ($version < 1 || ! preg_match('/\Aacademic-owned:[0-9a-f]{64}\z/', $authority)
-            || ! app()->environment('testing') || request() !== $request || ! $request->routeIs($route)
+            || ! $admitted || request() !== $request || ! $request->routeIs($route)
             || $request->getRealMethod() !== $method || $request->getMethod() !== $method
             || $request->route('invoice') !== $invoice || $request->route('payment') !== $payment
             || ! $request->hasSession() || Auth::getDefaultDriver() !== 'web') {
@@ -76,7 +80,7 @@ final class ProofAuditBinding
         }
 
         $key = $this->activeKey();
-        $audience = $this->mac($key, [self::AUDIENCE, 'testing', $authority, $route, $kind]);
+        $audience = $this->mac($key, [self::AUDIENCE, $environment, $authority, $route, $kind]);
         $sessionDigest = $this->mac($key, [self::SESSION, 'web', $session->getId(), $actor]);
         $authorization = $this->mac($key, [
             self::AUTHORIZATION, $audience, $sessionDigest, $nonce, $actor, $invoice, $payment, $subject, $version, $method, $kind,

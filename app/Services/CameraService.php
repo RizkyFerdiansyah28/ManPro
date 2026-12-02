@@ -11,6 +11,7 @@ use App\Support\CameraVersion;
 use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -28,17 +29,33 @@ class CameraService
                 if ($room->camera()->exists()) {
                     $this->reject('room_id', 'Kamar sudah memiliki kamera, termasuk kamera nonaktif.');
                 }
-                $source = CameraSource::validate($data['source_type'], $data['source_reference'] ?? null);
                 $camera = new Camera;
                 $camera->room_id = $room->id;
                 $camera->name = $data['name'];
                 $camera->source_type = $data['source_type'];
-                $camera->source_reference = $source;
                 $camera->is_active = false;
-                $camera->save();
+                if ($camera->source_type === 'uploaded_video') {
+                    $file = $data['video'] ?? null;
+                    if (! $file instanceof UploadedFile) {
+                        $this->reject('video', 'Pilih klip MP4 untuk sumber video.');
+                    }
 
-                return $camera->fresh();
+                    return app(FamilyCameraMedia::class)->withStoredSimulation($file,
+                        fn (string $source): Camera => $this->saveNewCamera($camera, $source));
+                }
+
+                return $this->saveNewCamera($camera, CameraSource::validate($camera->source_type, $data['source_reference'] ?? null));
             });
+    }
+
+    private function saveNewCamera(Camera $camera, ?string $source): Camera
+    {
+        $camera->source_reference = $source;
+        if (! $camera->save()) {
+            $this->reject('name', 'Kamera belum tersimpan. Muat ulang halaman dan coba lagi.');
+        }
+
+        return $camera->fresh();
     }
 
     public function update(User $actor, Camera $target, #[\SensitiveParameter] array $data): void
@@ -138,6 +155,13 @@ class CameraService
                         $this->reject('source_reference', 'Sumber privat tidak dapat dibaca. Perbarui saat kamera nonaktif.');
                     }
                     CameraSource::validate($camera->source_type, $source, true);
+                    if ($camera->source_type === 'uploaded_video') {
+                        $media = app(FamilyCameraMedia::class)->open($camera, approvedFolderOnly: false);
+                        if ($media === null) {
+                            $this->reject('source_reference', 'Klip simulasi tidak tersedia atau rusak. Unggah klip baru saat kamera nonaktif.');
+                        }
+                        fclose($media['stream']);
+                    }
                 }
                 $camera->is_active = $active;
                 $camera->save();
@@ -151,6 +175,32 @@ class CameraService
                 }
 
                 return true;
+            });
+    }
+
+    public function uploadSimulation(User $actor, Camera $target, string $version, UploadedFile $file, FamilyCameraMedia $media): void
+    {
+        $this->locked($actor, [$target->room_id], $target,
+            function ($admin, $rooms, $classes, Camera $camera) use ($target, $version, $file, $media): void {
+                Gate::forUser($admin)->authorize('update', $camera);
+                CameraVersion::ensureMatches($camera, $version);
+                if ($camera->room_id !== $target->room_id || $camera->is_active) {
+                    $this->reject('video', 'Nonaktifkan kamera dan muat ulang halaman sebelum mengganti sumber simulasi.');
+                }
+                $this->eligibleRoom($rooms->get($camera->room_id), $classes);
+                if ($camera->source_type !== 'uploaded_video' && $camera->aiDetections()->exists()) {
+                    $this->reject('video', 'Jenis sumber kamera yang memiliki riwayat deteksi tidak dapat diubah.');
+                }
+                $media->withStoredSimulation($file, function (string $source) use ($camera): void {
+                    $camera->source_reference = $source;
+                    if (Camera::whereKey($camera->id)->toBase()->update([
+                        'source_type' => 'uploaded_video',
+                        'source_reference' => $camera->getAttributes()['source_reference'],
+                        'updated_at' => $camera->freshTimestampString(),
+                    ]) !== 1) {
+                        $this->reject('video', 'Penggantian klip belum tersimpan. Muat ulang halaman dan coba lagi.');
+                    }
+                });
             });
     }
 

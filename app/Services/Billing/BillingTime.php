@@ -9,6 +9,17 @@ use DateTimeZone;
 
 final class BillingTime
 {
+    /** @return array{DateTimeImmutable, DateTimeImmutable} Half-open service dates in WIB. */
+    public static function monthlyCycle(string $month, DateTimeImmutable $anchor): array
+    {
+        [$first, $next] = self::month($month);
+        $anchor = $anchor->setTimezone($first->getTimezone());
+        $day = (int) $anchor->format('j');
+        $boundary = static fn (DateTimeImmutable $m): DateTimeImmutable => $m->modify('+'.(min($day, (int) $m->format('t')) - 1).' days');
+
+        return [$boundary($first), $boundary($next)];
+    }
+
     /** @return array{DateTimeImmutable, DateTimeImmutable, int} */
     public static function month(string $month): array
     {

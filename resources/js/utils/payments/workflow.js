@@ -9,7 +9,7 @@ export function uiContext(v) {
 }
 export const sameUiContext = (a, b) => ['version','actor_id','role','session_context','audience_context','hold_key'].every(k => a?.[k] === b?.[k]);
 const definitive = new Map([
-    ['invalid_input', 422], ['invalid_proof', 422], ['invalid_rejection', 422], ['invalid_command', 422],
+    ['invalid_input', 422], ['invalid_proof', 422], ['academic_fixture_required', 422], ['invalid_rejection', 422], ['invalid_command', 422],
     ['bank_confirmation_required', 422], ['request_too_large', 413], ['unsupported_media', 415], ['json_required', 406],
 ]);
 const lost = e => [401,403,404,419].includes(e?.status) || ['context_invalid','session_expired','authentication_required','unauthorized'].includes(e?.code);
@@ -18,7 +18,7 @@ const recoverable = ['unknown','unresolved','conflict'];
 // Shared storage holds only "1" under the opaque server-issued resource key.
 export function createPaymentWorkflow({ api, target, context, storage, legacyStorage, locks, onChange = () => {} }) {
     const bound = uiContext(context);
-    let original = null, alive = true, authorized = true, checking = false, state = { name: 'checking', error: null, fact: null };
+    let original = null, observation = null, alive = true, authorized = true, checking = false, state = { name: 'checking', error: null, fact: null };
     const reads = new AbortController();
     const key = paymentHoldKey(bound.hold_key);
     const active = () => alive && authorized;
@@ -61,7 +61,7 @@ export function createPaymentWorkflow({ api, target, context, storage, legacySto
         if (!sameUiContext(bound, current)) throw new PaymentApiError('context_invalid', 419);
         return active();
     }
-    function invalidate() { original = null; authorized = false; reads.abort(); }
+    function invalidate() { original = null; observation = null; authorized = false; reads.abort(); }
     function accessLost(error) {
         if (!active()) return;
         invalidate();
@@ -75,7 +75,7 @@ export function createPaymentWorkflow({ api, target, context, storage, legacySto
         publish(held ? 'manual_hold' : 'session_lost');
     }
     async function initialize() {
-        if (!active() || checking || original || ['submitting','preparing','reconciling'].includes(state.name)) return;
+        if (!active() || checking || original || ['submitting','preparing','reconciling','inspecting_hold'].includes(state.name)) return;
         checking = true;
         publish('checking');
         try {
@@ -171,7 +171,48 @@ export function createPaymentWorkflow({ api, target, context, storage, legacySto
             }
         }
     }
-    return { initialize, execute, reconcile, observeHold, suspend, snapshot: () => state,
+    async function inspectManualHold() {
+        if (!active() || original || state.name !== 'manual_hold' || bound.role !== 'keluarga' || target.operation !== 'submit') return;
+        publish('inspecting_hold');
+        try {
+            await exclusive(async lock => {
+                if (!active()) return;
+                if (!lock) { publish('manual_hold', { error: { code: 'coordination_busy' } }); return; }
+                if (!await fresh()) return;
+                const result = await api.inspectHold(target.invoiceId, observation, reads.signal);
+                if (!await fresh()) return;
+                if (result.status === 'waiting') {
+                    observation = result.observation;
+                    publish('manual_hold', { retryAfter: result.retryAfter });
+                    return;
+                }
+                if (result.status === 'blocked') {
+                    publish('manual_hold', { holdReason: result.reason });
+                    return;
+                }
+                insist(result.status === 'released' && observation !== null);
+                // Retire only this scoped marker, including its older sessionStorage representation.
+                try {
+                    legacyStorage?.removeItem(key);
+                    storage.removeItem(key);
+                    if (sharedHold() || legacyHold()) throw new Error('hold remains');
+                } catch {
+                    hold();
+                    throw new PaymentApiError('storage_unavailable');
+                }
+                observation = null;
+                publish('idle', { holdReleased: true });
+            });
+        } catch (error) {
+            if (!active()) return;
+            if (lost(error)) accessLost(error);
+            else {
+                if (error?.code === 'context_expired') observation = null;
+                publish('manual_hold', { error: safeError(error) });
+            }
+        }
+    }
+    return { initialize, execute, reconcile, inspectManualHold, observeHold, suspend, snapshot: () => state,
         loseAccess: () => accessLost(new PaymentApiError('session_expired', 419)),
         dispose: () => { alive = false; invalidate(); onChange = () => {}; } };
 }

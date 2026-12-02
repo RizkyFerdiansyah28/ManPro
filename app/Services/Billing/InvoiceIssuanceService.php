@@ -76,7 +76,8 @@ class InvoiceIssuanceService
                         throw new InvoiceIssuanceFailure('existing_root_conflict');
                     }
                     $at = $this->reader->clock();
-                    $eligibility = $this->evaluator->evaluate($snapshot->eligibility($command->billingMonth, $at));
+                    $policy = $this->schema->hasMonthlyCycles() ? InvoiceCalculator::FULL_CYCLE_POLICY : InvoiceCalculator::POLICY_VERSION;
+                    $eligibility = $this->evaluate($snapshot, $command->billingMonth, $at, $policy);
                     $ownersValid = true;
                     foreach (array_unique([$snapshot->currentFamilyId, ...array_map(fn ($p) => $p->familyId, $snapshot->periods)]) as $id) {
                         // Inactive family tidak menghapus kewajiban historis. Tidak mengubah role/akun.
@@ -90,7 +91,7 @@ class InvoiceIssuanceService
                     if ($eligibility->decision === InvoiceDecision::Issue) {
                         DB::select('SELECT public.billing_validate_ownership(?)', [$command->elderlyId]);
                     }
-                    $fingerprint = $this->canonical->source($snapshot, $command->billingMonth);
+                    $fingerprint = $this->canonical->source($snapshot, $command->billingMonth, $policy);
                     if ($preview) {
                         $outcome = new InvoiceIssuePreview(new InvoiceIssueConfirmation($fingerprint), $eligibility);
                     } else {
@@ -100,7 +101,7 @@ class InvoiceIssuanceService
                         // Fresh clock dan readiness sesudah seluruh lock/validator, sebelum write.
                         $this->readiness->transaction();
                         $at = $this->reader->clock();
-                        $eligibility = $this->evaluator->evaluate($snapshot->eligibility($command->billingMonth, $at));
+                        $eligibility = $this->evaluate($snapshot, $command->billingMonth, $at, $policy);
                         if (! $ownersValid && $eligibility->decision === InvoiceDecision::Issue) {
                             $eligibility = new InvoiceEligibilityResult(InvoiceDecision::Hold, InvoiceReason::InvalidChain);
                         }
@@ -125,14 +126,14 @@ class InvoiceIssuanceService
                     }
                 } catch (Throwable) {
                     // Koneksi belum membuktikan outcome. Rekonsiliasi hanya melalui key durable.
-                    DB::purge('silansia_testing');
+                    DB::purge();
                     if (! $committing) {
                         throw new InvoiceIssuanceFailure('infrastructure_failure', $state);
                     }
                     $unknown = $committing;
                 }
                 if ($unknown) {
-                    DB::purge('silansia_testing');
+                    DB::purge();
                     if ($reconcileOnly || $preview) {
                         throw new InvoiceIssuanceFailure('unknown_commit_outcome', $state);
                     }
@@ -172,6 +173,17 @@ class InvoiceIssuanceService
         throw new InvoiceIssuanceFailure('transient_retry_exhausted');
     }
 
+    private function evaluate(InvoiceSourceSnapshot $snapshot, string $month, string $at, string $policy): InvoiceEligibilityResult
+    {
+        $result = $this->evaluator->evaluate($snapshot->eligibility($month, $at, $policy));
+        if ($policy === InvoiceCalculator::FULL_CYCLE_POLICY && $result->decision === InvoiceDecision::Issue
+            && $this->reader->overlaps($snapshot->elderlyId, $result->calculation)) {
+            return new InvoiceEligibilityResult(InvoiceDecision::Hold, InvoiceReason::OverlappingCycle);
+        }
+
+        return $result;
+    }
+
     private function replay(InvoiceIssueCommand $command): ?InvoiceIssueResult
     {
         $request = DB::table('public.billing_requests')->where('actor_id', $command->actorId)->where('request_id', $command->requestId)->first();
@@ -200,11 +212,7 @@ class InvoiceIssuanceService
         [$start, $end] = BillingTime::month($command->billingMonth);
         $enrollment = array_values(array_filter($source->enrollments, fn ($e) => BillingTime::instant($e->startedAt) < $end
             && ($e->endedAt === null || BillingTime::instant($e->endedAt) > $start)))[0];
-        $issued = BillingTime::instant($at);
         [$due, $grace] = InvoiceDueDates::fromIssuedAt($at);
-        $rootId = (string) Str::uuid();
-        $revisionId = (string) Str::uuid();
-        $requestRowId = (string) Str::uuid();
         $facts = ['elderly_id' => $command->elderlyId, 'billing_month' => $command->billingMonth,
             'service_enrollment_id' => $enrollment->id, 'financial_owner_id' => $eligible->financialOwnerId,
             'ownership_period_id' => $eligible->ownershipPeriodId, 'issued_by' => $command->actorId, 'issued_at' => $at,
@@ -212,34 +220,10 @@ class InvoiceIssuanceService
             'effective_started_at' => $calc->effectiveStartedAt, 'effective_ended_at' => $calc->effectiveEndedAt,
             'chargeable_days' => $calc->chargeableDays, 'days_in_month' => $calc->daysInMonth, 'amount' => $calc->amount,
             'currency' => 'IDR', 'due_date' => $due, 'grace_period_ends_on' => $grace];
-        $hash = $this->canonical->content($facts);
-        $seconds = $issued->format('Y-m-d H:i:s+00'); // Floor presisi legacy, jangan round melalui PostgreSQL.
-        DB::table('public.invoices')->insert(['id' => $rootId, 'number' => 'SIL-'.str_replace('-', '', substr($command->billingMonth, 0, 7)).'-'.$rootId,
-            'elderly_id' => $command->elderlyId, 'service_enrollment_id' => $enrollment->id, 'billing_month' => $command->billingMonth,
-            'amount' => $calc->amount, 'currency' => 'IDR', 'due_date' => $due, 'grace_period_ends_on' => $grace,
-            'status' => $calc->amount === '0.00' ? 'paid' : 'unpaid', 'paid_at' => $calc->amount === '0.00' ? $seconds : null,
-            'created_at' => $seconds, 'updated_at' => $seconds, 'billing_schema_version' => 1,
-            'bill_to_family_id' => $eligible->financialOwnerId, 'financial_ownership_period_id' => $eligible->ownershipPeriodId,
-            'initial_issued_by' => $command->actorId, 'initial_issued_at' => $at, 'current_revision_id' => $revisionId,
-            'cancelled_by' => null, 'cancelled_at' => null, 'cancellation_reason' => null]);
-        $revision = $facts;
-        unset($revision['billing_month'], $revision['financial_owner_id'], $revision['ownership_period_id']);
-        DB::table('public.invoice_revisions')->insert([...$revision, 'id' => $revisionId, 'invoice_id' => $rootId,
-            'revision_no' => 1, 'previous_revision_id' => null, 'reason_code' => 'initial_issue', 'reason' => null, 'content_hash' => $hash]);
-        DB::table('public.billing_requests')->insert(['id' => $requestRowId, 'actor_id' => $command->actorId,
-            'request_id' => $command->requestId, 'operation' => 'issue', 'intent_hash' => $this->canonical->intent($command),
-            'invoice_id' => $rootId, 'outcome_payment_id' => null, 'outcome_revision_id' => $revisionId, 'completed_at' => $this->reader->clock()]);
-        foreach ($calc->amount === '0.00' ? ['invoice_issued', 'zero_charge'] : ['invoice_issued'] as $index => $action) {
-            DB::table('public.billing_actions')->insert(['id' => (string) Str::uuid(), 'billing_request_id' => $requestRowId,
-                'actor_id' => $command->actorId, 'invoice_id' => $rootId, 'ownership_period_id' => null,
-                'payment_id' => null, 'revision_id' => $revisionId, 'invoice_sequence' => $index + 1,
-                'action' => $action, 'occurred_at' => $at, 'reason_code' => null, 'private_note' => null, 'details' => '{"v":1}']);
-        }
-        // Graph sudah lengkap. Deferred FK/trigger tetap berjalan pada outer COMMIT juga.
-        DB::select('SELECT public.billing_validate_invoice(?)', [$rootId]);
-        DB::select('SELECT public.billing_validate_ownership(?)', [$command->elderlyId]);
 
-        return new InvoiceIssueResult(InvoiceDecision::Issue, InvoiceReason::Eligible, $rootId, $revisionId, $calc->amount, $at);
+        return (new InvoiceInitialGraphWriter($this->canonical, $this->reader))->insert(
+            $facts, $command->requestId, $this->canonical->intent($command),
+        );
     }
 
     protected function commit(): void

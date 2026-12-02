@@ -63,6 +63,19 @@ class InvoiceIssuanceContractTest extends TestCase
             ['effective_started_at', '2026-09-30T17:00:00.000001Z']];
     }
 
+    public function test_onboarding_content_separates_sources_and_rejects_combining_them(): void
+    {
+        $canonical = new InvoiceCanonical;
+        $monthly = $this->facts();
+        $onboarding = $monthly;
+        unset($onboarding['service_enrollment_id']);
+        $onboarding['initial_service_package_id'] = self::ENROLLMENT;
+        $this->assertNotSame($canonical->content($monthly), $canonical->content($onboarding));
+        $this->assertNotSame($canonical->content($onboarding), $canonical->content([...$onboarding, 'initial_service_package_id' => self::PERIOD]));
+        $this->expectException(InvoiceIssuanceFailure::class);
+        $canonical->content([...$onboarding, 'service_enrollment_id' => self::ENROLLMENT]);
+    }
+
     #[DataProvider('materialFacts')]
     public function test_content_hash_binds_each_material_fact(string $field, mixed $value): void
     {

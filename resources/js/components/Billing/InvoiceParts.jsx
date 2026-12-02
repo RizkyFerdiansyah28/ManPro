@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import StatusBadge from '../ui/StatusBadge';
 import Button from '../ui/Button';
-import { invoiceBase, reasons } from '../../utils/billing/contracts';
+import { fullCyclePolicy, invoiceBase, reasons } from '../../utils/billing/contracts';
 import { invoiceDisplayStatus, isInvoiceDate, millisecondsUntilNextWibDay, wibDate } from '../../utils/billing/invoiceStatus';
 import formatPrice from '../../utils/formatPrice';
 
@@ -51,13 +51,21 @@ export function dateLabel(value, time = false) {
     const date = new Date(time ? value : value + 'T12:00:00+07:00');
     return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', ...(time ? { timeStyle: 'short' } : {}), timeZone: 'Asia/Jakarta' }).format(date) + (time ? ' WIB' : '') : 'Waktu tidak valid';
 }
+export function servicePeriodLabel(start, exclusiveEnd) {
+    const startTime = Date.parse(start);
+    const endTime = Date.parse(exclusiveEnd);
+    if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) return 'Tidak tersedia';
+    return dateLabel(wibDate(new Date(startTime))) + ' – ' + dateLabel(wibDate(new Date(endTime - 1)));
+}
 export function PreviewSummary({ preview }) {
     if (!preview) return null;
     const c = preview.calculation;
     return <section className="ui-management-panel" aria-labelledby="invoice-preview-title"><div className="ui-management-actions"><h2 id="invoice-preview-title" className="ui-management-section-title">Hasil preview</h2><StatusBadge tone={preview.decision === 'ISSUE' ? 'positive' : 'warning'}>{preview.decision}</StatusBadge></div>
         <p>{reasons[preview.reason]}</p><p className="ui-management-note">Preview belum menerbitkan invoice.</p>
         {c && <dl className="ui-management-facts"><Fact label="Nominal hasil perhitungan"><strong className="ui-invoice-amount">{formatPrice(c.amount)}</strong></Fact><Fact label="Tarif snapshot enrollment">{formatPrice(c.monthly_price)}</Fact>
-            <Fact label="Awal interval layanan">{dateLabel(c.effective_started_at, true)}</Fact><Fact label="Akhir interval (eksklusif)">{dateLabel(c.effective_ended_at, true)}</Fact><Fact label="Hari ditagih / hari dalam bulan">{c.chargeable_days} / {c.days_in_month}</Fact>
+            {c.policy_version === fullCyclePolicy
+                ? <><Fact label="Periode layanan (WIB)">{servicePeriodLabel(c.effective_started_at, c.effective_ended_at)}</Fact><Fact label="Penagihan">Tarif bulanan penuh</Fact></>
+                : <><Fact label="Awal interval layanan">{dateLabel(c.effective_started_at, true)}</Fact><Fact label="Akhir interval (eksklusif)">{dateLabel(c.effective_ended_at, true)}</Fact><Fact label="Hari ditagih / hari dalam bulan">{c.chargeable_days} / {c.days_in_month}</Fact></>}
             <Fact label="UUID penanggung finansial snapshot">{c.financial_owner_id}</Fact><Fact label="UUID periode ownership">{c.ownership_period_id}</Fact></dl>}
         {c && <p className="ui-field-hint">Tanggal jatuh tempo dan akhir tenggang tersedia setelah penerbitan dikonfirmasi server.</p>}
     </section>;

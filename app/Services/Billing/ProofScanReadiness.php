@@ -26,6 +26,8 @@ final class ProofScanReadiness
 
     private ?string $mode = null;
 
+    private bool $development = false;
+
     private readonly PaymentFailure $unavailable;
 
     public function __construct(
@@ -41,9 +43,13 @@ final class ProofScanReadiness
     {
         $this->reset('FRESH');
         try {
-            $this->prepareOwnedRuntime();
+            if (app()->environment('local')) {
+                $this->prepareDevelopmentRuntime('active');
+            } else {
+                $this->prepareOwnedRuntime();
+            }
             $this->financial->entry();
-            $this->schema->prepareExpected();
+            $this->schema->prepareExpected($this->development);
         } catch (Throwable) {
             // Pre-created off-lock; no raw path, credentials or infrastructure error disclosure.
             $this->failure = new PaymentFailure('proof_scan_unavailable');
@@ -51,11 +57,19 @@ final class ProofScanReadiness
     }
 
     /** Future fresh/use branch only. Does not replace financial readiness or authorization. */
-    public function assertFreshReady(): void
+    public function assertPrepared(): void
     {
         if ($this->failure !== null) {
             throw $this->failure;
         }
+        if ($this->mode !== 'FRESH' || $this->pdo === null) {
+            $this->fail();
+        }
+    }
+
+    public function assertFreshReady(): void
+    {
+        $this->assertPrepared();
         if ($this->mode !== 'FRESH' || config('payment_core.enabled') !== true
             || config('invoice_issuance.enabled') !== true || config('financial_ownership.enabled') !== true) {
             $this->fail();
@@ -76,7 +90,11 @@ final class ProofScanReadiness
             $this->fail();
         }
         $this->reset($mode);
-        $this->prepareOwnedRuntime();
+        if (app()->environment('local') && in_array($mode, ['M10', 'M11'], true)) {
+            $this->prepareDevelopmentRuntime('install');
+        } else {
+            $this->prepareOwnedRuntime();
+        }
         $this->financialSchema->assertReady(); // Existing FS-backed guard pin, OFF-LOCK only.
         $this->schema->prepareExpected();
         if (str_starts_with($mode, 'DOWN') && getenv('SILANSIA_PROOF_SCAN_EMPTY_DOWN') !== $this->identity['token']) {
@@ -152,6 +170,21 @@ final class ProofScanReadiness
         $this->pdo = null;
         $this->failure = null;
         $this->mode = $mode;
+        $this->development = false;
+    }
+
+    private function prepareDevelopmentRuntime(string $mode): void
+    {
+        $admission = app(DevelopmentBillingAdmission::class);
+        $db = $admission->target($mode);
+        if ($db->transactionLevel() !== 0) {
+            $this->fail();
+        }
+        if ($mode === 'active') {
+            $admission->bind($db);
+        }
+        $this->pdo = $db->getPdo();
+        $this->development = true;
     }
 
     private function prepareOwnedRuntime(): void
@@ -225,13 +258,19 @@ final class ProofScanReadiness
 
     private function assertTransactionIdentity(): void
     {
-        if ($this->identity === null || $this->environment === null || $this->runtime === null || $this->pdo === null
+        if ($this->development) {
+            $db = app(DevelopmentBillingAdmission::class)->target($this->mode === 'FRESH' ? 'active' : 'install');
+            if ($db->transactionLevel() !== 1 || $db->getRawPdo() !== $this->pdo || $this->pdo === null) {
+                $this->fail();
+            }
+        } elseif ($this->identity === null || $this->environment === null || $this->runtime === null || $this->pdo === null
             || $this->environment !== $this->environmentSnapshot() || $this->runtime !== $this->runtimeSnapshot()
             || DB::transactionLevel() !== 1 || DB::connection()->getPdo() !== $this->pdo) {
             $this->fail();
+        } else {
+            $this->assertConnectionConfiguration();
+            $this->assertDatabaseIdentity();
         }
-        $this->assertConnectionConfiguration();
-        $this->assertDatabaseIdentity();
         if (DB::scalar("SELECT current_setting('transaction_isolation')") !== 'read committed'
             || DB::scalar("SELECT current_setting('transaction_read_only')") !== 'off'
             || DB::scalar("SELECT current_setting('session_replication_role')") !== 'origin') {
@@ -367,7 +406,12 @@ final class ProofScanReadiness
 
     private function assertFinancialFingerprint(): void
     {
-        if (! hash_equals(self::FINANCIAL_SCHEMA_SHA256, $this->financialSchema->fingerprint())) {
+        try {
+            $fingerprint = $this->financialSchema->fingerprint();
+        } catch (InvoiceIssuanceFailure) {
+            $fingerprint = '';
+        }
+        if (! in_array($fingerprint, [self::FINANCIAL_SCHEMA_SHA256, InvoiceSchemaContract::ONBOARDING_SHA256, InvoiceSchemaContract::FULL_CYCLE_SHA256], true)) {
             $this->fail();
         }
     }

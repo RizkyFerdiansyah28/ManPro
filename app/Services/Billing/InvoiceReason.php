@@ -29,4 +29,6 @@ enum InvoiceReason: string
     case InvalidAudit = 'invalid_ownership_audit';
     case MixedOwners = 'mixed_owner_calendar_month';
     case PartialCoverage = 'partial_ownership_coverage';
+    case IncompleteCycle = 'incomplete_service_cycle';
+    case OverlappingCycle = 'overlapping_service_cycle';
 }

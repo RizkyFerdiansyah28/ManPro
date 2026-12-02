@@ -10,6 +10,11 @@ final class PaymentProofEnvironment
 
     public function root(): string
     {
+        if (app()->environment('local')) {
+            $this->readiness->entry();
+
+            return $this->developmentRoot();
+        }
         // S1 approval is synthetic/owned testing only. Never open a development disk.
         if (! app()->environment('testing') || config('payment_http.enabled') !== true
             || config('payment_http.synthetic_validation') !== true) {
@@ -38,6 +43,23 @@ final class PaymentProofEnvironment
         $this->confined($parent);
 
         return $parent.DIRECTORY_SEPARATOR.'p94c-proofs';
+    }
+
+    private function developmentRoot(): string
+    {
+        $root = config('billing_development.proof_root');
+        $home = getenv('LOCALAPPDATA');
+        $normalize = static fn (string $value) => strtolower(str_replace('\\', '/', $value));
+        if (! is_string($root) || ! is_string($home) || $home === '' || ! is_dir($root)
+            || ! is_writable($root) || ! str_starts_with($normalize($root), rtrim($normalize($home), '/').'/')
+            || str_starts_with($normalize($root).'/', rtrim($normalize(base_path()), '/').'/')) {
+            throw new PaymentFailure('proof_storage_unavailable');
+        }
+        $this->confined($root);
+        $path = rtrim($root, '/\\').DIRECTORY_SEPARATOR.'payment-proofs';
+        $this->confined($path);
+
+        return $path;
     }
 
     public function confined(string $path): void

@@ -32,7 +32,8 @@ final class InvoiceSourceReader
         $periods = DB::table('public.financial_ownership_periods')->where('elderly_id', $resident->id)->orderBy('id')->lockForUpdate()->get()
             ->map(fn ($p) => new OwnershipPeriodSnapshot($p->id, $p->elderly_id, $p->family_id, $p->previous_period_id,
                 $p->effective_from, $p->effective_to, $p->recorded_by, $p->recorded_at, $p->source))->all();
-        $root = DB::table('public.invoices')->where('elderly_id', $resident->id)->where('billing_month', $month)->lockForUpdate()->value('id');
+        $root = DB::table('public.invoices')->where('elderly_id', $resident->id)->where('billing_month', $month)
+            ->orderByRaw("(status<>'cancelled') DESC")->orderBy('id')->lockForUpdate()->value('id');
         $actions = DB::table('public.billing_actions as a')->join('public.financial_ownership_periods as p', 'p.id', '=', 'a.ownership_period_id')
             ->where('p.elderly_id', $resident->id)->orderBy('a.id')->get(['a.ownership_period_id', 'a.actor_id', 'a.action', 'a.occurred_at'])
             ->map(fn ($a) => new OwnershipActionSnapshot($a->ownership_period_id, $a->actor_id, $a->action, $a->occurred_at))->all();
@@ -44,5 +45,15 @@ final class InvoiceSourceReader
     public function clock(): string
     {
         return DB::scalar("SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"')");
+    }
+
+    public function overlaps(string $elderly, InvoiceCalculationResult $cycle): bool
+    {
+        return (bool) DB::scalar("SELECT EXISTS (SELECT 1 FROM public.invoices i
+            LEFT JOIN public.invoice_revisions r ON r.invoice_id=i.id AND r.id=i.current_revision_id
+            WHERE i.elderly_id=? AND i.status<>'cancelled'
+              AND COALESCE(r.effective_started_at, i.billing_month::timestamp AT TIME ZONE 'Asia/Jakarta') < ?::timestamptz
+              AND COALESCE(r.effective_ended_at, (i.billing_month + interval '1 month') AT TIME ZONE 'Asia/Jakarta') > ?::timestamptz)",
+            [$elderly, $cycle->effectiveEndedAt, $cycle->effectiveStartedAt]);
     }
 }

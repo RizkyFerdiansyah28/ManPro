@@ -34,7 +34,7 @@ final class PaymentHttpResponse
         $kind = $error instanceof PaymentFailure ? $error->kind : null;
         if ($kind !== null) {
             $status = match ($kind) {
-                'invalid_command', 'invalid_rejection', 'invalid_proof', 'bank_confirmation_required', 'context_invalid' => 422,
+                'invalid_command', 'invalid_rejection', 'invalid_proof', 'academic_fixture_required', 'bank_confirmation_required', 'context_invalid' => 422,
                 'target_not_found', 'invalid_payment_target', 'unmanaged_invoice' => 404,
                 'unauthorized' => 403,
                 'idempotency_conflict', 'invoice_not_eligible', 'pending_payment_exists', 'stale_payment_state', 'stale_owner_context', 'context_expired', 'outcome_unresolved' => 409,

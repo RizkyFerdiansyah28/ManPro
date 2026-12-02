@@ -251,7 +251,7 @@ final class BillingC2Preflight
         return array_replace($windows, $extra);
     }
 
-    public static function runProcess(array $command, string $root, array $env, int $seconds, int $maxOutput = 65536): array
+    public static function runProcess(array $command, string $root, array $env, ?int $seconds, int $maxOutput = 65536, ?string $cwd = null): array
     {
         // Native argv and files under our root avoid cmd.exe and Symfony WindowsPipes' shared temp files.
         $stdout = $stderr = $process = null;
@@ -264,10 +264,10 @@ final class BillingC2Preflight
                 Identity::require(is_resource($stdout) && is_resource($stderr), 'billing_c2_process_output_failed');
             }
             $process = proc_open($command, [0 => ['file', 'NUL', 'r'], 1 => $stdout ?? ['file', 'NUL', 'w'],
-                2 => $stderr ?? ['file', 'NUL', 'w']], $pipes, $root, $env, ['bypass_shell' => true, 'create_process_group' => true]);
+                2 => $stderr ?? ['file', 'NUL', 'w']], $pipes, $cwd ?? $root, $env, ['bypass_shell' => true, 'create_process_group' => true]);
             Identity::require(is_resource($process), 'billing_c2_process_launch_failed');
-            $deadline = hrtime(true) + $seconds * 1_000_000_000;
-            while (($status = proc_get_status($process))['running'] && hrtime(true) < $deadline) {
+            $deadline = $seconds === null ? null : hrtime(true) + $seconds * 1_000_000_000;
+            while (($status = proc_get_status($process))['running'] && ($deadline === null || hrtime(true) < $deadline)) {
                 usleep(25000);
             }
             if ($status['running']) {
@@ -337,7 +337,7 @@ final class BillingC2Preflight
         return $cache;
     }
 
-    private static function childEnvironment(string $root, string $run, string $owner, ?BillingC3WindowsHelpers $windowsHelpers): array
+    public static function childEnvironment(string $root, string $run, string $owner, ?BillingC3WindowsHelpers $windowsHelpers): array
     {
         foreach (['tmp/silansia-phase1-'.$run, 'uploads', 'ini', 'environment', 'cache', 'public', 'storage/app/private', 'storage/app/public',
             'storage/framework/cache/data', 'storage/framework/sessions', 'storage/framework/views', 'storage/logs'] as $directory) {
@@ -413,12 +413,13 @@ final class BillingC2Preflight
         }
     }
 
-    private static function verifyFramework(string $base): Application
+    public static function verifyFramework(string $base, bool $reuseOwnedManifests = false): Application
     {
         $root = Runtime::root();
         foreach (['APP_CONFIG_CACHE', 'APP_SERVICES_CACHE', 'APP_PACKAGES_CACHE', 'APP_ROUTES_CACHE', 'APP_EVENTS_CACHE'] as $key) {
             $path = Runtime::path(getenv($key));
-            Identity::require(! file_exists($path) && ! is_link($path), 'billing_c2_framework_cache_present');
+            $ownedManifest = $reuseOwnedManifests && in_array($key, ['APP_SERVICES_CACHE', 'APP_PACKAGES_CACHE'], true) && is_file($path);
+            Identity::require((! file_exists($path) || $ownedManifest) && ! is_link($path), 'billing_c2_framework_cache_present');
         }
         $environment = Runtime::path($root.'/environment', true);
         Identity::require(scandir($environment) === ['.', '..'], 'billing_c2_dotenv_must_be_absent');
