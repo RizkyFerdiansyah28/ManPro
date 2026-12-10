@@ -1,31 +1,38 @@
 export const roleLabels = { admin: 'Admin', perawat: 'Perawat', keluarga: 'Keluarga' };
 
 const monitoring = [
-    { href: '/monitoring/records', label: 'Rekaman' },
-    { href: '/monitoring/open-incidents', label: 'Insiden terbuka' },
-    { href: '/monitoring/incidents', label: 'Seluruh insiden' },
+    { href: '/monitoring/records', label: 'Rekaman', icon: 'records' },
+    { href: '/monitoring/open-incidents', label: 'Insiden terbuka', icon: 'alert', count: 'pendingIncidents', countLabel: 'insiden belum diakui' },
+    { href: '/monitoring/incidents', label: 'Seluruh insiden', icon: 'incidents' },
 ];
 const management = [
-    { href: '/admin/accounts', label: 'Akun' },
-    { href: '/admin/residents', label: 'Lansia' },
-    { href: '/admin/service-classes', label: 'Kelas layanan' },
-    { href: '/admin/rooms', label: 'Kamar' },
-    { href: '/admin/cameras', label: 'Kamera' },
+    { href: '/admin/accounts', label: 'Akun', icon: 'people' },
+    { href: '/admin/residents', label: 'Lansia', icon: 'resident', count: 'activeResidents', countLabel: 'lansia aktif' },
+    { href: '/admin/service-classes', label: 'Kelas layanan', icon: 'class' },
+    { href: '/admin/rooms', label: 'Kamar', icon: 'bed' },
+    { href: '/admin/cameras', label: 'Kamera', icon: 'camera' },
 ];
 
 export function navigationForRole(role) {
     if (role === 'keluarga') return [{ label: 'Portal keluarga', items: [
         { href: '/keluarga', label: 'Beranda' },
         { href: '/keluarga/residents', label: 'Lansia keluarga' },
+        { href: '/keluarga/monitoring/cctv', label: 'Monitoring CCTV' },
         { href: '/keluarga/tagihan', label: 'Tagihan' },
     ] }];
     if (!['admin', 'perawat'].includes(role)) return [];
     return [
-        { label: 'Utama', items: [{ href: '/' + role, label: 'Beranda' }] },
-        { label: 'Pemantauan', items: monitoring },
+        { label: 'Utama', items: [{ href: '/' + role, label: 'Beranda', icon: 'dashboard' }] },
+        { label: 'Pemantauan', items: [
+            ...(role === 'admin' ? [{ href: '/admin/monitoring', label: 'Monitoring Keselamatan', icon: 'shield' }] : []),
+            { href: '/' + role + '/monitoring/cctv', label: 'Monitoring CCTV', icon: 'video' }, ...monitoring,
+        ] },
         ...(role === 'admin' ? [{ label: 'Manajemen', items: management }] : []),
-        ...(role === 'admin' ? [{ label: 'Billing', items: [{ href: '/admin/billing/invoices', label: 'Invoice' }, { href: '/admin/pembayaran', label: 'Pembayaran' }] }] : []),
-        { label: 'Notifikasi', items: [{ href: '/notifications', label: 'Notifikasi saya' }] },
+        ...(role === 'admin' ? [{ label: 'Billing', items: [
+            { href: '/admin/billing/invoices', label: 'Invoice', icon: 'invoice' },
+            { href: '/admin/pembayaran', label: 'Pembayaran', icon: 'payment', count: 'pendingPayments', countLabel: 'pembayaran menunggu verifikasi' },
+        ] }] : []),
+        { label: 'Notifikasi', items: [{ href: '/notifications', label: 'Notifikasi saya', icon: 'bell' }] },
     ];
 }
 

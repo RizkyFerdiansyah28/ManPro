@@ -35,6 +35,7 @@ class MonitoringReadService
                     COALESCE(json_agg(json_build_object('id',c.id,'name',c.name,
                         'room',json_build_object('id',r.id,'code',r.code,'name',r.name)) ORDER BY r.code,c.id),'[]'::json) AS options
                 FROM cameras c JOIN rooms r ON r.id=c.room_id
+                WHERE c.archived_at IS NULL
             ), open_counts AS (
                 SELECT count(*) FILTER (WHERE status='pending')::int AS pending,
                     count(*) FILTER (WHERE status='acknowledged')::int AS acknowledged

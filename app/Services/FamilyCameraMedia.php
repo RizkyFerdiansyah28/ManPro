@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -29,7 +30,7 @@ final class FamilyCameraMedia
     /** @return array{stream: resource, size: int}|null */
     public function open(Camera $camera, bool $approvedFolderOnly = true): ?array
     {
-        if ($camera->source_type !== 'uploaded_video' || config('filesystems.disks.local.driver') !== 'local') {
+        if ($camera->archived_at !== null || $camera->source_type !== 'uploaded_video' || config('filesystems.disks.local.driver') !== 'local') {
             return null;
         }
         try {
@@ -76,6 +77,39 @@ final class FamilyCameraMedia
             // Called inside the transaction, before a commit can make the reference visible.
             $this->discardUnattached($reference);
             throw $error;
+        }
+    }
+
+    /** @param iterable<string> $remainingReferences */
+    public function removeUnusedSimulation(#[\SensitiveParameter] string $reference, #[\SensitiveParameter] iterable $remainingReferences): void
+    {
+        // Referensi legacy di luar pola unggahan terkelola perlu diperiksa operator.
+        if (! preg_match('~\Avideos/family-simulation/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.mp4\z~', $reference)) {
+            return;
+        }
+        CameraSource::validate('uploaded_video', $reference, required: true);
+        $disk = Storage::disk('local');
+        $path = $disk->path($reference);
+        clearstatcache(true);
+        $canonical = $this->privatePath($path);
+        $stat = @lstat($path);
+        if ($canonical === null || $stat === false || ($stat['mode'] & 0170000) !== 0100000 || $stat['nlink'] !== 1) {
+            throw new RuntimeException('Identitas klip privat belum aman untuk dibersihkan.');
+        }
+        foreach ($remainingReferences as $other) {
+            CameraSource::validate('uploaded_video', $other, required: true);
+            $otherPath = realpath($disk->path($other));
+            if ($otherPath === false) {
+                throw new RuntimeException('Referensi klip privat belum terverifikasi.');
+            }
+            if ($this->normalize($otherPath) === $this->normalize($canonical)) {
+                return;
+            }
+        }
+        clearstatcache(true);
+        $current = @lstat($path);
+        if ($current !== $stat || $this->privatePath($path) !== $canonical || ! @unlink($path)) {
+            throw new RuntimeException('Klip privat belum dapat dibersihkan.');
         }
     }
 

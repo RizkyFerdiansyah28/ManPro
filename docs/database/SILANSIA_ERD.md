@@ -72,11 +72,12 @@ erDiagram
     }
     cameras {
         uuid id PK
-        uuid room_id FK,UK
+        uuid room_id FK "Unik untuk kamera nonarsip"
         varchar name
         varchar source_type "webcam, uploaded_video, rtsp"
         text source_reference "NULL, terenkripsi melalui Eloquent"
         boolean is_active
+        timestamptz archived_at "NULL untuk kamera nonarsip sejak M16"
         timestamptz created_at "NULL"
         timestamptz updated_at "NULL"
     }
@@ -268,7 +269,7 @@ erDiagram
     rooms ||--o{ elderly_stays : room_id
     elderlies ||--o{ service_enrollments : elderly_id
     service_classes ||--o{ service_enrollments : service_class_id
-    rooms ||--o| cameras : room_id
+    rooms ||--o{ cameras : room_id
     cameras ||--o{ ai_detections : camera_id
     cameras ||--o{ camera_operating_periods : camera_id
     rooms ||--o{ camera_operating_periods : room_id
@@ -324,7 +325,8 @@ Phase 4B menambahkan periode operasi kamera dengan snapshot kamar/kelas/kapasita
 - FK riwayat menggunakan `ON DELETE RESTRICT`. Satu pengecualian infrastruktur adalah `sessions.user_id` menggunakan `ON DELETE SET NULL`.
 - `elderly_stays_one_active` dan `service_enrollments_one_active` merupakan partial unique index pada `elderly_id WHERE ended_at IS NULL`. Riwayat yang berakhir tetap disimpan; `ended_at` harus lebih besar daripada `started_at`.
 - `rooms.capacity > 0`. Pemeriksaan okupansi dan aturan kapasitas VIP memerlukan transaksi aplikasi, lihat batasan di bawah.
-- `cameras.room_id`, `ai_detections.external_event_id`, dan masing-masing `ai_detection_id` di gait/insiden unik. ID event diasumsikan unik global di seluruh kamera/produsen.
+- `cameras.room_id` unik untuk kamera nonarsip melalui partial unique index. Kamera arsip tetap merujuk kamar historis, mempertahankan periode operasi dan deteksi, serta wajib nonaktif.
+- `ai_detections.external_event_id` dan masing-masing `ai_detection_id` di gait/insiden unik. ID event diasumsikan unik global di seluruh kamera/produsen.
 - Kode kelas dan tipe kamar dibatasi: VIP/private, kelas 2–3/shared. Harga kelas/enrollment nullable dan tidak negatif bila diisi. Nilai uang invoice/payment tidak negatif, disimpan sebagai `numeric(14,2)`, bukan float.
 - Migration aditif `2026_10_21_000003_reject_nan_monetary_values.php` menolak nilai khusus numeric NaN pada empat kolom uang melalui CHECK `*_not_nan`. Preflight dalam transaksi memeriksa data sebelum ADD CHECK dan membatalkan proses tanpa koreksi otomatis jika ditemukan NaN. Constraint nonnegatif/nullability lama tetap berlaku.
 - Confidence AI opsional `numeric(6,5)`, rentang 0–1; bukan metrik klinis. `metadata` AI dan `billing_actions.details` menggunakan JSONB. `notifications.data` berupa teks JSON agar mengikuti Laravel.

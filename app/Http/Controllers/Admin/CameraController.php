@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Monitoring\CameraSimulationController;
+use App\Http\Requests\Cameras\ArchiveCameraRequest;
 use App\Http\Requests\Cameras\CameraIndexRequest;
 use App\Http\Requests\Cameras\CameraStatusRequest;
+use App\Http\Requests\Cameras\DeleteCameraRequest;
 use App\Http\Requests\Cameras\StoreCameraRequest;
 use App\Http\Requests\Cameras\UpdateCameraRequest;
 use App\Http\Requests\Cameras\UploadCameraSimulationRequest;
@@ -13,6 +14,7 @@ use App\Http\Resources\CameraResource;
 use App\Models\Camera;
 use App\Models\Room;
 use App\Services\CameraService;
+use App\Services\CctvReadService;
 use App\Services\FamilyCameraMedia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,16 +29,21 @@ class CameraController extends Controller
     public function index(CameraIndexRequest $request): Response
     {
         $filters = $request->safe()->only(['search', 'status', 'room_id']);
-        $query = Camera::with('room.serviceClass:id,code,name,is_active')->withCount('aiDetections');
+        $filters['status'] ??= 'current';
+        $query = Camera::with('room.serviceClass:id,code,name,is_active')->withCount('aiDetections')
+            ->withExists(['operatingPeriods', 'openOperatingPeriods']);
         $search = trim($filters['search'] ?? '');
         if ($search !== '') {
             $pattern = '%'.addcslashes($search, '\\%_').'%';
             $query->where(fn ($query) => $query->where('name', 'ilike', $pattern)
                 ->orWhereHas('room', fn ($room) => $room->where('code', 'ilike', $pattern)->orWhere('name', 'ilike', $pattern)));
         }
-        if ($status = $filters['status'] ?? null) {
-            $query->where('is_active', $status === 'active');
-        }
+        match ($filters['status']) {
+            'all' => $query,
+            'archived' => $query->whereNotNull('archived_at'),
+            'active', 'inactive' => $query->whereNull('archived_at')->where('is_active', $filters['status'] === 'active'),
+            default => $query->whereNull('archived_at'),
+        };
         if ($roomId = $filters['room_id'] ?? null) {
             $query->where('room_id', $roomId);
         }
@@ -60,14 +67,15 @@ class CameraController extends Controller
         return redirect()->route('admin.cameras.show', $camera)->with('status', 'Kamera didaftarkan dalam status nonaktif. Aktivasi dilakukan terpisah; koneksi belum diuji.');
     }
 
-    public function show(Request $request, Camera $camera, FamilyCameraMedia $media): Response
+    public function show(Request $request, Camera $camera, CctvReadService $cctv): Response
     {
         Gate::authorize('view', $camera);
-        $camera->load('room.serviceClass:id,code,name,is_active')->loadCount('aiDetections');
+        $camera->load('room.serviceClass:id,code,name,is_active')->loadCount('aiDetections')
+            ->loadExists(['operatingPeriods', 'openOperatingPeriods']);
 
         return Inertia::render('Admin/Cameras/Show', [
             'camera' => (new CameraResource($camera))->resolve($request),
-            'simulation' => CameraSimulationController::metadata($camera, $media, preview: true),
+            'simulation' => $camera->archived_at === null ? $cctv->simulation($camera, preview: true) : null,
             'upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize()),
         ]);
     }
@@ -106,6 +114,20 @@ class CameraController extends Controller
         $changed = $service->setActive($request->user(), $camera, $request->validated('version'), false);
 
         return redirect()->route('admin.cameras.show', $camera)->with('status', $changed ? 'Status administrasi kamera dinonaktifkan. Asosiasi kamar dan riwayat dipertahankan.' : 'Kamera sudah nonaktif; tidak ada perubahan.');
+    }
+
+    public function archive(ArchiveCameraRequest $request, Camera $camera, CameraService $service): RedirectResponse
+    {
+        $service->archive($request->user(), $camera, $request->validated('version'));
+
+        return redirect()->route('admin.cameras.show', $camera)->with('status', 'Kamera diarsipkan. Histori dipertahankan dan kamar dapat digunakan untuk kamera baru.');
+    }
+
+    public function destroy(DeleteCameraRequest $request, Camera $camera, CameraService $service): RedirectResponse
+    {
+        $service->delete($request->user(), $camera, $request->validated('version'));
+
+        return redirect()->route('admin.cameras.index')->with('status', 'Kamera dihapus. Kamar dapat digunakan untuk mendaftarkan kamera baru.');
     }
 
     public function roomOptions(CameraIndexRequest $request): JsonResponse

@@ -4,8 +4,11 @@ namespace Tests\Feature\FamilyPortal;
 
 use App\Models\Camera;
 use App\Models\User;
+use App\Services\CameraService;
+use App\Support\CameraVersion;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\FamilyPortalFeatureTestCase;
 
@@ -85,7 +88,24 @@ class FamilyCameraAccessTest extends FamilyPortalFeatureTestCase
         };
         $this->getJson($info)->assertOk()->assertJsonPath('access.status', $status)->assertJsonPath('camera', null);
         $this->getJson($media, ['Range' => 'bytes=0-9'])->assertStatus($mediaStatus)->assertDontSee(self::REFERENCE);
+        $this->getJson('/keluarga/monitoring/cctv?resident_id='.$resident->id)->assertOk()
+            ->assertJsonPath('access.status', $status)->assertJsonPath('camera', null)->assertDontSee('media_path');
         $this->assertArrayNotHasKey('camera', $this->detail($resident)['resident']);
+    }
+
+    public function test_dedicated_page_selects_owned_residents_and_protects_other_families(): void
+    {
+        [$vip, , , , , $vipMedia] = $this->cameraFixture();
+        [$classTwo] = $this->cameraFixture('class_2');
+        [$unowned] = $this->cameraFixture('vip', $this->account('keluarga'));
+        $this->get('/keluarga/monitoring/cctv?resident_id='.$vip->id)
+            ->assertInertia(fn (Assert $page) => $page->component('Family/Cctv')->has('residents', 2)
+                ->where('snapshot.resident.id', $vip->id)->where('snapshot.camera.media_path', $vipMedia));
+        $this->getJson('/keluarga/monitoring/cctv?resident_id='.$classTwo->id)->assertOk()
+            ->assertJsonPath('access.status', 'not_in_class')->assertJsonPath('camera', null);
+        $this->getJson('/keluarga/monitoring/cctv?resident_id='.$unowned->id)->assertNotFound();
+        $this->signIn($this->admin);
+        $this->get('/keluarga/monitoring/cctv')->assertForbidden();
     }
 
     public function test_authentication_guards_camera_without_changing_staff_monitoring(): void
@@ -99,6 +119,27 @@ class FamilyCameraAccessTest extends FamilyPortalFeatureTestCase
         $this->signIn($this->account('perawat'));
         $this->getJson($media)->assertForbidden();
         $this->get('/monitoring/records')->assertOk();
+    }
+
+    public function test_family_media_switches_to_current_camera_and_rejects_archived_camera_id(): void
+    {
+        [, $camera, , , $info, $media] = $this->cameraFixture();
+        $this->head($media)->assertOk();
+        $service = app(CameraService::class);
+        // This fixture starts with a legacy active camera. Create a real period by reactivating it.
+        $service->setActive($this->admin, $camera, CameraVersion::of($camera->fresh()), false);
+        $service->setActive($this->admin, $camera, CameraVersion::of($camera->fresh()), true);
+        $service->setActive($this->admin, $camera, CameraVersion::of($camera->fresh()), false);
+        $service->archive($this->admin, $camera, CameraVersion::of($camera->fresh()));
+        $this->getJson($info)->assertOk()->assertJsonPath('camera', null);
+        $this->head($media)->assertNotFound();
+
+        $replacement = Camera::create(['room_id' => $camera->room_id, 'name' => 'Kamera pengganti', 'source_type' => 'uploaded_video',
+            'source_reference' => self::REFERENCE, 'is_active' => true]);
+        $newMedia = $info.'/'.$replacement->id.'/media';
+        $this->getJson($info)->assertOk()->assertJsonPath('camera.media_path', $newMedia);
+        $this->head($newMedia)->assertOk();
+        $this->get($media, ['Range' => 'bytes=0-3'])->assertNotFound();
     }
 
     private function cameraFixture(string $class = 'vip', ?User $family = null): array

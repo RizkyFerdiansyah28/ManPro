@@ -11,11 +11,22 @@ use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Translation\ArrayLoader;
+use Illuminate\Translation\Translator;
+use Illuminate\Validation\Factory;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class FamilyCameraMediaTest extends TestCase
 {
+    public function test_application_bootstrap_does_not_prepend_output_to_binary_responses(): void
+    {
+        $bootstrap = file_get_contents(dirname(__DIR__, 2).'/bootstrap/app.php');
+
+        $this->assertStringStartsWith('<?php', $bootstrap);
+    }
+
     public static function ranges(): array
     {
         return [
@@ -73,6 +84,7 @@ class FamilyCameraMediaTest extends TestCase
             Facade::setFacadeApplication($app);
             $app->instance('config', new Repository(['filesystems' => ['disks' => ['local' => ['driver' => 'local', 'root' => $root]]]]));
             $app->instance('filesystem', new FilesystemManager($app));
+            $app->instance('validator', new Factory(new Translator(new ArrayLoader, 'id'), $app));
             Camera::encryptUsing(new Encrypter(random_bytes(32), 'AES-256-CBC'));
             $camera = new Camera(['source_type' => 'uploaded_video', 'source_reference' => 'videos/family-simulation/fixture.mp4']);
             $media = new FamilyCameraMedia;
@@ -113,6 +125,29 @@ class FamilyCameraMediaTest extends TestCase
             foreach (['webcam', 'rtsp'] as $type) {
                 $camera->source_type = $type;
                 $this->assertNull($media->open($camera));
+            }
+
+            $managedReference = 'videos/family-simulation/83db6d50-c0af-42b0-bbe5-6403dd460962.mp4';
+            $managedPath = $root.'/'.$managedReference;
+            try {
+                file_put_contents($managedPath, $fixture);
+                $media->removeUnusedSimulation($managedReference, [$managedReference]);
+                $this->assertFileExists($managedPath);
+                $media->removeUnusedSimulation('videos/family-simulation/fixture.mp4', []);
+                $this->assertFileExists($clip);
+                try {
+                    $media->removeUnusedSimulation($managedReference, ['../../Unowned.mp4']);
+                    $this->fail('Referensi tersisa yang tak dapat diverifikasi harus menahan cleanup.');
+                } catch (ValidationException) {
+                    $this->assertFileExists($managedPath);
+                }
+                $media->removeUnusedSimulation($managedReference, ['videos/family-simulation/fixture.mp4']);
+                $this->assertFileDoesNotExist($managedPath);
+                $this->assertFileExists($clip);
+            } finally {
+                if (is_file($managedPath)) {
+                    unlink($managedPath);
+                }
             }
         } finally {
             Camera::encryptUsing($oldEncrypter);

@@ -14,8 +14,10 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 class CameraService
 {
@@ -39,6 +41,8 @@ class CameraService
                     if (! $file instanceof UploadedFile) {
                         $this->reject('video', 'Pilih klip MP4 untuk sumber video.');
                     }
+
+                    $this->lockVideoReferences();
 
                     return app(FamilyCameraMedia::class)->withStoredSimulation($file,
                         fn (string $source): Camera => $this->saveNewCamera($camera, $source));
@@ -106,6 +110,9 @@ class CameraService
                 if ($action === 'replace') {
                     if (($data['source_reference'] ?? null) === null || $data['source_reference'] === '') {
                         $this->reject('source_reference', 'Isi sumber pengganti secara eksplisit.');
+                    }
+                    if ($data['source_type'] === 'uploaded_video') {
+                        $this->lockVideoReferences();
                     }
                     $camera->source_reference = CameraSource::validate($data['source_type'], $data['source_reference']);
                 } elseif ($action === 'clear') {
@@ -191,6 +198,7 @@ class CameraService
                 if ($camera->source_type !== 'uploaded_video' && $camera->aiDetections()->exists()) {
                     $this->reject('video', 'Jenis sumber kamera yang memiliki riwayat deteksi tidak dapat diubah.');
                 }
+                $this->lockVideoReferences();
                 $media->withStoredSimulation($file, function (string $source) use ($camera): void {
                     $camera->source_reference = $source;
                     if (Camera::whereKey($camera->id)->toBase()->update([
@@ -202,6 +210,85 @@ class CameraService
                     }
                 });
             });
+    }
+
+    public function archive(User $actor, Camera $target, string $version): void
+    {
+        $this->locked($actor, [$target->room_id], $target, function ($admin, $rooms, $classes, Camera $camera) use ($target, $version): void {
+            Gate::forUser($admin)->authorize('archive', $camera);
+            CameraVersion::ensureMatches($camera, $version);
+            if ($camera->room_id !== $target->room_id) {
+                $this->reject('room_id', 'Kamar kamera berubah. Muat ulang halaman.');
+            }
+            $reason = $camera->archiveBlockReason(
+                $camera->operatingPeriods()->exists() || $camera->aiDetections()->exists(),
+                $camera->openOperatingPeriods()->exists(),
+            );
+            if ($reason !== null) {
+                $this->reject('camera', $reason);
+            }
+            $camera->archived_at = CameraOperatingPeriodService::serverTime();
+            if (! $camera->save()) {
+                $this->reject('camera', 'Kamera belum diarsipkan. Muat ulang halaman.');
+            }
+        });
+    }
+
+    public function delete(User $actor, Camera $target, string $version): void
+    {
+        try {
+            $this->locked($actor, [$target->room_id], $target, function ($admin, $rooms, $classes, Camera $camera) use ($target, $version): void {
+                Gate::forUser($admin)->authorize('delete', $camera);
+                CameraVersion::ensureMatches($camera, $version);
+                if ($camera->room_id !== $target->room_id) {
+                    $this->reject('room_id', 'Kamar kamera berubah. Muat ulang halaman.');
+                }
+                $reason = $camera->deletionBlockReason($camera->aiDetections()->exists(), $camera->operatingPeriods()->exists());
+                if ($reason !== null) {
+                    $this->reject('camera', $reason);
+                }
+                if (! $camera->delete()) {
+                    $this->reject('camera', 'Kamera belum terhapus. Muat ulang halaman.');
+                }
+                if ($camera->source_type === 'uploaded_video' && $camera->getRawOriginal('source_reference') !== null) {
+                    DB::afterCommit(fn () => $this->cleanDeletedVideo($camera));
+                }
+            });
+        } catch (QueryException $error) {
+            if (($error->errorInfo[0] ?? null) === '23503') {
+                $this->reject('camera', 'Kamera masih dirujuk oleh data yang harus dipertahankan.');
+            }
+            throw $error;
+        }
+    }
+
+    private function cleanDeletedVideo(Camera $camera): void
+    {
+        $reference = null;
+        try {
+            $reference = $camera->source_reference;
+            DB::transaction(function () use ($camera, $reference): void {
+                $this->lockVideoReferences();
+                if (Camera::whereKey($camera->id)->exists()) {
+                    throw new RuntimeException('Penghapusan kamera belum terverifikasi.');
+                }
+                // Pemasangan referensi baru mengambil lock yang sama sebelum memvalidasi sumber.
+                $references = Camera::query()->where('source_type', 'uploaded_video')
+                    ->whereNotNull('source_reference')->select('source_reference')->cursor()
+                    ->map(fn (Camera $other) => $other->source_reference);
+                app(FamilyCameraMedia::class)->removeUnusedSimulation($reference, $references);
+            });
+        } catch (Throwable) {
+            Log::warning('Pembersihan klip setelah penghapusan kamera perlu diperiksa.', [
+                'camera_id' => $camera->id,
+                'reference_sha256' => is_string($reference) ? hash('sha256', $reference) : null,
+            ]);
+        }
+    }
+
+    private function lockVideoReferences(): void
+    {
+        DB::select('SELECT pg_advisory_xact_lock(1397312580, 1)');
     }
 
     private function locked(User $actor, array $roomIds, ?Camera $target, Closure $operation): mixed

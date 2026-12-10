@@ -23,8 +23,10 @@ before(async () => {
     for (const name of ['MonitoringDashboard', 'MonitoringStats', 'MonitoringHeader', 'MonitoringFilters', 'MonitoringActivityTable', 'MonitoringSection']) {
         components[name] = (await vite.ssrLoadModule('/resources/js/components/Monitoring/' + name + '.jsx')).default;
     }
-    for (const name of ['Records', 'OpenIncidents']) components[name] = (await vite.ssrLoadModule('/resources/js/pages/Monitoring/' + name + '.jsx')).default;
+    for (const name of ['Records', 'OpenIncidents', 'Cctv']) components[name] = (await vite.ssrLoadModule('/resources/js/pages/Monitoring/' + name + '.jsx')).default;
+    components.FamilyCctv = (await vite.ssrLoadModule('/resources/js/pages/Family/Cctv.jsx')).default;
     components.AdminDashboard = (await vite.ssrLoadModule('/resources/js/pages/Admin/Monitoring/Dashboard.jsx')).default;
+    components.AdminOverview = (await vite.ssrLoadModule('/resources/js/pages/Admin/Dashboard.jsx')).default;
     components.CaregiverDashboard = (await vite.ssrLoadModule('/resources/js/pages/Caregiver/Monitoring/Dashboard.jsx')).default;
 });
 after(async () => { await vite?.close(); });
@@ -75,6 +77,100 @@ function page(data, overrides = {}) {
         ...overrides,
     };
 }
+
+test('Monitoring CCTV staf memasang video terproteksi dan menjelaskan kamera tanpa tayangan', async () => {
+    const mediaPath = `/monitoring/cameras/${id}/simulation/media`;
+    const simulation = { status: 'active', name: 'Kamera uji', media_path: mediaPath };
+    const cameras = page([
+        { id, class_name: 'VIP', simulation },
+        { id: 'inactive', class_name: 'VIP', simulation: { status: 'inactive', name: 'Kamera nonaktif' } },
+        { id: 'unavailable', class_name: 'VIP', simulation: { status: 'unavailable', name: 'Kamera tanpa sumber' } },
+    ]);
+
+    for (const role of ['admin', 'perawat']) {
+        const path = `/${role}/monitoring/cctv`;
+        const html = await render('Cctv', { cameras, summary: { total: 3, active: 2, inactive: 1 }, rooms: [], classes: [], filters: {}, path }, { role, url: path });
+        const video = html.match(/<video\b[^>]*>/g);
+        assert.equal(video?.length, 1);
+        assert.ok(video[0].includes(`src="${mediaPath}"`));
+        for (const attribute of ['autoPlay', 'muted', 'loop', 'playsInline']) {
+            assert.match(video[0], new RegExp(`\\s${attribute}(?:=|\\s|>)`, 'i'));
+        }
+        assert.match(text(html), /Memuat video.*Layar penuh/);
+        assert.match(text(html), /Kamera nonaktif/);
+        assert.match(text(html), /Sumber belum tersedia/);
+    }
+});
+
+test('Monitoring CCTV Keluarga tidak memasang media setelah akses ditolak', async () => {
+    const resident = { id, name: 'Lansia uji', class_name: 'VIP' };
+    const url = '/keluarga/monitoring/cctv';
+    const camera = { kind: 'simulation_mp4', status: 'active', media_path: `/keluarga/residents/${id}/camera/${id}/media` };
+    const renderStatus = (status) => render('FamilyCctv', {
+        residents: [resident], snapshot: { resident, access: { status, reason: 'Akses ditinjau oleh server.' }, camera },
+    }, { role: 'keluarga', url });
+
+    assert.match(await renderStatus('allowed'), /<video\b/);
+    const denied = await renderStatus('payment_restricted');
+    assert.doesNotMatch(denied, /<video\b|\/camera\/[^" ]+\/media/);
+    assert.match(text(denied), /Akses CCTV ditolak/);
+});
+
+test('dashboard operasional Admin memisahkan kegagalan keuangan dari angka fasilitas', async () => {
+    const operations = {
+        residents: { active: 0, awaiting_room: 0 }, rooms: { active: 0, capacity: 0, occupied: 0, remaining: 0 },
+        cameras: { active: 0, inactive: 0, awaiting_review: 0 },
+    };
+    const html = await render('AdminOverview', { as_of: asOf, operations, finance: null });
+    assert.match(html, /ui-shell--admin-dashboard/);
+    assert.match(text(html), /Dashboard Admin/);
+    assert.match(text(html), /Belum ada kapasitas aktif/);
+    assert.match(text(html), /Data keuangan tidak tersedia\./);
+    assert.match(text(html), /Belum ada lansia aktif\./);
+    assert.doesNotMatch(text(html), /Rp 0,00|Tren penerimaan|Aktivitas terbaru/);
+    assert.match(html, /href="\/admin\/monitoring"/);
+    assert.match(html, /href="\/admin\/monitoring\/cctv"/);
+    assert.doesNotMatch(await render('AdminDashboard', dashboard(), { url: '/admin/monitoring' }), /ui-shell--admin-dashboard/);
+});
+
+test('header Dashboard Admin menyatukan notifikasi dan akun serta menaruh aksi pada banner', async () => {
+    const operations = {
+        residents: { active: 0, awaiting_room: 0 }, rooms: { active: 0, capacity: 0, occupied: 0, remaining: 0 },
+        cameras: { active: 0, inactive: 0, awaiting_review: 0 },
+    };
+    const html = await render('AdminOverview', { as_of: asOf, operations, finance: null });
+    const topbar = html.match(/<header class="ui-shell__header">[\s\S]*?<\/header>/)?.[0] ?? '';
+    const banner = html.match(/<header class="ui-admin-dashboard__header">[\s\S]*?<\/header>/)?.[0] ?? '';
+    assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
+    assert.match(topbar, /ui-notification-compact/);
+    assert.match(topbar, /href="\/notifications"/);
+    assert.match(topbar, /href="\/monitoring\/open-incidents\?status=pending"/);
+    assert.match(topbar, /aria-label="Muat ulang ringkasan"/);
+    assert.match(text(topbar), /Akun uji.*Keluar/);
+    assert.match(banner, /<time dateTime="2026-11-12T02:03:04\.000001Z">/);
+    assert.match(text(banner), /Ruang kerja Admin \/ Beranda.*Diperbarui.*Dashboard Admin.*Perbarui data.*Tambah lansia/);
+    assert.match(banner, /href="\/admin\/residents\/create"/);
+});
+
+test('dashboard operasional menampilkan nominal presisi, enam bulan dan kelompok review', async () => {
+    const residents = { active: 5, vip: 1, class_2: 1, class_3: 1, no_enrollment: 1, needs_review: 1, awaiting_room: 1 };
+    const operations = { residents, rooms: { active: 2, capacity: 5, occupied: 4, remaining: 1 }, cameras: { active: 1, inactive: 1, awaiting_review: 1 } };
+    const finance = { pending_count: 1, overdue_count: 2, overdue_amount: '300.00', unpaid_count: 3, unpaid_amount: '123456789012345.01',
+        monthly_receipts: Array.from({ length: 6 }, (_, index) => ({ month: `2026-0${index + 1}`, amount: index === 5 ? '2500.00' : '0.00', current: index === 5 })) };
+    const html = await render('AdminOverview', { as_of: asOf, operations, finance });
+    const label = text(html);
+    assert.match(label, /Rp 123\.456\.789\.012\.345,01/);
+    assert.match(label, /4 dari 5 tempat tidur/);
+    assert.match(label, /sementara/);
+    assert.match(label, /Perlu ditinjau/);
+    assert.match(html, /aria-label="Penerimaan simulasi terverifikasi per bulan dalam WIB"/);
+    const sidebar = html.match(/<aside\b[\s\S]*?<\/aside>/)?.[0] ?? '';
+    assert.match(sidebar, /5 lansia aktif/);
+    assert.match(sidebar, /1 pembayaran menunggu verifikasi/);
+    assert.match(sidebar, /5 tempat tidur/);
+    assert.match(html, /href="\/admin\/pembayaran"/);
+    assert.doesNotMatch(html, /href="\/admin\/pembayaran\?status=/);
+});
 
 for (const [role, component] of [['admin', 'AdminDashboard'], ['perawat', 'CaregiverDashboard']]) {
     test('dashboard ' + role + ' memprioritaskan antrean dan mempertahankan props/urutan server', async () => {

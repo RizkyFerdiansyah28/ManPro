@@ -54,13 +54,13 @@ class MonitoringConsistencyTest extends TestCase
             $writer->table('fall_incidents')->insert(['id' => (string) Str::uuid(), 'ai_detection_id' => $newEvent]);
             $this->actingAs($admin);
             DB::statement("SET statement_timeout = '2s'");
-            $before = $this->get('/admin')->assertOk()->viewData('page')['props'];
+            $before = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
             $this->assertSame(1, $before['stats']['fall_detections']);
             $this->assertSame(['pending' => 1, 'acknowledged' => 0], $before['open_incidents']);
             $this->assertSame('pending', $before['recent'][0]['fall']['status']);
             $guard->assertSafe($this->app, $writer);
             $writer->commit();
-            $after = $this->get('/admin')->assertOk()->viewData('page')['props'];
+            $after = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
             $this->assertSame(2, $after['stats']['fall_detections']);
             $this->assertCount(2, $after['recent']);
             $this->assertSame(['pending' => 1, 'acknowledged' => 1], $after['open_incidents']);

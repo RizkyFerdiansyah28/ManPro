@@ -6,6 +6,7 @@ export default function useNotificationSummary(actorId) {
     const [state, setState] = useState(initial);
     const current = useRef(null);
     useEffect(() => {
+        if (!actorId) return;
         setState({ ...initial, actorId });
         const poller = createNotificationPoller({ onState: (next) => setState({ ...next, actorId }) });
         current.current = poller;

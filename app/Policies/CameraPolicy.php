@@ -24,10 +24,20 @@ class CameraPolicy
 
     public function update(User $actor, Camera $camera): bool
     {
-        return $actor->isActiveAdmin();
+        return $actor->isActiveAdmin() && $camera->archived_at === null;
     }
 
     public function updateStatus(User $actor, Camera $camera): bool
+    {
+        return $actor->isActiveAdmin() && $camera->archived_at === null;
+    }
+
+    public function archive(User $actor, Camera $camera): bool
+    {
+        return $actor->isActiveAdmin();
+    }
+
+    public function delete(User $actor, Camera $camera): bool
     {
         return $actor->isActiveAdmin();
     }

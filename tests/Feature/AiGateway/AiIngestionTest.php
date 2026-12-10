@@ -111,6 +111,43 @@ class AiIngestionTest extends AiGatewayFeatureTestCase
         $this->sendEvent($this->payload(changes: ['occurred_at' => $closedTime->format('Y-m-d\TH:i:s.u\Z')]))->assertUnprocessable();
     }
 
+    public function test_camera_delete_preserves_a_closed_period_needed_by_a_late_first_detection(): void
+    {
+        $this->post('/login', ['email' => $this->admin->email, 'password' => self::PASSWORD])->assertSessionHasNoErrors();
+        $url = '/admin/cameras/'.$this->testCamera->id;
+        $this->post($url.'/deactivate', $this->statusPayload($this->testCamera))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('ai_detections', 0);
+        $this->delete($url, ['version' => CameraVersion::of($this->testCamera->fresh()), 'confirm_delete' => true])
+            ->assertSessionHasErrors('camera');
+        $this->assertNotNull($this->period->fresh()->closed_at);
+
+        $this->sendEvent($this->payload())->assertCreated();
+        $detection = AiDetection::sole();
+        $this->assertSame($this->period->id, $detection->camera_period_id);
+        $this->assertSame($this->period->room_id, $detection->cameraPeriod->room_id);
+        $this->assertSame('pending', $detection->fallIncident()->sole()->status);
+    }
+
+    public function test_archived_camera_still_accepts_a_late_event_after_room_receives_replacement(): void
+    {
+        $service = app(CameraService::class);
+        $service->setActive($this->admin, $this->testCamera, CameraVersion::of($this->testCamera), false);
+        $service->archive($this->admin, $this->testCamera, CameraVersion::of($this->testCamera->fresh()));
+        $room = $this->testCamera->room;
+        $replacement = $service->create($this->admin, ['room_id' => $room->id, 'name' => 'Pengganti', 'source_type' => 'webcam']);
+        $service->setActive($this->admin, $replacement, CameraVersion::of($replacement), true);
+
+        $payload = $this->payload();
+        $this->sendEvent($payload)->assertCreated();
+        $this->sendEvent($payload)->assertOk()->assertJsonPath('duplicate', true);
+        $event = AiDetection::sole();
+        $this->assertSame($this->testCamera->id, $event->camera_id);
+        $this->assertSame($this->period->id, $event->camera_period_id);
+        $this->assertSame($room->id, $event->cameraPeriod->room_id);
+        $this->assertSame('pending', $event->fallIncident()->sole()->status);
+        $this->assertSame($replacement->id, $room->camera()->sole()->id);
+    }
+
     public function test_unpaid_invoice_does_not_restrict_safety_ingestion_or_change_billing(): void
     {
         $resident = $this->resident();

@@ -13,7 +13,7 @@ class MonitoringAuthorizationTest extends MonitoringFeatureTestCase
 {
     public static function staff(): array
     {
-        return [['admin', '/admin', 'Admin/Monitoring/Dashboard'], ['perawat', '/perawat', 'Caregiver/Monitoring/Dashboard']];
+        return [['admin', '/admin/monitoring', 'Admin/Monitoring/Dashboard'], ['perawat', '/perawat', 'Caregiver/Monitoring/Dashboard']];
     }
 
     #[DataProvider('staff')]
@@ -37,7 +37,7 @@ class MonitoringAuthorizationTest extends MonitoringFeatureTestCase
         $this->actingAs($this->account('keluarga'));
         $this->get('/keluarga')->assertOk()->assertInertia(fn (Assert $p) => $p->missing('camera_options'));
         DB::enableQueryLog();
-        foreach (['/admin', '/perawat'] as $path) {
+        foreach (['/admin', '/admin/monitoring', '/perawat'] as $path) {
             $this->get($path)->assertForbidden();
         }
         foreach (['/monitoring/records', '/monitoring/open-incidents'] as $path) {
@@ -49,7 +49,7 @@ class MonitoringAuthorizationTest extends MonitoringFeatureTestCase
         $this->assertFalse(collect($queries)->contains(fn ($q) => str_contains($q, 'from "cameras"') || str_contains($q, 'WITH clock')));
         Auth::logout();
         $this->app['session']->driver()->flush();
-        foreach (['/admin', '/perawat', '/monitoring/records', '/monitoring/open-incidents'] as $path) {
+        foreach (['/admin', '/admin/monitoring', '/perawat', '/monitoring/records', '/monitoring/open-incidents'] as $path) {
             $this->get($path)->assertRedirect('/login');
         }
         $this->getJson('/monitoring/records')->assertUnauthorized();
@@ -62,10 +62,11 @@ class MonitoringAuthorizationTest extends MonitoringFeatureTestCase
         Auth::logout();
         $this->app['session']->driver()->flush();
         Auth::forgetGuards();
-        $this->post('/login', ['email' => $actor->email, 'password' => self::PASSWORD])->assertRedirect($home);
+        $destination = $role === 'admin' ? '/admin' : '/perawat';
+        $this->post('/login', ['email' => $actor->email, 'password' => self::PASSWORD])->assertRedirect($destination);
         $session = session()->all();
         DB::table('users')->where('id', $actor->id)->update(['is_active' => false]);
-        foreach ([$home, '/monitoring/records', '/monitoring/open-incidents'] as $path) {
+        foreach (array_unique([$home, $destination, '/monitoring/records', '/monitoring/open-incidents']) as $path) {
             $this->app['session']->driver()->flush();
             $this->withSession($session);
             Auth::forgetGuards();

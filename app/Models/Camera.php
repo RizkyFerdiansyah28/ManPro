@@ -22,6 +22,7 @@ class Camera extends Model
         return [
             'source_reference' => 'encrypted',
             'is_active' => 'boolean',
+            'archived_at' => 'immutable_datetime',
         ];
     }
 
@@ -38,5 +39,32 @@ class Camera extends Model
     public function operatingPeriods(): HasMany
     {
         return $this->hasMany(CameraOperatingPeriod::class);
+    }
+
+    public function openOperatingPeriods(): HasMany
+    {
+        return $this->operatingPeriods()->whereNull('closed_at');
+    }
+
+    public function archiveBlockReason(bool $hasHistory, bool $hasOpenPeriod): ?string
+    {
+        return match (true) {
+            $this->archived_at !== null => 'Kamera sudah diarsipkan.',
+            $this->is_active => 'Nonaktifkan kamera sebelum mengarsipkannya.',
+            $hasOpenPeriod => 'Periode operasi masih terbuka. Periksa konfigurasi sebelum mengarsipkan.',
+            ! $hasHistory => 'Kamera tanpa riwayat dapat dihapus.',
+            default => null,
+        };
+    }
+
+    public function deletionBlockReason(bool $hasDetections, bool $hasOperatingPeriods): ?string
+    {
+        return match (true) {
+            $this->archived_at !== null => 'Kamera diarsipkan dan riwayatnya dipertahankan.',
+            $this->is_active => 'Nonaktifkan kamera sebelum menghapusnya.',
+            $hasDetections => 'Kamera memiliki riwayat deteksi yang harus dipertahankan.',
+            $hasOperatingPeriods => 'Kamera memiliki riwayat periode operasi yang diperlukan untuk penelusuran dan penerimaan deteksi AI.',
+            default => null,
+        };
     }
 }

@@ -10,7 +10,7 @@ class MonitoringSummaryTest extends MonitoringFeatureTestCase
 {
     public function test_empty_statistics_and_camera_counts_are_defined(): void
     {
-        $props = $this->get('/admin')->assertOk()->viewData('page')['props'];
+        $props = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
         $this->assertSame(['fall_detections' => 0, 'gait_observations' => 0, 'pending' => 0, 'acknowledged' => 0, 'resolved' => 0, 'false_alarm' => 0, 'verified' => 0], $props['stats']);
         $this->assertSame(['registered' => 1, 'active' => 0, 'inactive' => 1], $props['cameras']);
         $this->assertSame(['pending' => 0, 'acknowledged' => 0], $props['open_incidents']);
@@ -33,7 +33,7 @@ class MonitoringSummaryTest extends MonitoringFeatureTestCase
             Notification::create(['type' => 'Fixture', 'notifiable_type' => 'App\\Models\\User', 'notifiable_id' => $this->admin->id,
                 'fall_incident_id' => $pending->fallIncident->id, 'data' => ['private' => 'PRIVATE-NOTIFICATION']]);
         }
-        $props = $this->get('/admin')->assertOk()->viewData('page')['props'];
+        $props = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
         $this->assertSame(['fall_detections' => 5, 'gait_observations' => 3, 'pending' => 1, 'acknowledged' => 2, 'resolved' => 1, 'false_alarm' => 1, 'verified' => 2], $props['stats']);
         $this->assertCount(8, $props['recent']);
         $resolved = collect($props['recent'])->first(fn ($r) => ($r['fall']['status'] ?? null) === 'resolved');
@@ -66,7 +66,7 @@ class MonitoringSummaryTest extends MonitoringFeatureTestCase
         $this->event('gait', withChild: false);
         $fall = $this->event('fall', withChild: false);
         $fall->gaitObservation()->create(['category' => 'walking_normal']);
-        $props = $this->get('/admin')->assertOk()->viewData('page')['props'];
+        $props = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
         $this->assertSame(1, $props['stats']['fall_detections']);
         $this->assertSame(0, $props['stats']['gait_observations']);
         $this->assertSame(0, $props['stats']['pending']);
@@ -81,7 +81,7 @@ class MonitoringSummaryTest extends MonitoringFeatureTestCase
     {
         $this->fall();
         DB::enableQueryLog();
-        $this->get('/admin')->assertOk();
+        $this->get('/admin/monitoring')->assertOk();
         $queries = array_column(DB::getQueryLog(), 'query');
         DB::disableQueryLog();
         $selects = array_values(array_filter($queries, fn ($sql) => str_contains($sql, 'WITH clock')));

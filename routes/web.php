@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AccountController;
 use App\Http\Controllers\Admin\Billing\InvoiceController;
 use App\Http\Controllers\Admin\Billing\InvoiceIssuanceController;
 use App\Http\Controllers\Admin\CameraController;
+use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\ResidentController as AdminResidentController;
 use App\Http\Controllers\Admin\ResidentOperationsController;
 use App\Http\Controllers\Admin\RoomController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Family\DashboardController as FamilyDashboardController
 use App\Http\Controllers\Family\ResidentController as FamilyResidentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Monitoring\CameraSimulationController;
+use App\Http\Controllers\Monitoring\CctvController;
 use App\Http\Controllers\Monitoring\IncidentActionController;
 use App\Http\Controllers\Monitoring\IncidentController;
 use App\Http\Controllers\Monitoring\MonitoringDashboardController;
@@ -75,8 +77,10 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/cameras/{camera}/simulation/preview', [CameraSimulationController::class, 'preview'])->whereUuid('camera')->name('cameras.simulation.preview');
         Route::get('/cameras/{camera}/edit', [CameraController::class, 'edit'])->name('cameras.edit');
         Route::patch('/cameras/{camera}', [CameraController::class, 'update'])->name('cameras.update');
+        Route::delete('/cameras/{camera}', [CameraController::class, 'destroy'])->whereUuid('camera')->name('cameras.destroy');
         Route::post('/cameras/{camera}/activate', [CameraController::class, 'activate'])->name('cameras.activate');
         Route::post('/cameras/{camera}/deactivate', [CameraController::class, 'deactivate'])->name('cameras.deactivate');
+        Route::post('/cameras/{camera}/archive', [CameraController::class, 'archive'])->whereUuid('camera')->name('cameras.archive');
         Route::get('/service-classes', [ServiceClassController::class, 'index'])->name('service-classes.index');
         Route::get('/service-classes/{serviceClass}', [ServiceClassController::class, 'show'])->name('service-classes.show');
         Route::get('/service-classes/{serviceClass}/edit', [ServiceClassController::class, 'edit'])->name('service-classes.edit');
@@ -112,7 +116,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/residents/{elderly}/family', [AdminResidentController::class, 'reassignFamily'])->name('residents.family');
         Route::post('/residents/{elderly}/activate', [AdminResidentController::class, 'activate'])->name('residents.activate');
         Route::post('/residents/{elderly}/deactivate', [AdminResidentController::class, 'deactivate'])->name('residents.deactivate');
-        Route::get('/', [MonitoringDashboardController::class, 'admin'])->middleware('can:viewMonitoring')->name('home');
+        Route::get('/', AdminDashboardController::class)->middleware('can:viewMonitoring')->name('home');
+        Route::get('/monitoring', [MonitoringDashboardController::class, 'admin'])->middleware('can:viewMonitoring')->name('monitoring');
+        Route::get('/monitoring/cctv', CctvController::class)->middleware('can:viewMonitoring')->name('cctv');
         Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
         Route::get('/accounts/create', [AccountController::class, 'create'])->name('accounts.create');
         Route::post('/accounts/perawat', [AccountController::class, 'storeCaregiver'])->name('accounts.store-perawat');
@@ -125,7 +131,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     });
 
     Route::get('/perawat', [MonitoringDashboardController::class, 'caregiver'])->middleware(['role:perawat', 'can:viewMonitoring'])->name('perawat.home');
+    Route::get('/perawat/monitoring/cctv', CctvController::class)->middleware(['role:perawat', 'can:viewMonitoring'])->name('perawat.cctv');
     Route::get('/keluarga', FamilyDashboardController::class)->middleware('role:keluarga')->name('keluarga.home');
+    Route::get('/keluarga/monitoring/cctv', [FamilyCameraController::class, 'index'])->middleware('role:keluarga')->name('keluarga.cctv');
     Route::prefix('keluarga/residents')->name('keluarga.residents.')->middleware('role:keluarga')->group(function () {
         Route::get('/', [FamilyResidentController::class, 'index'])->name('index');
         Route::get('/{elderly}', [FamilyResidentController::class, 'show'])->name('show');

@@ -390,9 +390,13 @@ class DatabaseFoundationTest extends TestCase
             'date' => 'date', 'timestamp' => 'timestamp without time zone',
             'timestamptz' => 'timestamp with time zone', 'jsonb' => 'jsonb',
         ];
+        $cameraArchivingMigrated = DB::table('migrations')->where('migration', '2026_12_07_000016_archive_cameras')->exists();
         foreach ($entities as [, $table, $body]) {
             $columns = collect(DB::select('SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?', [$table]))->keyBy('column_name');
             preg_match_all('/^\s+(\w+)\s+(\w+)([^\r\n]*)/m', $body, $fields, PREG_SET_ORDER);
+            if ($table === 'cameras' && ! $cameraArchivingMigrated) {
+                $fields = array_filter($fields, static fn (array $field): bool => $field[2] !== 'archived_at');
+            }
             $this->assertCount(count($fields), $columns, $table);
             foreach ($fields as [, $type, $column, $details]) {
                 $this->assertTrue($columns->has($column), $table.'.'.$column);

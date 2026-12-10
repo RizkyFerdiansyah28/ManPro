@@ -11,9 +11,9 @@ import { openNavigationDialog } from '../../resources/js/utils/navigationDialog.
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const expected = {
-    admin: ['/admin', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
-    perawat: ['/perawat', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
-    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/tagihan'],
+    admin: ['/admin', '/admin/monitoring', '/admin/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
+    perawat: ['/perawat', '/perawat/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
+    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/tagihan'],
 };
 const userFor = (role) => ({ id, role, home_url: '/' + role, name: 'Akun uji dengan nama sangat panjang '.repeat(6) });
 let vite;

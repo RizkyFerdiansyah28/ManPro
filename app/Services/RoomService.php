@@ -52,7 +52,7 @@ class RoomService
                 if ($room->activeStays()->exists()) {
                     throw ValidationException::withMessages(['status' => 'Kamar masih memiliki masa tinggal aktif. Penonaktifan ditolak tanpa mengakhiri masa tinggal.']);
                 }
-                if ($room->camera()->exists()) {
+                if ($room->cameras()->exists()) {
                     throw ValidationException::withMessages(['status' => 'Kamar masih memiliki kamera tertaut. Penonaktifan ditolak; kamera dan konfigurasinya tetap tersimpan.']);
                 }
             }
@@ -82,7 +82,7 @@ class RoomService
                         throw ValidationException::withMessages(['confirm_class_change' => 'Konfirmasikan perubahan kelas kamar.']);
                     }
                     $this->requireActiveClass($class);
-                    if ($room->stays()->exists() || $room->camera()->exists()) {
+                    if ($room->stays()->exists() || $room->cameras()->exists()) {
                         throw ValidationException::withMessages(['service_class_id' => 'Kelas kamar tidak dapat diubah karena kamar memiliki riwayat masa tinggal atau kamera tertaut.']);
                     }
                 }

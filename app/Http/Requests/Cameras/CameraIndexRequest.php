@@ -16,7 +16,7 @@ class CameraIndexRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['active', 'inactive'])],
+        return ['search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['current', 'all', 'active', 'inactive', 'archived'])],
             'room_id' => ['bail', 'nullable', 'uuid', 'exists:rooms,id'], 'page' => ['nullable', 'integer', 'min:1']];
     }
 

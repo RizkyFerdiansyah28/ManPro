@@ -23,7 +23,7 @@ export default function MonitoringDashboard({ filters, as_of, stats, cameras, ca
                 <OpenIncidents counts={open_incidents} records={pending_preview} admin={admin} />
                 <CameraMonitor key={user.id} cameras={camera_options} />
                 <MonitoringSection title="Aktivitas periode terpilih" description={monitoringRangeLabel(filters)} className="ui-monitoring-period">
-                    <MonitoringFilters filters={filters} url={admin ? '/admin' : '/perawat'} mode="dashboard" headingLevel={3} />
+                    <MonitoringFilters filters={filters} url={admin ? '/admin/monitoring' : '/perawat'} mode="dashboard" headingLevel={3} />
                     <MonitoringStats stats={stats} />
                 </MonitoringSection>
                 <MonitoringSection title="Aktivitas terbaru" description="Maksimal 10 rekaman terbaru dalam periode terpilih, berdasarkan waktu kejadian." actions={<Link href={'/monitoring/records?' + new URLSearchParams(filters)} className="ui-monitoring-link">Lihat rekaman</Link>}>

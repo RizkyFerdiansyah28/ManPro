@@ -83,7 +83,7 @@ test('progres onboarding berasal dari tagihan, pengajuan, enrollment, dan penemp
         assert.match(text(html), new RegExp('Progres layanan ' + label));
         assert.equal(html.includes('UJI-01'), state === 'staying');
         assert.equal(html.includes('melihat alasan penolakan'), invoiceStatus === 'unpaid' && payment === 'rejected');
-        assert.doesNotMatch(html, /href="[^"]*(?:cctv|gait)|<video\b/i);
+        assert.doesNotMatch(html.replaceAll('href="/keluarga/monitoring/cctv"', ''), /href="[^"]*(?:cctv|gait)|<video\b/i);
     }
 });
 const summary = { residents: 6, active_residents: 4, staying: 3, enrolled: 5, needs_review: 1, without_service: 0 };
@@ -143,7 +143,7 @@ test('dashboard kosong menjelaskan hubungan, tanpa pendaftaran atau kesimpulan a
     assert.match(html, /class="ui-empty-state"/);
     assert.match(text(html), /Belum ada lansia yang terhubung/);
     assert.match(text(html), /Hubungi Admin panti/);
-    assert.doesNotMatch(html, /href="[^"]*(?:create|register|cctv|incidents|billing|gait)/);
+    assert.doesNotMatch(html.replaceAll('href="/keluarga/monitoring/cctv"', ''), /href="[^"]*(?:create|register|cctv|incidents|billing|gait)/);
     assert.match(text(html), /Tidak adanya data bukan bukti kondisi aman/);
     assert.match(html, /href="\/keluarga\/tagihan"[^>]*>Tagihan<\/a>/);
     assert.match(text(html), /Tagihan untuk melihat tagihan dan pembayaran saat layanannya tersedia pada lingkungan ini/);
@@ -283,7 +283,7 @@ test('detail menampilkan keputusan entitlement server dan tautan Tagihan per lan
     assert.match(text(first), /Laporan gait harian Tidak termasuk paket/);
     assert.match(text(first), /Live CCTV keluarga Perlu pemeriksaan/);
     assert.match(first, /href="\/keluarga\/tagihan"[^>]*>Lihat Tagihan untuk menyelesaikan tunggakan<\/a>/);
-    assert.doesNotMatch(first, /<video\b|href="[^"]*\/(?:cctv|gait|notifications)/i);
+    assert.doesNotMatch(first.replaceAll('href="/keluarga/monitoring/cctv"', ''), /<video\b|href="[^"]*\/(?:cctv|gait|notifications)/i);
     const other = await render('Show', { resident: resident({ id: second, entitlement: { as_of: instant, benefits: {
         monthly_gait_report: { status: 'unavailable', reason: 'Belum tersedia di portal.' },
     } } }), as_of: instant });
@@ -355,7 +355,7 @@ test('detail hanya merender whitelist, tanpa source kamera, notes, raw AI, jurna
         camera: { source_reference: 'PRIVATE_CAMERA' }, ai_detections: ['PRIVATE_AI'], incident_actions: ['PRIVATE_JOURNAL'], payments: ['PRIVATE_PAYMENT'], family_id: 'PRIVATE_OWNER' });
     const html = await render('Show', { resident: value, as_of: instant });
     assert.doesNotMatch(html, /PRIVATE_|href="\/(?:admin|monitoring|notifications)|<video|type="file"/);
-    assert.doesNotMatch(html, /href="[^"]*\/(?:edit|create|cctv|gait|incidents|billing|payments)"/);
+    assert.doesNotMatch(html.replaceAll('href="/keluarga/monitoring/cctv"', ''), /href="[^"]*\/(?:edit|create|cctv|gait|incidents|billing|payments)"/);
     assert.equal(inputs(html).length, 0);
 });
 test('nama/error di-escape, tidak disembunyikan atau menjadi HTML', async () => {

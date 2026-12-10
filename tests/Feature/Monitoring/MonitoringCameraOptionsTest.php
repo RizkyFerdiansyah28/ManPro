@@ -9,7 +9,7 @@ class MonitoringCameraOptionsTest extends CameraFeatureTestCase
 {
     public static function staff(): array
     {
-        return [['admin', '/admin'], ['perawat', '/perawat']];
+        return [['admin', '/admin/monitoring'], ['perawat', '/perawat']];
     }
 
     #[DataProvider('staff')]
@@ -39,7 +39,7 @@ class MonitoringCameraOptionsTest extends CameraFeatureTestCase
     public function test_dashboard_returns_empty_options_when_no_camera_is_registered(): void
     {
         $this->room();
-        $props = $this->get('/admin')->assertOk()->viewData('page')['props'];
+        $props = $this->get('/admin/monitoring')->assertOk()->viewData('page')['props'];
 
         $this->assertSame([], $props['camera_options']);
         $this->assertSame(['registered' => 0, 'active' => 0, 'inactive' => 0], $props['cameras']);

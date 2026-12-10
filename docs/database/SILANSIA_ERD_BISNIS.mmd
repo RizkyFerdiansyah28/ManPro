@@ -1,0 +1,214 @@
+erDiagram
+    direction LR
+
+    users ||..o{ elderlies : "menjadi keluarga penanggung jawab"
+    service_classes ||..o{ rooms : "mengelompokkan kamar"
+    elderlies ||..o{ elderly_stays : "memiliki riwayat tinggal"
+    rooms ||..o{ elderly_stays : "menjadi lokasi tinggal"
+    elderlies ||..o{ service_enrollments : "mengikuti layanan"
+    service_classes ||..o{ service_enrollments : "menentukan kelas layanan"
+
+    elderlies ||..o{ initial_service_packages : "memiliki paket awal"
+    service_classes ||..o{ initial_service_packages : "menjadi kelas paket awal"
+    initial_service_packages }o..o| service_enrollments : "diaktifkan menjadi"
+    initial_service_packages |o..o| invoices : "sumber tagihan awal"
+    service_enrollments |o..o{ invoices : "sumber tagihan lanjutan"
+    elderlies ||..o{ invoices : "ditagih per lansia"
+    users |o..o{ invoices : "menjadi keluarga tertagih"
+    invoices ||..o{ payments : "menerima pengajuan pembayaran"
+    users ||..o{ payments : "mengajukan sebagai keluarga"
+    users |o..o{ payments : "memverifikasi sebagai admin"
+
+    rooms ||..o| cameras : "memiliki kamera"
+    cameras ||..o{ ai_detections : "menjadi sumber deteksi"
+    ai_detections ||..o| gait_observations : "mencatat observasi gait"
+    ai_detections ||..o| fall_incidents : "membuat insiden jatuh"
+    elderlies |o..o{ gait_observations : "dapat dikaitkan dengan observasi"
+    elderlies |o..o{ fall_incidents : "dapat teridentifikasi dalam insiden"
+    users |o..o{ fall_incidents : "memverifikasi sebagai perawat"
+    fall_incidents |o..o{ notifications : "memicu notifikasi staf"
+    users ||..o{ notifications : "menerima notifikasi"
+
+    users {
+        uuid id PK "NOT NULL"
+        varchar(255) name "NOT NULL"
+        varchar(255) email UK "NOT NULL"
+        timestamp(0) email_verified_at
+        varchar(255) password "NOT NULL"
+        varchar(100) remember_token
+        timestamp(0) created_at
+        timestamp(0) updated_at
+        varchar(20) role "NOT NULL"
+        boolean is_active "NOT NULL"
+    }
+    elderlies {
+        uuid id PK "NOT NULL"
+        uuid family_id FK "NOT NULL"
+        varchar(255) name "NOT NULL"
+        date birth_date "NOT NULL"
+        boolean is_active "NOT NULL"
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    service_classes {
+        uuid id PK "NOT NULL"
+        varchar(20) code UK "NOT NULL"
+        varchar(255) name "NOT NULL"
+        varchar(20) room_type "NOT NULL"
+        numeric(14__2) monthly_price
+        boolean family_live_cctv "NOT NULL"
+        boolean instant_verified_emergency "NOT NULL"
+        boolean daily_gait_report "NOT NULL"
+        boolean weekly_gait_report "NOT NULL"
+        boolean monthly_gait_report "NOT NULL"
+        boolean verified_incident_summary "NOT NULL"
+        boolean is_active "NOT NULL"
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    rooms {
+        uuid id PK "NOT NULL"
+        uuid service_class_id FK "NOT NULL"
+        varchar(40) code UK "NOT NULL"
+        varchar(255) name "NOT NULL"
+        integer capacity "NOT NULL"
+        boolean is_active "NOT NULL"
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    elderly_stays {
+        uuid id PK "NOT NULL"
+        uuid elderly_id FK "NOT NULL"
+        uuid room_id FK "NOT NULL"
+        timestamp(0)_tz started_at "NOT NULL"
+        timestamp(0)_tz ended_at
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    service_enrollments {
+        uuid id PK "NOT NULL"
+        uuid elderly_id FK "NOT NULL"
+        uuid service_class_id FK "NOT NULL"
+        numeric(14__2) monthly_price
+        timestamp(0)_tz started_at "NOT NULL"
+        timestamp(0)_tz ended_at
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    initial_service_packages {
+        uuid id PK "NOT NULL"
+        uuid elderly_id FK "NOT NULL"
+        uuid family_id FK "NOT NULL"
+        uuid financial_ownership_period_id FK "NOT NULL"
+        uuid service_class_id FK "NOT NULL"
+        numeric(14__2) monthly_price "NOT NULL"
+        date planned_start_on "NOT NULL"
+        varchar(24) status "NOT NULL"
+        uuid confirmed_by FK "NOT NULL"
+        timestamp(6)_tz confirmed_at "NOT NULL"
+        uuid activated_enrollment_id FK
+    }
+    invoices {
+        uuid id PK, FK "NOT NULL"
+        varchar(80) number UK "NOT NULL"
+        uuid elderly_id FK "NOT NULL"
+        uuid service_enrollment_id FK
+        date billing_month "NOT NULL"
+        numeric(14__2) amount "NOT NULL"
+        varchar(3) currency "NOT NULL"
+        date due_date "NOT NULL"
+        date grace_period_ends_on "NOT NULL"
+        varchar(20) status "NOT NULL"
+        timestamp(0)_tz paid_at
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+        smallint billing_schema_version
+        uuid bill_to_family_id FK
+        uuid financial_ownership_period_id FK
+        uuid initial_issued_by FK
+        timestamp(6)_tz initial_issued_at
+        uuid current_revision_id FK
+        uuid cancelled_by FK
+        timestamp(6)_tz cancelled_at
+        text cancellation_reason
+        uuid initial_service_package_id FK, UK
+    }
+    payments {
+        uuid id PK "NOT NULL"
+        uuid invoice_id FK "NOT NULL"
+        uuid submitted_by FK "NOT NULL"
+        numeric(14__2) amount "NOT NULL"
+        text proof_path "NOT NULL"
+        timestamp(0)_tz submitted_at "NOT NULL"
+        varchar(20) status "NOT NULL"
+        uuid verified_by FK
+        timestamp(0)_tz verified_at
+        text verification_notes
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+        smallint billing_schema_version
+        uuid invoice_revision_id FK
+        varchar(24) submission_channel
+        char(64) proof_sha256
+        bigint proof_size_bytes
+        varchar(32) proof_mime
+        varchar(32) proof_disk
+        text public_rejection_reason
+    }
+    cameras {
+        uuid id PK "NOT NULL"
+        uuid room_id FK, UK "NOT NULL"
+        varchar(255) name "NOT NULL"
+        varchar(20) source_type "NOT NULL"
+        text source_reference
+        boolean is_active "NOT NULL"
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    ai_detections {
+        uuid id PK "NOT NULL"
+        uuid camera_id FK "NOT NULL"
+        varchar(255) external_event_id UK "NOT NULL"
+        varchar(20) event_type "NOT NULL"
+        timestamp(6)_tz occurred_at "NOT NULL"
+        timestamp(6)_tz received_at "NOT NULL"
+        numeric(6__5) confidence
+        jsonb metadata
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+        uuid camera_period_id FK
+    }
+    gait_observations {
+        uuid id PK "NOT NULL"
+        uuid ai_detection_id FK, UK "NOT NULL"
+        uuid elderly_id FK
+        varchar(40) category "NOT NULL"
+        varchar(40) identity_basis "NOT NULL"
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }
+    fall_incidents {
+        uuid id PK "NOT NULL"
+        uuid ai_detection_id FK, UK "NOT NULL"
+        uuid elderly_id FK
+        varchar(20) status "NOT NULL"
+        uuid responding_caregiver_id FK
+        timestamp(6)_tz acknowledged_at
+        uuid verified_by FK
+        timestamp(6)_tz verified_at
+        timestamp(6)_tz resolved_at
+        text notes
+        timestamp(6)_tz created_at
+        timestamp(6)_tz updated_at
+    }
+    notifications {
+        uuid id PK "NOT NULL"
+        varchar(255) type "NOT NULL"
+        varchar(255) notifiable_type "NOT NULL"
+        uuid notifiable_id FK "NOT NULL"
+        uuid fall_incident_id FK
+        text data "NOT NULL"
+        timestamp(0)_tz read_at
+        timestamp(0)_tz created_at
+        timestamp(0)_tz updated_at
+    }

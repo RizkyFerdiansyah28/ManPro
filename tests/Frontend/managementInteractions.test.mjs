@@ -53,10 +53,54 @@ function mockForm(data = {}) {
         data: structuredClone(data), processing: false, requests: [], resets: [],
         post(url, options) { this.requests.push({ method: 'post', url, data: structuredClone(this.data), options }); },
         patch(url, options) { this.requests.push({ method: 'patch', url, data: structuredClone(this.data), options }); },
+        delete(url, options) { this.requests.push({ method: 'delete', url, data: structuredClone(this.data), options }); },
         get(url, options) { this.requests.push({ method: 'get', url, data: structuredClone(this.data), options }); },
         reset(...fields) { this.resets.push(fields); }, transform(callback) { this.data = callback(this.data); },
     };
 }
+
+test('camera deletion sends one versioned DELETE only after explicit confirmation', () => {
+    const path = 'components/CameraDeleteAction';
+    for (const [reason, processing, accepted, submitted] of [
+        [null, false, true, true],
+        [null, false, false, false],
+        ['Kamera memiliki riwayat.', false, true, false],
+        [null, true, true, false],
+    ]) {
+        const form = mockForm(initial(path).form);
+        form.processing = processing;
+        let prompts = 0;
+        handler(path, 'remove', {
+            form, camera: { ...camera, room, deletion_block_reason: reason },
+            window: { confirm(message) { prompts++; assert.match(message, /Tindakan ini permanen/); return accepted; } },
+        })();
+        assert.equal(prompts, reason === null && !processing ? 1 : 0);
+        assert.deepEqual(form.requests, submitted ? [{
+            method: 'delete', url: '/admin/cameras/' + id,
+            data: { confirm_delete: true, version: camera.version },
+            options: { preserveScroll: true, errorBag: 'deleteCamera-' + id },
+        }] : []);
+    }
+});
+
+test('camera archive submits only a confirmed eligible request bound to the displayed version', () => {
+    const path = 'components/CameraArchiveAction';
+    for (const [reason, accepted, expected] of [[null, true, 1], [null, false, 0], ['Kamera sudah diarsipkan.', true, 0]]) {
+        const form = mockForm(initial(path).form);
+        handler(path, 'archive', {
+            form, camera: { ...camera, room, archive_block_reason: reason },
+            window: { confirm: () => accepted },
+        })();
+        assert.equal(form.requests.length, expected);
+        if (expected) {
+            assert.deepEqual(form.requests[0], {
+                method: 'post', url: '/admin/cameras/' + id + '/archive',
+                data: { confirm_archive: true, version: camera.version },
+                options: { preserveScroll: true, errorBag: 'archiveCamera-' + id },
+            });
+        }
+    }
+});
 
 for (const [path, bindings, expected] of [
     ['Accounts/Create', {}, { form: { name: '', email: '', password: '', password_confirmation: '' } }],

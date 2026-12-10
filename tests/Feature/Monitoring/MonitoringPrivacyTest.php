@@ -31,7 +31,7 @@ class MonitoringPrivacyTest extends MonitoringFeatureTestCase
             'fall_incident_id' => $fall->fallIncident->id, 'data' => ['secret' => 'PRIVATE-NOTIFICATION-SENTINEL']]);
         $this->actingAs($role === 'admin' ? $this->admin : $this->account('perawat'));
         $before = $this->monitoringSnapshot();
-        foreach ([$role === 'admin' ? '/admin' : '/perawat', '/monitoring/records', '/monitoring/open-incidents'] as $path) {
+        foreach ([$role === 'admin' ? '/admin/monitoring' : '/perawat', '/monitoring/records', '/monitoring/open-incidents'] as $path) {
             $response = $this->get($path)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
             $encoded = json_encode($response->viewData('page')['props'], JSON_THROW_ON_ERROR);
             foreach (['fixture-secret', 'fixture-token', 'PRIVATE-GATEWAY-SENTINEL', 'PRIVATE-NOTES-SENTINEL', 'PRIVATE-FAMILY-SENTINEL',
@@ -111,12 +111,12 @@ class MonitoringPrivacyTest extends MonitoringFeatureTestCase
         DB::statement('SAVEPOINT monitor_failure');
         try {
             DB::statement('ALTER TABLE cameras RENAME TO monitor_unavailable');
-            $response = $this->get('/admin')->assertStatus(503);
+            $response = $this->get('/admin/monitoring')->assertStatus(503);
         } finally {
             DB::statement('ROLLBACK TO SAVEPOINT monitor_failure');
         }
         $response->assertDontSee('SQLSTATE')->assertDontSee('monitor_unavailable')->assertDontSee('PRIVATE-GATEWAY');
         $this->assertSame($before, $this->monitoringSnapshot());
-        $this->get('/admin')->assertOk();
+        $this->get('/admin/monitoring')->assertOk();
     }
 }

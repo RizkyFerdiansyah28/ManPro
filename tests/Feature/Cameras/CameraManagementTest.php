@@ -29,7 +29,9 @@ class CameraManagementTest extends CameraFeatureTestCase
             ->where('camera.room.id', $room->id)->where('camera.has_source_reference', false)->where('camera.detections_count', 0)
             ->missing('camera.source_reference')->missing('camera.stream_url')->missing('camera.online'));
         $this->get("/admin/cameras/{$camera->id}/edit")->assertInertia(fn (Assert $page) => $page->component('Admin/Cameras/Edit'));
-        $this->delete("/admin/cameras/{$camera->id}")->assertStatus(405);
+        $this->deleteJson("/admin/cameras/{$camera->id}")->assertUnprocessable()
+            ->assertJsonValidationErrors(['confirm_delete', 'version']);
+        $this->assertModelExists($camera);
     }
 
     public static function classCodes(): array

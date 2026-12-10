@@ -56,6 +56,22 @@ class FamilyPortalReadService
     public function cameraInformation(FamilyPortalRequest $request, string $id): array
     {
         $resident = $this->residentSnapshot($request, $id);
+
+        return $this->cameraAccess($request, $resident);
+    }
+
+    public function cctvResident(FamilyPortalRequest $request, string $id): array
+    {
+        $resident = $this->residentSnapshot($request, $id);
+
+        return [
+            'resident' => ['id' => $resident->id, 'name' => $resident->name, 'class_name' => $resident->class_name],
+            ...$this->cameraAccess($request, $resident),
+        ];
+    }
+
+    private function cameraAccess(FamilyPortalRequest $request, object $resident): array
+    {
         [$entitlement] = $this->cameraEntitlement($request, $resident);
 
         return [
@@ -177,7 +193,7 @@ class FamilyPortalReadService
             $withBilling => $this->detailProjection(),
             default => $this->unavailableBillingProjection(),
         };
-        $cameraJoin = $id !== null && $withBilling ? 'LEFT JOIN public.cameras fc ON fc.room_id=r.id AND fc.is_active' : '';
+        $cameraJoin = $id !== null && $withBilling ? 'LEFT JOIN public.cameras fc ON fc.room_id=r.id AND fc.is_active AND fc.archived_at IS NULL' : '';
         $sql = "WITH clock AS MATERIALIZED (SELECT statement_timestamp() AS as_of),
             canonical AS (SELECT * FROM jsonb_to_recordset(?::jsonb) AS d(code text,$shape)),
             eligible AS MATERIALIZED (SELECT id FROM users WHERE id=? AND role='keluarga' AND is_active),

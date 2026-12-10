@@ -32,6 +32,7 @@ class FamilyEntitlementBillingTest extends FamilyPortalFeatureTestCase
         $camera = Camera::create(['room_id' => $room->id, 'name' => 'Kamera billing fixture',
             'source_type' => 'uploaded_video', 'source_reference' => $reference, 'is_active' => true]);
         $cameraInfo = '/keluarga/residents/'.$resident->id.'/camera';
+        $cctvPage = '/keluarga/monitoring/cctv?resident_id='.$resident->id;
         $mediaPath = $cameraInfo.'/'.$camera->id.'/media';
         $otherResident = $this->resident($family);
         $this->enrollment($otherResident, $this->room());
@@ -43,6 +44,7 @@ class FamilyEntitlementBillingTest extends FamilyPortalFeatureTestCase
         $this->assertSame('unavailable', $benefits['instant_verified_emergency']['status']);
         $this->assertMonthlyStatus('unavailable', $otherResident);
         $this->getJson($cameraInfo)->assertOk()->assertJsonPath('access.status', 'payment_restricted')->assertJsonPath('camera', null);
+        $this->getJson($cctvPage)->assertOk()->assertJsonPath('access.status', 'payment_restricted')->assertJsonPath('camera', null);
         $this->get($mediaPath)->assertForbidden();
 
         $this->signIn($this->account('perawat'));
@@ -50,6 +52,7 @@ class FamilyEntitlementBillingTest extends FamilyPortalFeatureTestCase
         $this->get('/monitoring/open-incidents')->assertOk();
         $this->getJson('/notifications/summary')->assertOk();
         $staffMedia = '/monitoring/cameras/'.$camera->id.'/simulation/media';
+        $this->getJson('/perawat/monitoring/cctv')->assertOk()->assertJsonPath('cameras.data.0.simulation.media_path', $staffMedia);
         $this->assertSame($clip, $this->get($staffMedia)->assertOk()->streamedContent());
         $this->signIn($this->admin);
         $this->assertSame($clip, $this->get($staffMedia)->assertOk()->streamedContent());
@@ -62,6 +65,7 @@ class FamilyEntitlementBillingTest extends FamilyPortalFeatureTestCase
         $this->assertMonthlyStatus('unavailable', $resident);
         $this->assertMonthlyStatus('unavailable', $otherResident);
         $this->getJson($cameraInfo)->assertOk()->assertJsonPath('access.status', 'allowed')->assertJsonPath('camera.media_path', $mediaPath);
+        $this->getJson($cctvPage)->assertOk()->assertJsonPath('access.status', 'allowed')->assertJsonPath('camera.media_path', $mediaPath);
         $this->head($mediaPath)->assertOk()->assertHeader('Content-Type', 'video/mp4');
         $this->assertSame($clip, $this->get($mediaPath)->assertOk()->streamedContent());
     }

@@ -22,7 +22,7 @@ class RoomController extends Controller
     public function index(RoomIndexRequest $request): Response
     {
         $filters = $request->safe()->only(['search', 'status', 'service_class_id']);
-        $query = Room::query()->with('serviceClass:id,code,name,room_type,is_active')->withCount(['activeStays', 'stays', 'camera']);
+        $query = Room::query()->with('serviceClass:id,code,name,room_type,is_active')->withCount(['activeStays', 'stays', 'cameras as camera_count']);
         $search = trim($filters['search'] ?? '');
         if ($search !== '') {
             $pattern = '%'.addcslashes($search, '\\%_').'%';
@@ -57,7 +57,7 @@ class RoomController extends Controller
     public function show(Request $request, Room $room): Response
     {
         Gate::authorize('view', $room);
-        $room->load('serviceClass:id,code,name,room_type,is_active')->loadCount(['activeStays', 'stays', 'camera']);
+        $room->load('serviceClass:id,code,name,room_type,is_active')->loadCount(['activeStays', 'stays', 'cameras as camera_count']);
 
         return Inertia::render('Admin/Rooms/Show', ['room' => (new RoomResource($room))->resolve($request)]);
     }
@@ -65,7 +65,7 @@ class RoomController extends Controller
     public function edit(Request $request, Room $room): Response
     {
         Gate::authorize('update', $room);
-        $room->load('serviceClass:id,code,name,room_type,is_active')->loadCount(['activeStays', 'stays', 'camera']);
+        $room->load('serviceClass:id,code,name,room_type,is_active')->loadCount(['activeStays', 'stays', 'cameras as camera_count']);
 
         return Inertia::render('Admin/Rooms/Edit', ['room' => (new RoomResource($room))->resolve($request), 'classes' => $this->options()]);
     }

@@ -14,9 +14,9 @@ import focusFormErrors from '../../resources/js/utils/focusFormErrors.js';
 
 const id = '12345678-1234-4234-8234-123456789abc';
 const menus = {
-    admin: ['/admin', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
-    perawat: ['/perawat', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
-    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/tagihan'],
+    admin: ['/admin', '/admin/monitoring', '/admin/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
+    perawat: ['/perawat', '/perawat/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
+    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/tagihan'],
 };
 const userFor = (role) => ({ id, role, name: 'Nama akun panjang '.repeat(16), home_url: menus[role]?.[0] ?? '/' });
 const sources = {};
@@ -40,7 +40,7 @@ function callback(path, select, bindings) {
     assert.equal(found.length, 1, 'Expected exactly one actual callback: ' + path);
     return Function(...Object.keys(bindings), 'return (' + code.slice(found[0].start, found[0].end) + ')')(...Object.values(bindings));
 }
-const links = (html) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+const links = (html) => [...html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)].map((match) => match[1]);
 function referencesExist(html) {
     const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(new Set(ids).size, ids.length, 'No duplicate IDs');
@@ -85,6 +85,13 @@ for (const role of Object.keys(menus)) {
         assert.ok(aside);
         assert.match(html, /ui-shell--sidebar/);
         assert.deepEqual(links(aside).slice(1), menus[role]);
+        if (role === 'admin') {
+            assert.match(aside, /aria-label="Ringkaskan sidebar"[^>]*aria-expanded="true"/);
+            assert.match(aside, /ui-navigation__icon/);
+            assert.match(aside, /<a[^>]*class="ui-brand"[^>]*><img[^>]*src="\/resources\/images\/silansia-brand-mark\.png"[^>]*>.*<span class="ui-brand-subtitle">Admin Panti<\/span><\/span><\/a>/);
+        } else {
+            assert.doesNotMatch(aside, /ui-sidebar__toggle|ui-navigation__icon/);
+        }
         assert.equal((html.match(/aria-label="Navigasi utama"/g) ?? []).length, 1);
         assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, role === 'keluarga' ? 0 : 1);
         const topbar = html.match(/<header class="ui-shell__header">[\s\S]*?<\/header>/)[0];
@@ -179,6 +186,18 @@ test('UI-7 login memakai input existing, label valid dan tanpa autofocus', async
     assert.doesNotMatch(html, /autofocus|minlength|pattern=|remember|register|forgot|otp/i);
     assert.deepEqual(links(html), ['/']);
     referencesExist(html);
+});
+test('login langsung dengan akun dan tetap menampilkan ilustrasi serta bantuan', async () => {
+    const html = await page('Login', {}, null, '/login');
+    assert.match(html, /Masuk ke Panti Anda/);
+    assert.match(html, /Portal akan terbuka otomatis sesuai peran akun Anda/);
+    assert.doesNotMatch(html, /login-role-label|ui-login__roles|Pilih peran|Masuk ke Portal/);
+    assert.match(html, /<label[^>]*for="email"[^>]*>Email</);
+    assert.match(html, /<button[^>]*type="submit"[^>]*>Masuk<\/button>/);
+    assert.match(html, /<img[^>]*src="\/resources\/images\/login-care-garden\.jpg"/);
+    assert.match(html, /aria-label="Tampilkan kata sandi"/);
+    assert.match(html, /<dialog[^>]*aria-labelledby="login-help-title"/);
+    assert.match(html, /hubungi Admin panti/);
 });
 test('UI-7 error login tidak hilang/terinterpolasi menjadi markup', () => {
     const errors = { email: 'Email fixture tidak valid.', password: 'Kata sandi <fixture> salah.', account: 'Akun fixture tidak aktif.' };

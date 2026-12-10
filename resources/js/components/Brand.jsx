@@ -1,12 +1,14 @@
 import { Link } from '@inertiajs/react';
+import logo from '../../images/silansia-brand-mark.png';
 
-export default function Brand({ href = '/' }) {
+export default function Brand({ href = '/', subtitle }) {
     return (
         <Link href={href} className="ui-brand" aria-label="Silansia, beranda">
-            <span className="ui-brand-mark" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" className="h-6 w-6"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
+            <img className="ui-brand-mark" src={logo} width="40" height="40" alt="" />
+            <span className="ui-brand-copy">
+                <span className="ui-brand-wordmark">Silansia<span className="ui-brand-punctuation">.</span></span>
+                {subtitle && <span className="ui-brand-subtitle">{subtitle}</span>}
             </span>
-            <span className="ui-brand-wordmark">Silansia<span className="ui-brand-punctuation">.</span></span>
         </Link>
     );
 }

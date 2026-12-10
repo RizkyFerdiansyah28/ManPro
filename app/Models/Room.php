@@ -41,6 +41,11 @@ class Room extends Model
 
     public function camera(): HasOne
     {
-        return $this->hasOne(Camera::class);
+        return $this->hasOne(Camera::class)->whereNull('archived_at');
+    }
+
+    public function cameras(): HasMany
+    {
+        return $this->hasMany(Camera::class);
     }
 }

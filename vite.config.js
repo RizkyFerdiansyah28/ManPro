@@ -13,6 +13,8 @@ export default defineConfig({
                 bunny("Instrument Sans", {
                     weights: [400, 500, 600],
                 }),
+                bunny("Poppins", { weights: [500, 600], preload: false, optimizedFallbacks: false }),
+                bunny("Nunito Sans", { weights: [400, 600], preload: false, optimizedFallbacks: false }),
             ],
         }),
         react(),

@@ -27,7 +27,7 @@ class FamilyPortalRequest extends FormRequest
         return ['family_id' => ['missing'], ...($this->routeIs('keluarga.residents.index') ? [
             'search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['active', 'inactive'])],
             'page' => ['nullable', 'integer', 'between:1,10000'], 'per_page' => ['nullable', 'integer', Rule::in([15, 30, 50])],
-        ] : [])];
+        ] : []), ...($this->routeIs('keluarga.cctv') ? ['resident_id' => ['nullable', 'uuid']] : [])];
     }
 
     public function withValidator($validator): void
