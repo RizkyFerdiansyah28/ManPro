@@ -59,7 +59,7 @@ before(async () => {
     });
     for (const [name, path] of Object.entries({
         AppLayout: 'layouts/AppLayout', Drawer: 'components/navigation/NavigationDrawer',
-        Login: 'pages/Auth/Login', Error: 'pages/Error',
+        Login: 'pages/Auth/Login', Error: 'pages/Error', Accounts: 'pages/Admin/Accounts/Index',
     })) components[name] = (await vite.ssrLoadModule('/resources/js/' + path + '.jsx')).default;
     components.LoginForm = (await vite.ssrLoadModule('/resources/js/pages/Auth/Login.jsx')).LoginForm;
 });
@@ -94,8 +94,9 @@ for (const role of Object.keys(menus)) {
         }
         assert.equal((html.match(/aria-label="Navigasi utama"/g) ?? []).length, 1);
         assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, role === 'keluarga' ? 0 : 1);
-        const topbar = html.match(/<header class="ui-shell__header">[\s\S]*?<\/header>/)[0];
+        const topbar = html.match(/<header class="ui-shell__header(?: [^"]*)?">[\s\S]*?<\/header>/)[0];
         assert.doesNotMatch(topbar, /ui-navigation|ui-topbar__family-navigation|Lansia Keluarga/);
+        assert.equal(topbar.includes('ui-notification-compact'), role === 'admin');
         assert.ok(topbar.includes(userFor(role).name));
         assert.match(topbar, /Buka menu navigasi/);
         assert.equal((html.match(/>Keluar<\/button>/g) ?? []).length, 1);
@@ -106,6 +107,37 @@ for (const role of Object.keys(menus)) {
         referencesExist(html);
     });
 }
+
+test('halaman Admin memakai header notifikasi yang sama melalui AppLayout', async () => {
+    const headerFor = async (url) => (await page('AppLayout', {}, 'admin', url))
+        .match(/<header class="ui-shell__header [^"]*">[\s\S]*?<\/header>/)?.[0];
+    const dashboard = await headerFor('/admin');
+    assert.match(dashboard, /ui-notification-compact/);
+    assert.match(dashboard, /href="\/monitoring\/open-incidents\?status=pending"/);
+    for (const path of [...menus.admin.slice(1), '/admin/residents/create']) {
+        assert.equal(await headerFor(path), dashboard, path);
+    }
+});
+
+test('Kelola akun memakai banner, ringkasan global, filter peran, dan tindakan sesuai izin', async () => {
+    const protectedId = '12345678-1234-4234-8234-123456789abe';
+    const html = await page('Accounts', {
+        filters: { search: 'Uji', status: 'active', role: 'keluarga' },
+        roleCounts: { keluarga: 20, perawat: 2, admin: 1 },
+        accounts: { total: 2, current_page: 1, last_page: 1, data: [
+            { id, name: 'Keluarga Uji', email: 'keluarga@example.test', role: 'keluarga', is_active: true, can: { updateStatus: true, resetPassword: true } },
+            { id: protectedId, name: 'Admin Uji', email: 'admin@example.test', role: 'admin', is_active: true, can: { updateStatus: false, resetPassword: false } },
+        ] },
+    }, 'admin', '/admin/accounts?role=keluarga');
+    assert.match(html, /ui-admin-page-banner__inner[\s\S]*Manajemen[\s\S]*23 akun terdaftar[\s\S]*Kelola akun/);
+    assert.match(html, /aria-label="Jumlah akun menurut peran"[\s\S]*Akun Keluarga<\/dt><dd>20<\/dd>/);
+    assert.match(html, /\/admin\/accounts\?search=Uji&amp;status=active&amp;role=perawat/);
+    assert.match(html, /\/admin\/residents\/create\?family_id=/);
+    assert.match(html, /Akun dilindungi/);
+    assert.doesNotMatch(html, new RegExp(protectedId + '/password'));
+    assert.match(html.replace(/<!--[^>]*-->/g, ''), />2 akun[^<]*Halaman/);
+    referencesExist(html);
+});
 for (const [url, active] of [
     ['/keluarga', '/keluarga'],
     ['/keluarga/residents?search=privat', '/keluarga/residents'],

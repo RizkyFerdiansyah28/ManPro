@@ -19,13 +19,12 @@ export default function Show({ incident, actions: journal }) {
         const fail = () => { setError('Pembaruan gagal. Data belum diperbarui; periksa koneksi lalu coba kembali.'); return false; };
         router.reload({ preserveState: false, onStart: () => setLoading(true), onFinish: () => setLoading(false), onNetworkError: fail, onHttpException: fail });
     }
-    return <AppLayout><Head title="Detail insiden · Silansia" />
-        <div className="ui-incident-page">
-            <header className="ui-incident-page-header">
+    const header = <header className="ui-incident-page-header">
                 <Link href="/monitoring/incidents" className="ui-monitoring-link">Kembali ke seluruh insiden</Link>
                 <div className="ui-incident-page-header__row"><div><h1>Detail insiden</h1><p>Rekaman deteksi AI, verifikasi manual, dan penanganan ditampilkan terpisah.</p></div><Button variant="secondary" onClick={reload} processing={loading}>{loading ? 'Memuat…' : 'Muat ulang detail'}</Button></div>
                 <div className="ui-incident-status-line"><IncidentStatus status={incident.status} /><StatusBadge tone={incident.is_verified ? 'info' : 'neutral'}>{incident.is_verified ? 'Jatuh benar terverifikasi manusia' : 'Belum/tidak terverifikasi'}</StatusBadge></div>
-            </header>
+    </header>;
+    return <AppLayout contentClassName="ui-incident-page" pageHeader={header}><Head title="Detail insiden · Silansia" />
             {error && <p role="alert" className="ui-incident-error">{error}</p>}
             <div className="ui-incident-detail-grid">
                 <div className="ui-incident-fact-panels">
@@ -64,6 +63,5 @@ export default function Show({ incident, actions: journal }) {
             <MonitoringSection title="Jurnal tindakan" description="Urutan tindakan tersimpan. Histori sebelum jurnal tersedia tidak dibuat ulang.">
                 <IncidentTimeline journal={journal} />
             </MonitoringSection>
-        </div>
     </AppLayout>;
 }

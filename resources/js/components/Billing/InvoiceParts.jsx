@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import StatusBadge from '../ui/StatusBadge';
 import Button from '../ui/Button';
+import NavigationIcon from '../navigation/NavigationIcon';
 import { fullCyclePolicy, invoiceBase, reasons } from '../../utils/billing/contracts';
 import { invoiceDisplayStatus, isInvoiceDate, millisecondsUntilNextWibDay, wibDate } from '../../utils/billing/invoiceStatus';
 import formatPrice from '../../utils/formatPrice';
@@ -57,17 +58,30 @@ export function servicePeriodLabel(start, exclusiveEnd) {
     if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime <= startTime) return 'Tidak tersedia';
     return dateLabel(wibDate(new Date(startTime))) + ' – ' + dateLabel(wibDate(new Date(endTime - 1)));
 }
-export function PreviewSummary({ preview }) {
+export function PreviewSummary({ preview, children }) {
     if (!preview) return null;
     const c = preview.calculation;
-    return <section className="ui-management-panel" aria-labelledby="invoice-preview-title"><div className="ui-management-actions"><h2 id="invoice-preview-title" className="ui-management-section-title">Hasil preview</h2><StatusBadge tone={preview.decision === 'ISSUE' ? 'positive' : 'warning'}>{preview.decision}</StatusBadge></div>
-        <p>{reasons[preview.reason]}</p><p className="ui-management-note">Preview belum menerbitkan invoice.</p>
-        {c && <dl className="ui-management-facts"><Fact label="Nominal hasil perhitungan"><strong className="ui-invoice-amount">{formatPrice(c.amount)}</strong></Fact><Fact label="Tarif snapshot enrollment">{formatPrice(c.monthly_price)}</Fact>
+    const eligible = preview.decision === 'ISSUE';
+    return <section className="ui-management-panel ui-billing-preview" aria-labelledby="invoice-preview-title">
+        <div className="ui-billing-preview__heading">
+            <h2 id="invoice-preview-title" className="ui-management-section-title"><NavigationIcon name={eligible ? 'checkCircle' : 'info'} /> Hasil preview</h2>
+            <StatusBadge tone={eligible ? 'positive' : preview.decision === 'SKIP' ? 'neutral' : 'warning'}>{preview.decision}</StatusBadge>
+        </div>
+        <p>{reasons[preview.reason]}</p>
+        {c && <dl className="ui-management-facts ui-billing-preview__facts">
+            <Fact label="Nominal hasil perhitungan"><strong className="ui-invoice-amount">{formatPrice(c.amount)}</strong></Fact>
+            <Fact label="Tarif snapshot enrollment">{formatPrice(c.monthly_price)}</Fact>
             {c.policy_version === fullCyclePolicy
                 ? <><Fact label="Periode layanan (WIB)">{servicePeriodLabel(c.effective_started_at, c.effective_ended_at)}</Fact><Fact label="Penagihan">Tarif bulanan penuh</Fact></>
                 : <><Fact label="Awal interval layanan">{dateLabel(c.effective_started_at, true)}</Fact><Fact label="Akhir interval (eksklusif)">{dateLabel(c.effective_ended_at, true)}</Fact><Fact label="Hari ditagih / hari dalam bulan">{c.chargeable_days} / {c.days_in_month}</Fact></>}
-            <Fact label="UUID penanggung finansial snapshot">{c.financial_owner_id}</Fact><Fact label="UUID periode ownership">{c.ownership_period_id}</Fact></dl>}
+            <Fact label="UUID penanggung finansial snapshot">{c.financial_owner_id}</Fact>
+            <Fact label="UUID periode ownership">{c.ownership_period_id}</Fact>
+        </dl>}
         {c && <p className="ui-field-hint">Tanggal jatuh tempo dan akhir tenggang tersedia setelah penerbitan dikonfirmasi server.</p>}
+        <p className={eligible ? 'ui-billing-preview__notice' : 'ui-billing-preview__notice ui-billing-preview__notice--warning'}>
+            <NavigationIcon name="info" /> Preview belum menerbitkan invoice.
+        </p>
+        {eligible && children}
     </section>;
 }
 export function InvoiceConfirmation({ open, state, onCancel, onIssue, trigger }) {

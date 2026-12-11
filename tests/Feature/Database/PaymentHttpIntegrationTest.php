@@ -82,6 +82,7 @@ class PaymentHttpIntegrationTest extends PaymentHttpTestCase
         $found = false;
         for ($page = 1; $page <= 100; $page++) {
             $queue = $this->getJson('/admin/billing/payments?page='.$page)->assertOk();
+            $queue->assertJsonStructure(['summary' => ['total', 'verified', 'pending', 'verified_amount']]);
             $this->assertPrivate($queue);
             $found = $found || in_array($payment, array_column($queue->json('data'), 'id'), true);
             if ($found || ! $queue->json('has_more')) {

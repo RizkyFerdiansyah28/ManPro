@@ -228,17 +228,22 @@ class RoomManagementTest extends FacilityFeatureTestCase
 
     public function test_index_filters_literal_search_pagination_and_real_occupancy(): void
     {
-        $this->get('/admin/rooms')->assertInertia(fn (Assert $page) => $page->component('Admin/Rooms/Index')->has('rooms.data', 0));
+        $this->get('/admin/rooms')->assertInertia(fn (Assert $page) => $page->component('Admin/Rooms/Index')->has('rooms.data', 0)
+            ->where('roomSummary', ['active' => 0, 'capacity' => 0, 'occupied' => 0, 'vip' => 0]));
         $target = $this->room($this->basic, ['code' => 'TARGET_01', 'name' => 'Nama Unik', 'is_active' => false]);
         $this->stay($target);
         $this->stay($target, false);
         for ($i = 0; $i < 16; $i++) {
-            $this->room($this->shared, ['code' => sprintf('ROOM-%02d', $i)]);
+            $room = $this->room($i === 0 ? $this->vip : $this->shared, ['code' => sprintf('ROOM-%02d', $i)]);
+            if ($i === 0) {
+                $this->stay($room);
+            }
         }
-        $this->get('/admin/rooms')->assertInertia(fn (Assert $page) => $page->has('rooms.data', 15)->where('rooms.total', 17));
+        $summary = ['active' => 16, 'capacity' => 61, 'occupied' => 1, 'vip' => 1];
+        $this->get('/admin/rooms')->assertInertia(fn (Assert $page) => $page->has('rooms.data', 15)->where('rooms.total', 17)->where('roomSummary', $summary));
         $this->get('/admin/rooms?page=2')->assertInertia(fn (Assert $page) => $page->has('rooms.data', 2)->where('rooms.current_page', 2));
         $this->get('/admin/rooms?search=nama&status=inactive&service_class_id='.$this->basic->id)->assertInertia(fn (Assert $page) => $page
-            ->has('rooms.data', 1)->where('rooms.data.0.id', $target->id)->where('rooms.data.0.active_occupancy', 1));
+            ->has('rooms.data', 1)->where('rooms.data.0.id', $target->id)->where('rooms.data.0.active_occupancy', 1)->where('roomSummary', $summary));
         $this->get('/admin/rooms?search=target_')->assertInertia(fn (Assert $page) => $page->has('rooms.data', 1));
         $this->get('/admin/rooms?search=%25')->assertInertia(fn (Assert $page) => $page->has('rooms.data', 0));
         $this->get('/admin/rooms?status=active')->assertInertia(fn (Assert $page) => $page->where('rooms.total', 16));

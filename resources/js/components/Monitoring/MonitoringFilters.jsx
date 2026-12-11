@@ -2,9 +2,10 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import FormField from '../FormField';
+import NavigationIcon from '../navigation/NavigationIcon';
 import { initialMonitoringFilters, updateMonitoringRange, updateMonitoringEventType } from '../../utils/monitoringFilters';
 
-export default function MonitoringFilters({ filters, url, mode = 'records', classes = [], headingLevel = 2 }) {
+export default function MonitoringFilters({ filters, url, mode = 'records', classes = [], headingLevel = 2, compact = false }) {
     const ranged = mode !== 'open';
     const detailed = mode === 'records';
     const form = useForm(initialMonitoringFilters(filters, mode));
@@ -36,7 +37,7 @@ export default function MonitoringFilters({ filters, url, mode = 'records', clas
     function select(id, label, choices, change = (value) => form.setData(id, value)) {
         return (
             <div className="ui-field-group">
-                <label className="ui-field-label" htmlFor={id}>{label}</label>
+                <label className={compact && id === 'range' ? 'sr-only' : 'ui-field-label'} htmlFor={id}>{label}</label>
                 <select id={id} name={id} value={form.data[id]} onChange={(event) => change(event.target.value)} aria-invalid={Boolean(fieldErrors[id])} aria-describedby={fieldErrors[id] ? id + '-error' : undefined} className={'ui-field-control ' + (fieldErrors[id] ? 'ui-field-control--invalid' : '')}>
                     {choices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                 </select>
@@ -44,41 +45,55 @@ export default function MonitoringFilters({ filters, url, mode = 'records', clas
             </div>
         );
     }
+    const rangeControl = ranged && select('range', 'Rentang waktu', [['24h', '24 jam terakhir'], ['7d', '7 hari terakhir'], ['30d', '30 hari terakhir'], ['custom', 'Tanggal khusus · WIB']], (value) => form.setData(updateMonitoringRange(form.data, value)));
+    const dateControls = form.data.range === 'custom' && ['date_from', 'date_to'].map((key, index) => <FormField key={key} id={key} label={index ? 'Sampai tanggal (inklusif)' : 'Dari tanggal'} type="date" required value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} error={fieldErrors[key]} />);
+    const locationControls = mode !== 'dashboard' && <>
+        <FormField id="search" label="Kamera atau kamar historis" type="search" maxLength={100} value={form.data.search}
+            placeholder="Cari nama kamera atau kode kamar…"
+            onChange={(event) => form.setData('search', event.target.value)} error={fieldErrors.search} />
+        {select('class_code', 'Kelas pada periode kejadian', [['', 'Semua kelas'], ...classes.map((item) => [item.code, item.name])])}
+    </>;
+    const pageControl = mode !== 'dashboard' && select('per_page', 'Data per halaman', [[15, '15 data'], [30, '30 data'], [50, '50 data']]);
+
     return (
-        <section aria-labelledby={headingId} className="ui-monitoring-filters">
-            <div className="ui-monitoring-filters__heading">
-                <Heading id={headingId}>{mode === 'dashboard' ? 'Periode kejadian' : mode === 'open' ? 'Filter antrean' : 'Filter rekaman'}</Heading>
+        <section aria-label={compact ? 'Periode kejadian' : undefined} aria-labelledby={compact ? undefined : headingId}
+            className={compact ? 'ui-monitoring-filters ui-safety-filters' : 'ui-monitoring-filters'}>
+            {!compact && <div className="ui-monitoring-filters__heading">
+                <Heading id={headingId}>{mode !== 'dashboard' && <NavigationIcon name="filter" />}{mode === 'dashboard' ? 'Periode kejadian' : mode === 'open' ? 'Filter antrean' : 'Filter rekaman'}</Heading>
                 <p className="ui-monitoring-copy">{ranged ? 'Berdasarkan waktu kejadian. Tanggal khusus maksimal 90 hari.' : 'Seluruh umur insiden; tidak mengikuti filter waktu dashboard.'}</p>
-            </div>
+            </div>}
             <form ref={formRef} onSubmit={submit} aria-busy={form.processing} autoComplete="off">
                 {ranged && <fieldset>
-                    <legend className="ui-monitoring-filter-legend">Waktu kejadian</legend>
+                    <legend className={compact || detailed ? 'sr-only' : 'ui-monitoring-filter-legend'}>{detailed ? 'Waktu dan lokasi kejadian' : 'Waktu kejadian'}</legend>
                     <div className="ui-monitoring-filter-grid">
-                        {select('range', 'Rentang waktu', [['24h', '24 jam terakhir'], ['7d', '7 hari terakhir'], ['30d', '30 hari terakhir'], ['custom', 'Tanggal khusus · WIB']], (value) => form.setData(updateMonitoringRange(form.data, value)))}
-                        {form.data.range === 'custom' && ['date_from', 'date_to'].map((key, index) => <FormField key={key} id={key} label={index ? 'Sampai tanggal (inklusif)' : 'Dari tanggal'} type="date" required value={form.data[key]} onChange={(event) => form.setData(key, event.target.value)} error={fieldErrors[key]} />)}
+                        {rangeControl}
+                        {detailed ? locationControls : dateControls}
                     </div>
+                    {detailed && dateControls && <div className="ui-monitoring-filter-grid ui-records-filter-extra">{dateControls}</div>}
                 </fieldset>}
-                {mode !== 'dashboard' && <fieldset>
-                    <legend className="ui-monitoring-filter-legend">Kamera dan lokasi</legend>
-                    <div className="ui-monitoring-filter-grid">
-                        <FormField id="search" label="Kamera atau kamar historis" type="search" maxLength={100} value={form.data.search} onChange={(event) => form.setData('search', event.target.value)} error={fieldErrors.search} />
-                        {select('class_code', 'Kelas pada periode kejadian', [['', 'Semua kelas'], ...classes.map((item) => [item.code, item.name])])}
-                        {select('per_page', 'Data per halaman', [[15, '15 data'], [30, '30 data'], [50, '50 data']])}
-                        {mode === 'open' && select('status', 'Insiden terbuka · seluruh waktu', [['', 'Pending dan acknowledged'], ['pending', 'Menunggu tindak lanjut'], ['acknowledged', 'Diakui · belum selesai']])}
+                {mode === 'open' && <fieldset>
+                    <legend className="sr-only">Lokasi, status, dan data per halaman</legend>
+                    <div className="ui-monitoring-filter-grid ui-open-incidents-filter-grid">
+                        {locationControls}
+                        {select('status', 'Insiden terbuka · seluruh waktu', [['', 'Pending dan acknowledged'], ['pending', 'Menunggu tindak lanjut'], ['acknowledged', 'Diakui · belum selesai']])}
+                        {pageControl}
                     </div>
                 </fieldset>}
                 {detailed && <fieldset>
-                    <legend className="ui-monitoring-filter-legend">Jenis dan rincian kejadian</legend>
-                    <div className="ui-monitoring-filter-grid">
+                    <legend className="sr-only">Jenis dan rincian kejadian</legend>
+                    <div className="ui-monitoring-filter-grid ui-records-filter-types">
                         {select('event_type', 'Jenis event', [['', 'Semua jenis'], ['fall', 'Fall'], ['gait', 'Gait']], (value) => form.setData(updateMonitoringEventType(form.data, value)))}
-                        {form.data.event_type === 'fall' && <>
-                            {select('fall_status', 'Status insiden', [['', 'Semua status'], ['pending', 'Menunggu tindak lanjut'], ['acknowledged', 'Diakui · belum selesai'], ['resolved', 'Selesai'], ['false_alarm', 'Alarm palsu']])}
-                            {select('verification', 'Verifikasi tersimpan', [['', 'Semua'], ['verified', 'Tercatat terverifikasi'], ['unverified', 'Belum/tidak terverifikasi']])}
-                        </>}
-                        {form.data.event_type === 'gait' && select('gait_category', 'Kategori gait', [['', 'Semua kategori'], ['walking_normal', 'Berjalan normal'], ['walking_abnormal', 'Berjalan tidak normal'], ['no_walking_detected', 'Tidak terdeteksi berjalan']])}
                         {select('identity', 'Atribusi identitas', [['', 'Semua'], ['known', 'Identitas diketahui'], ['unknown', 'Identitas belum diketahui']])}
                         {select('location', 'Konteks historis', [['', 'Semua'], ['tracked', 'Periode tercatat'], ['legacy', 'Legacy · tanpa periode'], ['unavailable', 'Konteks tidak konsisten']])}
+                        {pageControl}
                     </div>
+                    {form.data.event_type === 'fall' && <div className="ui-monitoring-filter-grid ui-records-filter-extra">
+                        {select('fall_status', 'Status insiden', [['', 'Semua status'], ['pending', 'Menunggu tindak lanjut'], ['acknowledged', 'Diakui · belum selesai'], ['resolved', 'Selesai'], ['false_alarm', 'Alarm palsu']])}
+                        {select('verification', 'Verifikasi tersimpan', [['', 'Semua'], ['verified', 'Tercatat terverifikasi'], ['unverified', 'Belum/tidak terverifikasi']])}
+                    </div>}
+                    {form.data.event_type === 'gait' && <div className="ui-monitoring-filter-grid ui-records-filter-extra">
+                        {select('gait_category', 'Kategori gait', [['', 'Semua kategori'], ['walking_normal', 'Berjalan normal'], ['walking_abnormal', 'Berjalan tidak normal'], ['no_walking_detected', 'Tidak terdeteksi berjalan']])}
+                    </div>}
                 </fieldset>}
                 {['camera_id', 'room_id'].filter((key) => form.data[key]).map((key) => <div key={key} className="ui-monitoring-applied-filter">
                     <p>{key === 'camera_id' ? 'Filter kamera' : 'Filter kamar historis'}: <span>{form.data[key]}</span></p>
@@ -86,7 +101,9 @@ export default function MonitoringFilters({ filters, url, mode = 'records', clas
                 </div>)}
                 <div className="ui-monitoring-filter-actions">
                     <Button type="submit" processing={form.processing}>{form.processing ? 'Memuat…' : 'Terapkan filter'}</Button>
-                    <Button variant="secondary" disabled={form.processing} onClick={() => router.get(url)}>Reset filter</Button>
+                    {(!compact || form.data.range !== '24h' || (filters.range && filters.range !== '24h')) &&
+                        <Button variant="secondary" disabled={form.processing} onClick={() => router.get(url)}>Reset filter</Button>}
+                    {detailed && <p className="ui-monitoring-copy">Data dimuat saat filter diterapkan.</p>}
                 </div>
                 {errors.length > 0 && <div ref={errorRef} role="alert" tabIndex={-1} className="ui-monitoring-error"><p>Periksa pilihan filter berikut.</p>{errors.map((error) => <p key={error}>{error}</p>)}</div>}
                 {networkError && <p role="alert" className="ui-monitoring-error">{networkError}</p>}

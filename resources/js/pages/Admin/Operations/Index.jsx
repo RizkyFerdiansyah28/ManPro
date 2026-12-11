@@ -1,34 +1,75 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import ManagementLayout from '../../../components/Management/ManagementLayout';
-import CloseOperationAction from '../../../components/CloseOperationAction';
 import ManagementPageHeader from '../../../components/Management/ManagementPageHeader';
+import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import OperationPagination from '../../../components/OperationPagination';
 import OperationSummary from '../../../components/OperationSummary';
+import StatusBadge from '../../../components/ui/StatusBadge';
+import TableFrame from '../../../components/ui/TableFrame';
 import formatOperationalTime from '../../../utils/formatOperationalTime';
 import formatPrice from '../../../utils/formatPrice';
 
+const countFormat = new Intl.NumberFormat('id-ID');
+
+function PeriodEnd({ value }) {
+    return value ? <>{formatOperationalTime(value)} WIB</> : <StatusBadge tone="positive">Masih aktif</StatusBadge>;
+}
+
 export default function Index({ resident, operations, stays, enrollments, initialPackage = null, initialPackageRequired = false }) {
-    return <ManagementLayout>
+    const { url } = usePage();
+    const detail = `/admin/residents/${resident.id}`;
+    const params = new URLSearchParams(url.split('?')[1]);
+    const showEnrollments = params.get('history') === 'enrollments';
+    params.delete('history');
+    const staysUrl = params.size ? `${detail}/operations?${params}` : `${detail}/operations`;
+    params.set('history', 'enrollments');
+    const enrollmentsUrl = `${detail}/operations?${params}`;
+
+    return <ManagementLayout brandTheme className="ui-resident-operations">
         <Head title="Masa tinggal dan layanan · Silansia" />
-        <ManagementPageHeader><Link href={`/admin/residents/${resident.id}`} className="ui-management-link">← Detail lansia</Link>
-        <h1 className="ui-management-title">Masa tinggal dan layanan</h1><p className="mt-3 text-ui-neutral">{resident.name}</p></ManagementPageHeader>
-        <OperationSummary resident={resident} operations={operations} initialPackage={initialPackage} initialPackageRequired={initialPackageRequired} />
-        <section className="ui-management-panel">
-            <p>Enrollment boleh aktif tanpa kamar. Masa tinggal memerlukan enrollment aktif dengan kelas yang sesuai. Penutupan dilakukan terpisah; tidak ada pemindahan atau penutupan otomatis.</p>
-            <div className="ui-management-actions">
-                {operations.stay && <CloseOperationAction residentId={resident.id} record={operations.stay} kind="stays" />}
-                {operations.enrollment && <CloseOperationAction residentId={resident.id} record={operations.enrollment} kind="enrollments" disabled={Boolean(operations.stay)} />}
+        <ManagementPageHeader><div className="ui-management-actions">
+            <div><h1 className="ui-management-title">Masa tinggal dan layanan</h1><p>{resident.name}</p></div>
+            <Link href={detail} className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Detail lansia</Link>
+        </div></ManagementPageHeader>
+
+        <div className="ui-resident-operations__current">
+            <OperationSummary resident={resident} operations={operations} initialPackage={initialPackage} initialPackageRequired={initialPackageRequired} withCloseActions />
+            <p className="ui-resident-notice ui-resident-operations__note"><NavigationIcon name="info" /><span>Enrollment boleh aktif tanpa kamar. Masa tinggal memerlukan enrollment aktif dengan kelas yang sesuai. Penutupan dilakukan terpisah, tanpa pemindahan atau penutupan otomatis.</span></p>
+        </div>
+
+        <section className="ui-directory-list ui-resident-history" aria-label="Riwayat layanan lansia">
+            <nav className="ui-resident-history__tabs" aria-label="Jenis riwayat">
+                <Link href={staysUrl} preserveScroll aria-current={!showEnrollments ? 'page' : undefined}><NavigationIcon name="bed" />Riwayat masa tinggal <span>{countFormat.format(stays.total)}</span></Link>
+                <Link href={enrollmentsUrl} preserveScroll aria-current={showEnrollments ? 'page' : undefined}><NavigationIcon name="class" />Riwayat enrollment <span>{countFormat.format(enrollments.total)}</span></Link>
+            </nav>
+            <div hidden={showEnrollments}>
+                {stays.data.length ? <TableFrame label="Tabel riwayat masa tinggal">
+                    <table className="ui-management-table ui-directory-table ui-resident-history__table">
+                        <thead><tr><th scope="col">Kamar</th><th scope="col">Kelas layanan</th><th scope="col">Mulai</th><th scope="col">Selesai</th></tr></thead>
+                        <tbody>{stays.data.map((stay) => <tr key={stay.id}>
+                            <th scope="row">{stay.room.code} · {stay.room.name}</th>
+                            <td>{stay.room.service_class.name}</td>
+                            <td>{formatOperationalTime(stay.started_at)} WIB</td>
+                            <td><PeriodEnd value={stay.ended_at} /></td>
+                        </tr>)}</tbody>
+                    </table>
+                </TableFrame> : <p className="ui-resident-history__empty">Belum ada riwayat masa tinggal.</p>}
+                <OperationPagination page={stays} label="riwayat masa tinggal" />
+            </div>
+            <div hidden={!showEnrollments}>
+                {enrollments.data.length ? <TableFrame label="Tabel riwayat enrollment">
+                    <table className="ui-management-table ui-directory-table ui-resident-history__table">
+                        <thead><tr><th scope="col">Kelas layanan</th><th scope="col">Snapshot tarif</th><th scope="col">Mulai</th><th scope="col">Selesai</th></tr></thead>
+                        <tbody>{enrollments.data.map((enrollment) => <tr key={enrollment.id}>
+                            <th scope="row">{enrollment.service_class.name}</th>
+                            <td>{formatPrice(enrollment.monthly_price)}{enrollment.monthly_price != null && ' / bulan'}</td>
+                            <td>{formatOperationalTime(enrollment.started_at)} WIB</td>
+                            <td><PeriodEnd value={enrollment.ended_at} /></td>
+                        </tr>)}</tbody>
+                    </table>
+                </TableFrame> : <p className="ui-resident-history__empty">Belum ada riwayat enrollment.</p>}
+                <OperationPagination page={enrollments} label="riwayat enrollment" />
             </div>
         </section>
-        <div className="ui-management-two-column">
-            <section className="ui-management-panel"><h2 className="ui-management-section-title">Riwayat masa tinggal</h2>
-                {stays.data.length ? <ul className="mt-5 divide-y divide-slate-100">{stays.data.map((stay) => <li key={stay.id} className="py-5"><p className="font-semibold">{stay.room.code} · {stay.room.name}</p><p className="mt-2 text-sm text-ui-neutral">{stay.room.service_class.name}</p><p className="mt-2 text-xs leading-6 text-ui-text-secondary">Mulai: {formatOperationalTime(stay.started_at)} WIB<br />Selesai: {formatOperationalTime(stay.ended_at)}{stay.ended_at ? ' WIB' : ''}</p></li>)}</ul> : <p className="mt-6 text-sm text-ui-text-secondary">Belum ada riwayat masa tinggal.</p>}
-                <OperationPagination page={stays} label="riwayat masa tinggal" />
-            </section>
-            <section className="ui-management-panel"><h2 className="ui-management-section-title">Riwayat enrollment</h2>
-                {enrollments.data.length ? <ul className="mt-5 divide-y divide-slate-100">{enrollments.data.map((item) => <li key={item.id} className="py-5"><p className="font-semibold">{item.service_class.name}</p><p className="mt-2 text-sm text-ui-neutral">Snapshot: {formatPrice(item.monthly_price)} / bulan</p><p className="mt-2 text-xs leading-6 text-ui-text-secondary">Mulai: {formatOperationalTime(item.started_at)} WIB<br />Selesai: {formatOperationalTime(item.ended_at)}{item.ended_at ? ' WIB' : ''}</p></li>)}</ul> : <p className="mt-6 text-sm text-ui-text-secondary">Belum ada riwayat enrollment.</p>}
-                <OperationPagination page={enrollments} label="riwayat enrollment" />
-            </section>
-        </div>
     </ManagementLayout>;
 }

@@ -36,7 +36,7 @@ export default function CameraVideoInput({ form, limit, preview = false, inputRe
                 form.clearErrors('video');
                 form.setData('video', event.target.files[0] ?? null);
             }} aria-invalid={Boolean(error)} aria-describedby={`${id}-limit${error ? ` ${id}-error` : ''}`} />
-        <p id={`${id}-limit`} className="ui-management-note">Maksimal {formatSize(limit)}.</p>
+        <p id={`${id}-limit`} className="ui-management-note ui-camera-upload-limit">Maksimal {formatSize(limit)}.</p>
         {file && <p className="break-all text-sm text-ui-text-secondary">{file.name} · {formatSize(file.size)}</p>}
         {error && <p id={`${id}-error`} role="alert">{error}</p>}
         {previewUrl && !playbackError && <video key={previewUrl} src={previewUrl} controls playsInline muted preload="metadata"

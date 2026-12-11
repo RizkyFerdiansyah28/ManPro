@@ -329,12 +329,13 @@ test('Admin simulation page preserves the existing filter choices and paging con
     assert.match(shell, /Pemeriksaan Pembayaran Simulasi/);
     assert.match(shell, /Tidak ada transaksi bank nyata yang dilakukan/);
     assert.match(shell, /Memuat daftar pembayaran/);
-    const html = await list({ page: { data: [row], page: 2, has_more: true } });
+    const html = await list({ page: { data: [row], page: 2, has_more: true, summary: { total: 24, verified: 4, pending: 5, verified_amount: '1250000.00' } } });
     for (const status of ['pending', 'verified', 'rejected']) assert.ok(html.includes('value="' + status + '"'));
     assert.match(html, /Status pembayaran/);
     assert.match(html, /<option value="pending"[^>]*>Menunggu keputusan Admin<\/option>/);
     assert.match(html, />Menunggu keputusan Admin<\/span>/);
-    assert.match(html, /Sebelumnya.*Halaman 2.*Berikutnya/);
+    assert.match(html, /Halaman 2.*Sebelumnya.*Berikutnya/);
+    assert.match(html, /Total pengajuan.*24.*Rp 1\.250\.000,00.*4 pembayaran disetujui.*Menunggu pemeriksaan.*5/);
     assert.ok(html.includes('/admin/pembayaran/' + row.invoice_id + '/' + row.id));
 });
 

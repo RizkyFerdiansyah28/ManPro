@@ -5,7 +5,7 @@ export default function NotificationBell({ summary, compact = false }) {
     const refreshLabel = summary.loading ? 'Memperbarui…' : 'Muat ulang ringkasan';
     return <section aria-label="Ringkasan notifikasi staf" className={compact ? 'ui-notification-compact' : 'mx-auto max-w-6xl px-5 pb-4 text-sm sm:px-8'}>
         <div className="ui-notification-items flex flex-wrap items-center gap-4">
-            <Link href="/notifications" className="ui-notification-link inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 font-semibold text-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-500">
+            <Link href="/notifications" className="ui-notification-link inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 font-semibold text-emerald-800">
                 {compact ? <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" /></svg> : <span aria-hidden="true">🔔</span>} Notifikasi saya <span className="ui-notification-count rounded-full bg-emerald-50 px-2 py-0.5">{summary.data?.unread_count ?? '…'}<span className="sr-only"> belum dibaca</span></span>
             </Link>
             <p role="status" className="ui-notification-pending text-xs text-slate-600">{summary.data ? `${summary.data.pending_count} insiden pending belum diakui${summary.stale ? ' · data sebelumnya' : ''}` : 'Jumlah pending belum tersedia.'}</p>

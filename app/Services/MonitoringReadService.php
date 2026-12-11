@@ -84,17 +84,29 @@ class MonitoringReadService
         $perPage = (int) ($filters['per_page'] ?? 15);
         $page = (int) ($filters['page'] ?? 1);
         $direction = $open ? 'ASC' : 'DESC';
+        $summaryCounts = $open
+            ? "count(*) FILTER (WHERE fall_status = 'pending') AS pending,
+                count(*) FILTER (WHERE fall_status = 'acknowledged') AS acknowledged"
+            : "count(*) FILTER (WHERE event_type = 'fall') AS fall,
+                count(*) FILTER (WHERE event_type = 'gait') AS gait";
         $sql = $this->context().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
+            totals AS (
+                SELECT count(*) AS total, $summaryCounts FROM filtered
+            ),
             page_rows AS (SELECT * FROM filtered ORDER BY occurred_at $direction,id $direction LIMIT ? OFFSET ?)
-            SELECT (SELECT as_of FROM clock) AS as_of, (SELECT count(*) FROM filtered) AS total,
+            SELECT (SELECT as_of FROM clock) AS as_of, totals.*,
                 (SELECT COALESCE(jsonb_agg(to_jsonb(page_rows) ORDER BY occurred_at $direction,id $direction),'[]'::jsonb) FROM page_rows) AS records,
-                (SELECT COALESCE(jsonb_agg(jsonb_build_object('code',code,'name',name) ORDER BY code),'[]'::jsonb) FROM service_classes) AS classes";
+                (SELECT COALESCE(jsonb_agg(jsonb_build_object('code',code,'name',name) ORDER BY code),'[]'::jsonb) FROM service_classes) AS classes
+            FROM totals";
         $result = $this->select($sql, [...$filtered->getBindings(), $perPage, ($page - 1) * $perPage]);
         $paginator = new LengthAwarePaginator($this->resources($result->records, $request), (int) $result->total, $perPage, $page,
             ['path' => $request->url()]);
         $paginator->appends(array_diff_key($filters, ['page' => true]));
 
         return ['filters' => $filters, 'as_of' => $this->instant($result->as_of),
+            'summary' => $open
+                ? ['pending' => (int) $result->pending, 'acknowledged' => (int) $result->acknowledged]
+                : ['fall' => (int) $result->fall, 'gait' => (int) $result->gait],
             'records' => $paginator->toArray(), 'classes' => json_decode($result->classes, true, flags: JSON_THROW_ON_ERROR)];
     }
 

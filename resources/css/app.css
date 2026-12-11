@@ -1,7 +1,18 @@
 @import 'tailwindcss';
 @import './invoices.css';
 @import './admin-dashboard.css';
+@import './admin-header.css';
 @import './admin-sidebar.css';
+@import './admin-accounts.css';
+@import './admin-residents.css';
+@import './admin-service-classes.css';
+@import './admin-rooms.css';
+@import './admin-cameras.css';
+@import './admin-billing.css';
+@import './notifications.css';
+@import './monitoring-safety.css';
+@import './monitoring-cctv.css';
+@import './monitoring-records.css';
 @import './login.css';
 
 /* UI-4: scoped to Admin management; the family portal keeps its existing UI. */
@@ -19,12 +30,8 @@
     .ui-management-panel > * + * { margin-top: 1.25rem; }
     .ui-management-section-title { font-size: var(--text-ui-section); line-height: var(--text-ui-section--line-height); font-weight: 600; overflow-wrap: anywhere; }
     .ui-management-group-title { font-size: var(--text-ui-title); font-weight: 600; }
-    .ui-management-two-column, .ui-management-class-grid { display: grid; min-width: 0; align-items: start; gap: 1.5rem; }
-    .ui-management-two-column > *, .ui-management-class-grid > * { min-width: 0; }
-    .ui-management-class-card { display: flex; flex-direction: column; height: 100%; }
-    .ui-management-class-card > .ui-button { align-self: start; margin-top: auto; }
-    .ui-management-class-card > .ui-management-actions { justify-content: space-between; }
-    .ui-management-class-card > p:last-of-type { margin-bottom: 1.5rem; }
+    .ui-management-two-column { display: grid; min-width: 0; align-items: start; gap: 1.5rem; }
+    .ui-management-two-column > * { min-width: 0; }
     .ui-management-form { width: 100%; padding: 1.25rem; align-self: start; }
     .ui-management-page > .ui-management-form--editor { max-width: 52rem; }
     .ui-management-form__fields { display: grid; gap: 1.5rem; margin: 0; padding: 0; border: 0; }
@@ -40,7 +47,7 @@
     .ui-management-choice { display: flex; align-items: start; gap: .75rem; min-width: 0; min-height: var(--spacing-ui-control); padding: .875rem; border: 1px solid var(--color-ui-control-border); border-radius: var(--radius-ui-control); font-size: var(--text-ui-body); line-height: 1.65; cursor: pointer; }
     .ui-management-choice > span { min-width: 0; overflow-wrap: anywhere; }
     .ui-management-choice:has(input:checked) { border-color: var(--color-ui-primary); background: var(--color-ui-primary-subtle); }
-    .ui-management-choice:has(input:disabled) { cursor: default; color: var(--color-ui-neutral); background: var(--color-ui-canvas); }
+    .ui-management-choice:has(input:disabled) { cursor: not-allowed; color: var(--color-ui-neutral); }
     .ui-management-choice-control { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; margin-top: .2rem; accent-color: var(--color-ui-primary); }
     .ui-management-choice-control:focus-visible { outline: 2px solid var(--color-ui-focus); outline-offset: 3px; }
     .ui-management-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 1rem; min-width: 0; }
@@ -78,7 +85,6 @@
         .ui-management-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (min-width: 64rem) { .ui-management-two-column { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (min-width: 90rem) { .ui-management-class-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 }
 
 /* Present existing shared read-only details/benefits inside management only. */
@@ -92,7 +98,6 @@
 .ui-management-page nav[aria-label^='Halaman'] :is(a, button, [aria-disabled]) { display: inline-flex; align-items: center; min-height: var(--spacing-ui-control); padding: .5rem .25rem; overflow-wrap: anywhere; }
 .ui-management-page nav[aria-label^='Halaman'] [aria-disabled] { color: var(--color-ui-neutral); }
 .ui-management-page .ui-field-control, .ui-management-page .ui-button { max-width: 100%; }
-.ui-management-page .ui-field-control:disabled { color: var(--color-ui-neutral); background: var(--color-ui-canvas); }
 .ui-management-page .ui-management-error-summary button { cursor: pointer; }
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -179,7 +184,7 @@
         }
 
         .ui-button--secondary:hover:not(:disabled) {
-            background: var(--color-ui-neutral-subtle);
+            border-color: var(--color-ui-primary);
         }
     }
 
@@ -249,7 +254,7 @@
     }
 
     .ui-field-control:disabled {
-        background: var(--color-ui-neutral-subtle);
+        color: var(--color-ui-neutral);
         cursor: not-allowed;
     }
 
@@ -338,12 +343,20 @@
         line-height: var(--text-ui-caption--line-height);
     }
 
+    .ui-field-control:focus,
     .ui-button:focus-visible,
-    .ui-field-control:focus-visible,
+    .ui-notification-link:focus-visible {
+        outline: 2px solid var(--color-ui-focus);
+        outline-offset: -2px;
+        box-shadow: none;
+    }
+    .ui-field-control:focus { border-color: transparent; }
+    .ui-field-control--invalid:focus { outline-color: var(--color-ui-danger); }
+    .ui-button--primary:focus-visible { outline-color: var(--color-ui-surface); }
+
     .ui-table-scroll:focus-visible {
         outline: 2px solid var(--color-ui-focus);
         outline-offset: 2px;
-        box-shadow: 0 0 0 2px var(--color-ui-surface);
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -361,8 +374,11 @@
             border: 1px solid CanvasText;
         }
 
+        .ui-field-control:focus,
+        .ui-field-control--invalid:focus,
         .ui-button:focus-visible,
-        .ui-field-control:focus-visible,
+        .ui-button--primary:focus-visible,
+        .ui-notification-link:focus-visible,
         .ui-table-scroll:focus-visible {
             outline-color: Highlight;
         }
@@ -388,6 +404,11 @@
     .ui-shell__main, .ui-shell__footer { width: 100%; max-width: 85rem; margin-inline: auto; padding-inline: 1rem; overflow-wrap: anywhere; }
     .ui-shell__main { flex: 1; min-width: 0; padding-block: 1.5rem 2.5rem; }
     .ui-shell__footer { padding-block: 1rem 1.5rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+    .ui-shell--admin { --admin-layout-gutter: 1rem; --admin-layout-width: 85rem; }
+    .ui-shell--admin :is(.ui-shell__main, .ui-shell__footer) {
+        max-width: var(--admin-layout-width);
+        padding-inline: var(--admin-layout-gutter);
+    }
     .ui-shell__flash { margin-bottom: 1.5rem; border: 1px solid var(--color-ui-primary); border-radius: var(--radius-ui-panel); background: var(--color-ui-primary-subtle); color: var(--color-ui-primary-hover); padding: 1rem; }
     .ui-shell__brand > a { min-height: var(--spacing-ui-control); }
     .ui-sidebar { display: none; }
@@ -428,16 +449,19 @@
     .ui-drawer__identity { border-bottom: 1px solid var(--color-ui-divider); padding-bottom: 1.25rem; }
     .ui-skip-link { position: fixed; top: .75rem; left: .75rem; z-index: 50; transform: translateY(calc(-100% - 1rem)); border-radius: var(--radius-ui-control); background: var(--color-ui-surface); padding: .75rem 1rem; color: var(--color-ui-primary-hover); font-weight: 600; }
     .ui-skip-link:focus { transform: translateY(0); }
-    .ui-shell a:focus-visible, .ui-shell button:focus-visible, .ui-shell__main:focus-visible, .ui-drawer a:focus-visible, .ui-drawer button:focus-visible {
-        outline: 2px solid var(--color-ui-focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-ui-surface);
+    :is(.ui-shell, .ui-drawer) :is(a, button):not(.ui-button, .ui-notification-link):focus-visible,
+    .ui-shell__main:focus-visible {
+        outline: 2px solid var(--color-ui-focus); outline-offset: 2px;
     }
     @media (min-width: 48rem) {
+        .ui-shell--admin { --admin-layout-gutter: 1.5rem; }
         .ui-topbar { gap: 1.5rem; padding-inline: 1.5rem; }
         .ui-topbar__name { display: block; }
         .ui-shell--family .ui-topbar__account { flex: 0 1 auto; }
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 1.5rem; }
     }
     @media (min-width: 80rem) {
+        .ui-shell--admin { --admin-layout-gutter: 2rem; }
         .ui-shell--sidebar { display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
         .ui-sidebar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0; align-self: start; height: 100dvh; overflow-y: auto; border-right: 1px solid var(--color-ui-divider); background: var(--color-ui-surface); padding: 1.5rem 1.25rem; }
         .ui-topbar__menu { display: none; }
@@ -445,10 +469,14 @@
         .ui-shell--family .ui-topbar__account { margin-left: auto; }
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 2rem; }
     }
+    @media (min-width: 100rem) {
+        .ui-shell--admin { --admin-layout-width: none; }
+    }
     @media (prefers-reduced-motion: reduce) { .ui-navigation__link { transition: none; } }
     @media (forced-colors: active) {
         .ui-navigation__link[aria-current="page"] { border-color: Highlight; }
-        .ui-shell a:focus-visible, .ui-shell button:focus-visible, .ui-shell__main:focus-visible, .ui-drawer a:focus-visible, .ui-drawer button:focus-visible { outline-color: Highlight; }
+        :is(.ui-shell, .ui-drawer) :is(a, button):not(.ui-button, .ui-notification-link):focus-visible,
+        .ui-shell__main:focus-visible { outline-color: Highlight; }
     }
 }
 

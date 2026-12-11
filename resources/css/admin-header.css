@@ -1,0 +1,87 @@
+.ui-shell__header--admin .ui-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'menu account' 'notifications notifications';
+    gap: .5rem 1rem;
+    width: 100%;
+    max-width: var(--admin-layout-width);
+    min-height: 0;
+    margin-inline: auto;
+    padding: .625rem var(--admin-layout-gutter);
+}
+
+.ui-shell__header--admin .ui-topbar__menu { grid-area: menu; justify-self: start; }
+.ui-shell__header--admin .ui-topbar__account { grid-area: account; }
+.ui-shell__header--admin .ui-shell__notifications { grid-area: notifications; min-width: 0; }
+.ui-shell__header--admin .ui-notification-compact { padding: 0; }
+.ui-notification-compact .ui-notification-items { gap: 0 .875rem; }
+.ui-notification-compact .ui-notification-link {
+    border-color: var(--color-ui-divider);
+    border-radius: 999px;
+    background: var(--color-ui-surface);
+    color: var(--color-ui-text);
+    font-size: var(--text-ui-caption);
+}
+.ui-notification-compact .ui-notification-count { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
+.ui-notification-compact .ui-notification-queue { color: var(--color-ui-primary-hover); }
+.ui-notification-compact .ui-notification-refresh { display: inline-grid; width: var(--spacing-ui-control); place-items: center; }
+.ui-notification-compact svg { width: 1rem; height: 1rem; flex: none; }
+.ui-notification-compact .ui-notification-pending { display: flex; align-items: center; gap: .375rem; }
+.ui-notification-compact :is(.ui-notification-refresh, .ui-notification-pending) { color: var(--color-ui-text-secondary); }
+.ui-notification-compact .text-red-800 { color: var(--color-ui-danger); }
+.ui-notification-compact .ui-notification-pending::before {
+    content: '';
+    flex: none;
+    width: .375rem;
+    height: .375rem;
+    border-radius: 50%;
+    background: var(--color-brand-primary);
+}
+
+.ui-shell--admin .ui-shell__main--admin-banner { max-width: none; padding: 0 0 2.5rem; }
+.ui-admin-page-banner { background: var(--color-brand-subtle); color: var(--color-ui-text); border-bottom: 1px solid var(--color-ui-divider); }
+.ui-admin-page-banner__inner,
+.ui-admin-page-content { width: 100%; max-width: var(--admin-layout-width); margin-inline: auto; padding-inline: var(--admin-layout-gutter); }
+.ui-admin-page-banner__inner { padding-block: 1.25rem; }
+.ui-admin-page-content { padding-block-start: 1.5rem; }
+.ui-admin-page-banner__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; margin-bottom: .5rem; font-size: var(--text-ui-caption); }
+.ui-admin-page-banner__meta .ui-breadcrumbs { margin: 0; }
+.ui-admin-page-banner__meta .ui-breadcrumbs a:hover { text-decoration: underline; }
+.ui-admin-page-banner__badge { display: inline-flex; align-items: center; gap: .375rem; padding: .125rem .625rem; border-radius: 999px; border: 1px solid var(--color-brand-secondary); background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
+.ui-admin-page-banner__badge::before { content: ''; flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: var(--color-brand-primary); }
+.ui-admin-page-banner :is(.ui-admin-page-banner__row, .ui-management-actions, .ui-incident-page-header__row, .ui-monitoring-header__row) {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem;
+}
+.ui-admin-page-banner :is(.ui-management-actions, .ui-incident-page-header__row, .ui-monitoring-header__row) > div { flex: 1 1 19rem; min-width: 0; }
+.ui-admin-page-banner :is(.ui-monitoring-header, .ui-incident-page-header, .ui-family-header) { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.ui-admin-page-banner h1 { font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.25; font-weight: 600; }
+.ui-admin-page-banner h1 + p { margin-top: .375rem; color: var(--color-ui-text-secondary); }
+.ui-admin-page-banner .ui-button--secondary { background: var(--color-ui-surface); }
+
+@media (width < 48rem) {
+    .ui-notification-compact .ui-notification-items {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas: 'bell refresh' 'pending queue';
+    }
+    .ui-notification-compact .ui-notification-link { grid-area: bell; justify-self: start; }
+    .ui-notification-compact .ui-notification-pending { grid-area: pending; }
+    .ui-notification-compact .ui-notification-queue { grid-area: queue; }
+    .ui-notification-compact .ui-notification-refresh { grid-area: refresh; justify-self: end; }
+}
+
+@media (hover: hover) {
+    .ui-shell__header--admin :is(.ui-button--secondary, .ui-notification-link):hover:not(:disabled),
+    .ui-admin-page-banner .ui-button--secondary:hover:not(:disabled) {
+        border-color: var(--color-ui-primary);
+        background-color: var(--color-ui-surface);
+    }
+}
+
+@media (min-width: 48rem) {
+    .ui-shell__header--admin .ui-topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'menu notifications account'; }
+}
+
+@media (min-width: 80rem) {
+    .ui-shell__header--admin .ui-topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'notifications account'; }
+}

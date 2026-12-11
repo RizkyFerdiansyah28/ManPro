@@ -25,11 +25,30 @@ async function render(name, props = {}) {
 test('all three exact Inertia page files resolve; Admin navigation only', async () => {
     for (const role of ['admin', 'perawat', 'keluarga']) assert.equal(navigationForRole(role).flatMap((g) => g.items).some((i) => i.href === '/admin/billing/invoices'), role === 'admin');
     assert.equal(navigationContext('admin', '/admin/billing/invoices/create').title, 'Terbitkan invoice');
-    const html = await render('Create'); assert.match(html, /Terbitkan invoice/); assert.match(html, /Memverifikasi konteks/); assert.match(html, /disabled/); assert.doesNotMatch(html, /confirmation_token/);
+    const html = await render('Create');
+    assert.match(html, /ui-admin-page-banner/);
+    assert.match(html, /Terbitkan invoice/);
+    assert.match(html, /Daftar invoice/);
+    assert.match(html, /Pratinjau pilihan/);
+    assert.match(html, /id="invoice-month"/);
+    assert.match(html, /Memverifikasi konteks/);
+    assert.match(html, /<button[^>]*type="submit"[^>]*disabled/);
+    assert.doesNotMatch(html, /confirmation_token/);
+});
+test('tagihan pertama menampilkan tanggal mulai dengan batas kalender WIB', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-09T17:00:00Z') });
+    const html = await render('Create', { filters: { mode: 'initial' } });
+    assert.match(html, /Tanggal mulai layanan \(WIB\)/);
+    assert.match(html, /id="invoice-start"[^>]*type="date"[^>]*min="2026-12-10"[^>]*required[^>]*value="2026-12-10"/);
+    assert.match(html, /Lanjut pilih paket/);
+    assert.doesNotMatch(html, /id="invoice-month"/);
 });
 test('index exact amount/XSS safe escaping; filters/sorting/pagination and empty differ from error', async () => {
-    const html = await render('Index', { invoices: pagination([listInvoice]), filters: {} });
+    const html = await render('Index', { invoices: pagination([listInvoice]), filters: { billing_month: listInvoice.billing_month },
+        invoiceSummary: { paid_amount: '1700000000000.10', cancelled_amount: '200000.00' } });
     assert.match(html, /999\.999\.999\.999,99/); assert.match(html, /&lt;img/); assert.doesNotMatch(html, /<img src=x/);
+    assert.match(html, /href="\/admin\/billing\/invoices\/create\?mode=initial"/);
+    assert.match(html, /Lunas \(2026-10\).*Rp 1\.700\.000\.000\.000,10/);
     for (const text of ['UUID lansia', 'Bulan layanan', 'Status invoice', 'Urutan', 'Sebelumnya', 'Berikutnya', 'Detail']) assert.ok(html.includes(text));
     const empty = await render('Index', { invoices: pagination() }); assert.match(empty, /Belum ada invoice diterbitkan/);
     const filtered = await render('Index', { invoices: pagination(), filters: { status: 'paid' } }); assert.match(filtered, /Belum ada invoice yang sesuai/);
@@ -107,6 +126,11 @@ test('preview bulanan penuh shows inclusive WIB dates and no proration fraction'
 for (const decision of ['ISSUE', 'HOLD', 'SKIP', 'REJECT']) {
     test('preview ' + decision + ' never says issued or invents due/grace', async () => {
         const p = decision === 'ISSUE' ? { decision, reason: preview.reason, calculation: preview.calculation } : { decision, reason: decision === 'SKIP' ? 'no_chargeable_service' : decision === 'HOLD' ? 'null_monthly_rate' : 'billing_month_not_ended', calculation: null };
-        const html = await render('Preview', { preview: p }); assert.match(html, /Preview belum menerbitkan invoice/); assert.match(html, new RegExp(decision)); assert.doesNotMatch(html, /2026-11-22|2026-11-25|SYNTHETIC-OPAQUE/);
+        const html = await render('Preview', { preview: p, children: React.createElement('button', null, 'Tinjau konfirmasi penerbitan') });
+        assert.match(html, /Preview belum menerbitkan invoice/);
+        assert.match(html, new RegExp(decision));
+        assert.doesNotMatch(html, /2026-11-22|2026-11-25|SYNTHETIC-OPAQUE/);
+        assert.equal(html.includes('Tinjau konfirmasi penerbitan'), decision === 'ISSUE');
+        if (decision === 'REJECT') assert.match(html, /Periode layanan belum selesai/);
     });
 }

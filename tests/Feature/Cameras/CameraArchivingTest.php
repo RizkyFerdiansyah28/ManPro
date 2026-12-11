@@ -75,8 +75,10 @@ class CameraArchivingTest extends CameraFeatureTestCase
         $active = $this->camera($this->room(changes: ['code' => 'ARC-ACTIVE']), ['is_active' => true]);
         $archived = $this->camera($this->room(changes: ['code' => 'ARC-ARCHIVED']));
         $archived->forceFill(['archived_at' => now()])->save();
-        $this->get('/admin/cameras')->assertInertia(fn (Assert $page) => $page->where('filters.status', 'current')->has('cameras.data', 2));
-        $this->get('/admin/cameras?status=all')->assertInertia(fn (Assert $page) => $page->has('cameras.data', 3));
+        $summary = ['total' => 2, 'active' => 1, 'rooms' => 2];
+        $this->get('/admin/cameras')->assertInertia(fn (Assert $page) => $page->where('filters.status', 'current')->has('cameras.data', 2)
+            ->where('cameraSummary', $summary));
+        $this->get('/admin/cameras?status=all')->assertInertia(fn (Assert $page) => $page->has('cameras.data', 3)->where('cameraSummary', $summary));
         foreach (['active' => $active, 'inactive' => $idle, 'archived' => $archived] as $status => $camera) {
             $this->get('/admin/cameras?status='.$status)->assertInertia(fn (Assert $page) => $page
                 ->has('cameras.data', 1)->where('cameras.data.0.id', $camera->id)->where('cameras.data.0.is_archived', $status === 'archived'));

@@ -46,28 +46,23 @@ export default function Dashboard({ as_of, operations, finance }) {
     const [refreshing, setRefreshing] = useState(false);
     const occupancy = rooms.capacity ? percent.format(rooms.occupied / rooms.capacity) : 'Belum tersedia';
 
-    const pageHeader = <header className="ui-admin-dashboard__header">
-        <div className="ui-admin-dashboard__intro">
-            <div>
-                <div className="ui-admin-dashboard__meta">
-                    <span>Ruang kerja Admin / Beranda</span>
-                    <p className="ui-admin-dashboard__time" role="status">{refreshing ? 'Memuat pembaruan…' : <>
-                        Diperbarui <time dateTime={as_of}>{formatMonitoringTime(as_of)}</time>
-                    </>}</p>
-                </div>
-                <h1>Dashboard Admin</h1>
-                <p>Ringkasan lansia, fasilitas, dan pembayaran simulasi SILANSIA.</p>
-            </div>
-            <div className="ui-admin-dashboard__controls">
-                <Button variant="secondary" processing={refreshing} onClick={() => router.reload({
-                    only: ['as_of', 'operations', 'finance'], onStart: () => setRefreshing(true), onFinish: () => setRefreshing(false),
-                })}>{!refreshing && <Icon name="refresh" />} Perbarui data</Button>
-                <Link href={actions[0][1]} className="ui-button ui-button--primary"><Icon name="plus" /> Tambah lansia</Link>
-            </div>
+    const pageHeader = <header className="ui-admin-page-banner__row">
+        <div>
+            <h1>Dashboard Admin</h1>
+            <p>Ringkasan lansia, fasilitas, dan pembayaran simulasi SILANSIA.</p>
+        </div>
+        <div className="ui-admin-dashboard__controls">
+            <Button variant="secondary" processing={refreshing} onClick={() => router.reload({
+                only: ['as_of', 'operations', 'finance'], onStart: () => setRefreshing(true), onFinish: () => setRefreshing(false),
+            })}>{!refreshing && <Icon name="refresh" />} Perbarui data</Button>
+            <Link href={actions[0][1]} className="ui-button ui-button--primary"><Icon name="plus" /> Tambah lansia</Link>
         </div>
     </header>;
+    const updated = <span role="status">{refreshing ? 'Memuat pembaruan…' : <>
+        Diperbarui <time dateTime={as_of}>{formatMonitoringTime(as_of)}</time>
+    </>}</span>;
 
-    return <AppLayout dashboardTheme pageHeader={pageHeader} sidebarStats={{ activeResidents: residents.active, capacity: rooms.capacity, pendingPayments: finance?.pending_count }}>
+    return <AppLayout dashboardTheme pageHeader={pageHeader} pageHeaderMeta={updated} sidebarStats={{ activeResidents: residents.active, capacity: rooms.capacity, pendingPayments: finance?.pending_count }}>
         <Head title="Dashboard Admin · SILANSIA" />
         <div className="ui-admin-dashboard" aria-busy={refreshing}>
             <ul className="ui-admin-dashboard__overview" aria-label="Ringkasan operasional">

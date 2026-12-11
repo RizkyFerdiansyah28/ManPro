@@ -1,16 +1,23 @@
 import { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import ManagementLayout from '../../../components/Management/ManagementLayout';
+import AccountIdentity from '../../../components/Management/AccountIdentity';
 import ManagementForm, { ManagementControl } from '../../../components/Management/ManagementForm';
 import ManagementPageHeader from '../../../components/Management/ManagementPageHeader';
+import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import Button from '../../../components/ui/Button';
 import EmptyState from '../../../components/ui/EmptyState';
-import StatusBadge from '../../../components/ui/StatusBadge';
 import TableFrame from '../../../components/ui/TableFrame';
 
-const labels = { admin: 'Admin', perawat: 'Perawat', keluarga: 'Keluarga' };
+const roles = {
+    keluarga: { label: 'Keluarga', title: 'Akun Keluarga', icon: 'people' },
+    perawat: { label: 'Perawat', title: 'Akun Perawat', icon: 'class' },
+    admin: { label: 'Admin', title: 'Admin Panti', icon: 'shield' },
+};
+const number = new Intl.NumberFormat('id-ID');
+const countLabel = (value) => value == null ? '—' : number.format(value);
 
-export default function Index({ accounts, filters }) {
+export default function Index({ accounts, filters, roleCounts }) {
     const [pending, setPending] = useState(null);
     const form = useForm({ search: filters.search ?? '', role: filters.role ?? '', status: filters.status ?? '' });
     function filter(event) {
@@ -23,27 +30,65 @@ export default function Index({ accounts, filters }) {
         if (!window.confirm(`${account.is_active ? 'Nonaktifkan' : 'Aktifkan'} akun ${account.name}?${account.is_active ? ' Akses sesi akun akan dicabut.' : ''}`)) return;
         router.post(`/admin/accounts/${account.id}/${action}`, {}, { preserveScroll: true, onStart: () => setPending(account.id), onFinish: () => setPending(null) });
     }
-    return (
-        <ManagementLayout><Head title="Kelola akun · Silansia" />
-            <ManagementPageHeader><div className="ui-management-actions"><div><h1 className="ui-management-title">Kelola akun</h1><p className="mt-3 text-sm text-ui-text-secondary">Atur akses perawat dan keluarga di satu tempat.</p></div><Link href="/admin/accounts/create" className="ui-button ui-button--primary">+ Buat akun</Link></div></ManagementPageHeader>
-            <section className="ui-management-list">
-                <ManagementForm label="Filter daftar" kind="filters" form={form} onSubmit={filter}>
-                    <div><label htmlFor="search" className="ui-field-label">Cari akun</label><ManagementControl field="search" id="search" type="search" placeholder="Nama atau email" maxLength={100} value={form.data.search} onChange={(e) => form.setData('search', e.target.value)} /></div>
-                    <div><label htmlFor="role-filter" className="ui-field-label">Peran</label><ManagementControl field="role" as="select" id="role-filter" value={form.data.role} onChange={(e) => form.setData('role', e.target.value)}><option value="">Semua peran</option><option value="admin">Admin</option><option value="perawat">Perawat</option><option value="keluarga">Keluarga</option></ManagementControl></div>
-                    <div><label htmlFor="status-filter" className="ui-field-label">Status</label><ManagementControl field="status" as="select" id="status-filter" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></ManagementControl></div>
-                    <Button processing={form.processing} variant="secondary" type="submit" disabled={form.processing}>{form.processing ? 'Mencari…' : 'Terapkan'}</Button>
+    const total = roleCounts ? Object.values(roleCounts).reduce((sum, count) => sum + count, 0) : null;
+    function roleHref(role) {
+        const query = new URLSearchParams();
+        if (form.data.search.trim()) query.set('search', form.data.search.trim());
+        if (form.data.status) query.set('status', form.data.status);
+        if (role) query.set('role', role);
+        return `/admin/accounts${query.size ? `?${query}` : ''}`;
+    }
 
+    return (
+        <ManagementLayout brandTheme headerMeta={total == null ? undefined : `${number.format(total)} akun terdaftar`} className="ui-accounts-page">
+            <Head title="Kelola akun · Silansia" />
+            <ManagementPageHeader><div className="ui-management-actions"><div><h1 className="ui-management-title">Kelola akun</h1><p>Atur akses perawat, admin, dan keluarga di satu tempat.</p></div><Link href="/admin/accounts/create" className="ui-button ui-button--primary"><NavigationIcon name="people" /> Buat akun</Link></div></ManagementPageHeader>
+            <dl className="ui-directory-summary" aria-label="Jumlah akun menurut peran">
+                {Object.entries(roles).map(([role, { title, icon }]) => <div key={role} data-role={role}>
+                    <span className="ui-directory-summary__icon" aria-hidden="true"><NavigationIcon name={icon} /></span>
+                    <div><dt>{title}</dt><dd>{countLabel(roleCounts?.[role])}</dd></div>
+                </div>)}
+            </dl>
+            <div className="ui-directory-filters">
+                <nav aria-label="Filter peran akun" className="ui-directory-tabs">
+                    {[['', 'Semua', total], ...Object.entries(roles).map(([role, { label }]) => [role, label, roleCounts?.[role]])].map(([value, label, count]) =>
+                        <Link key={value} href={roleHref(value)} preserveScroll aria-current={(filters.role ?? '') === value ? 'true' : undefined}>{label} <span>{countLabel(count)}</span></Link>)}
+                </nav>
+                <ManagementForm label="Cari dan filter akun" kind="filters" form={form} onSubmit={filter}>
+                    <div><label htmlFor="search" className="sr-only">Cari akun</label><ManagementControl field="search" id="search" type="search" placeholder="Cari nama atau email…" maxLength={100} value={form.data.search} onChange={(e) => form.setData('search', e.target.value)} /></div>
+                    <div><label htmlFor="status-filter" className="sr-only">Status akun</label><ManagementControl field="status" as="select" id="status-filter" value={form.data.status} onChange={(e) => form.setData('status', e.target.value)}><option value="">Semua status</option><option value="active">Aktif</option><option value="inactive">Nonaktif</option></ManagementControl></div>
+                    <Button processing={form.processing} variant="secondary" type="submit">{form.processing ? 'Mencari…' : 'Terapkan'}</Button>
                 </ManagementForm>
-                {accounts.data.length ? <TableFrame label="Daftar akun pengguna dan pengaturan akses"><table className="ui-management-table"><caption className="sr-only">Daftar akun pengguna dan pengaturan akses</caption><thead><tr><th scope="col">Pengguna</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead><tbody>{accounts.data.map((account) => <tr key={account.id}><td><p className="font-semibold text-ui-text">{account.name}</p><p className="mt-1 text-xs text-ui-text-secondary">{account.email}</p></td><td>{labels[account.role]}</td><td><StatusBadge tone={account.is_active ? 'positive' : 'neutral'}>{account.is_active ? 'Aktif' : 'Nonaktif'}</StatusBadge></td><td>
-                    <div className="flex justify-end gap-4">
-                        {account.role === 'keluarga' && account.is_active && <Link href={`/admin/residents/create?family_id=${encodeURIComponent(account.id)}`} aria-label={`Daftarkan lansia untuk ${account.name}`} className="ui-management-link">Daftarkan lansia</Link>}
-                        {account.can.updateStatus && <Button processing={pending === account.id} variant="secondary" type="button" disabled={pending !== null} onClick={() => changeStatus(account)} aria-label={`${account.is_active ? 'Nonaktifkan' : 'Aktifkan'} ${account.name}`}>{pending === account.id ? 'Memproses…' : account.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Button>}
-                        {account.can.resetPassword && <Link href={`/admin/accounts/${account.id}/password`} aria-label={`Reset kata sandi ${account.name}`} className="ui-management-link">Reset sandi</Link>}
-                        {!account.can.updateStatus && <span className="text-xs text-ui-neutral">Akun dilindungi</span>}
-                    </div>
-                </td></tr>)}</tbody></table></TableFrame> : <EmptyState title={<>Belum ada akun yang sesuai</>} description={<>Ubah pencarian atau filter, atau buat akun baru.</>} />}
-                <div className="ui-management-pagination"><p>{accounts.total} akun · Halaman {accounts.current_page} dari {accounts.last_page}</p><nav aria-label="Halaman daftar akun" className="flex gap-3">{accounts.prev_page_url ? <Link href={accounts.prev_page_url} preserveState className="ui-management-link">← Sebelumnya</Link> : <span aria-disabled="true" className="rounded-lg border border-slate-100 px-3 py-2 text-ui-neutral">← Sebelumnya</span>}{accounts.next_page_url ? <Link href={accounts.next_page_url} preserveState className="ui-management-link">Berikutnya →</Link> : <span aria-disabled="true" className="rounded-lg border border-slate-100 px-3 py-2 text-ui-neutral">Berikutnya →</span>}</nav></div>
+            </div>
+            <section className="ui-management-list ui-directory-list">
+                {accounts.data.length ? <TableFrame label="Daftar akun pengguna dan pengaturan akses">
+                    <table className="ui-management-table ui-directory-table ui-accounts-table">
+                        <caption className="sr-only">Daftar akun pengguna dan pengaturan akses</caption>
+                        <thead><tr><th scope="col">Pengguna</th><th scope="col">Peran</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
+                        <tbody>{accounts.data.map((account) => <AccountRow key={account.id} account={account} pending={pending} changeStatus={changeStatus} />)}</tbody>
+                    </table>
+                </TableFrame> : <EmptyState title="Belum ada akun yang sesuai" description="Ubah pencarian atau filter, atau buat akun baru." />}
+                <div className="ui-management-pagination ui-directory-pagination"><p>{number.format(accounts.total)} akun · Halaman {accounts.current_page} dari {accounts.last_page}</p><nav aria-label="Halaman daftar akun">
+                    {accounts.prev_page_url ? <Link href={accounts.prev_page_url} preserveState className="ui-button ui-button--secondary">← Sebelumnya</Link> : <span aria-disabled="true">← Sebelumnya</span>}
+                    {accounts.next_page_url ? <Link href={accounts.next_page_url} preserveState className="ui-button ui-button--secondary">Berikutnya →</Link> : <span aria-disabled="true">Berikutnya →</span>}
+                </nav></div>
             </section>
         </ManagementLayout>
     );
+}
+
+function AccountRow({ account, pending, changeStatus }) {
+    const { label, icon } = roles[account.role];
+    const statusAction = account.is_active ? 'Nonaktifkan' : 'Aktifkan';
+    return <tr data-role={account.role}>
+        <td><AccountIdentity name={account.name} email={account.email} /></td>
+        <td><span className="ui-directory-pill ui-accounts-role"><NavigationIcon name={icon} /> {label}</span></td>
+        <td><span className="ui-directory-pill ui-directory-status" data-active={account.is_active}>{account.is_active ? 'Aktif' : 'Nonaktif'}</span></td>
+        <td><div className="ui-accounts-actions">
+            {account.role === 'keluarga' && account.is_active && <Link href={`/admin/residents/create?family_id=${encodeURIComponent(account.id)}`} aria-label={`Daftarkan lansia untuk ${account.name}`} className="ui-button ui-button--secondary ui-accounts-register"><NavigationIcon name="people" /> Daftarkan lansia</Link>}
+            {account.can.resetPassword && <Link href={`/admin/accounts/${account.id}/password`} aria-label={`Reset kata sandi ${account.name}`} className="ui-button ui-button--secondary">Reset sandi</Link>}
+            {account.can.updateStatus && <Button processing={pending === account.id} variant="secondary" type="button" disabled={pending !== null} onClick={() => changeStatus(account)} aria-label={`${statusAction} ${account.name}`}>{pending === account.id ? 'Memproses…' : statusAction}</Button>}
+            {!account.can.updateStatus && <span className="ui-directory-pill ui-accounts-protected"><NavigationIcon name="shield" /> Akun dilindungi</span>}
+        </div></td>
+    </tr>;
 }

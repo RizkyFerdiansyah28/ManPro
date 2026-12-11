@@ -103,7 +103,7 @@ class ResidentManagementTest extends PostgresFeatureTestCase
         $id = $elderly->id;
         User::whereKey($this->family->id)->update(['is_active' => false]);
         $this->get("/admin/residents/{$id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/Residents/Edit')->where('resident.family.is_active', false)->missing('families'));
+            ->component('Admin/Residents/Edit')->where('resident.family.is_active', false)->where('currentRoomName', null)->missing('families'));
         $this->patch("/admin/residents/{$id}", ['name' => 'Nama Baru', 'birth_date' => '1949-05-20'])
             ->assertSessionHasNoErrors()->assertRedirect("/admin/residents/{$id}");
         $elderly->refresh();
@@ -261,14 +261,29 @@ class ResidentManagementTest extends PostgresFeatureTestCase
         for ($i = 0; $i < 16; $i++) {
             $this->resident(['name' => "Lansia Uji {$i}"]);
         }
-        $target = $this->resident(['name' => 'Nama Unik', 'is_active' => false]);
+        $family = $this->account('keluarga', true, ['name' => 'Keluarga Khusus']);
+        $target = $this->resident(['name' => 'Nama Unik', 'is_active' => false, 'family_id' => $family->id]);
+        $this->seed(ServiceClassSeeder::class);
+        $class = ServiceClass::where('code', 'vip')->firstOrFail();
+        $room = Room::create(['service_class_id' => $class->id, 'code' => 'LIST-01', 'name' => 'Kamar Uji', 'capacity' => 1]);
+        $placed = Elderly::where('name', 'Lansia Uji 0')->firstOrFail();
+        $placed->stays()->create(['room_id' => $room->id, 'started_at' => now()->subDay()]);
         $this->get('/admin/residents')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Residents/Index')->has('residents.data', 15)->where('residents.total', 17)
+            ->where('residentCounts', ['total' => 17, 'active' => 16, 'inactive' => 1])
             ->missing('residents.data.0.family.password')->missing('residents.data.0.family.remember_token')
             ->missing('residents.data.0.invoices')->missing('residents.data.0.stays'));
         $this->get('/admin/residents?page=2')->assertInertia(fn (Assert $page) => $page->has('residents.data', 2));
         $this->get('/admin/residents?search=nama&status=inactive')->assertInertia(fn (Assert $page) => $page
+            ->has('residents.data', 1)->where('residents.data.0.id', $target->id)->where('residents.data.0.current_room_name', null)
+            ->where('residentCounts', ['total' => 17, 'active' => 16, 'inactive' => 1]));
+        $this->get('/admin/residents?search=keluarga+khusus&status=inactive')->assertInertia(fn (Assert $page) => $page
             ->has('residents.data', 1)->where('residents.data.0.id', $target->id));
+        $this->get('/admin/residents?search=keluarga+khusus&status=active')->assertInertia(fn (Assert $page) => $page->has('residents.data', 0));
+        $this->get('/admin/residents?search=lansia+uji+0')->assertInertia(fn (Assert $page) => $page
+            ->has('residents.data', 1)->where('residents.data.0.current_room_name', 'Kamar Uji'));
+        $this->get("/admin/residents/{$placed->id}/edit")->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Residents/Edit')->where('currentRoomName', 'Kamar Uji')->missing('resident.stays'));
         $this->get('/admin/residents?search=0&status=inactive')->assertInertia(fn (Assert $page) => $page->has('residents.data', 0));
         $this->get('/admin/residents?search=%25')->assertInertia(fn (Assert $page) => $page->has('residents.data', 0));
         $this->get('/admin/residents?status=invalid&page=0')->assertSessionHasErrors(['status', 'page']);

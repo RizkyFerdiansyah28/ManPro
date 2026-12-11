@@ -2,6 +2,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Brand from '../components/Brand';
 import NotificationBell from '../components/Notifications/NotificationBell';
+import AdminPageBanner from '../components/navigation/AdminPageBanner';
 import Breadcrumbs from '../components/navigation/Breadcrumbs';
 import NavigationDrawer from '../components/navigation/NavigationDrawer';
 import NavigationIcon from '../components/navigation/NavigationIcon';
@@ -12,7 +13,7 @@ import { navigationContext, roleLabels } from '../utils/navigation';
 
 const sidebarPreferenceKey = 'silansia:admin-sidebar';
 
-export default function AppLayout({ children, dashboardTheme = false, pageHeader, sidebarStats }) {
+export default function AppLayout({ children, dashboardTheme = false, brandTheme = dashboardTheme, pageHeader, pageHeaderMeta, contentClassName, sidebarStats }) {
     const { props: { auth, flash }, url } = usePage();
     const user = auth.user;
     const logout = useForm({});
@@ -55,14 +56,16 @@ export default function AppLayout({ children, dashboardTheme = false, pageHeader
     } : undefined;
     const capacity = sidebarStats?.capacity;
     const toggleLabel = sidebarCollapsed ? 'Lebarkan sidebar' : 'Ringkaskan sidebar';
-    const notifications = staff && <div className="ui-shell__notifications"><NotificationBell summary={notificationSummary} compact={dashboardTheme} /></div>;
+    const notifications = staff && <div className="ui-shell__notifications"><NotificationBell summary={notificationSummary} compact={admin} /></div>;
+    const showBanner = admin && Boolean(pageHeader);
+    const pageBody = <>{!showBanner && pageHeader}{typeof children === 'function' ? children(notificationSummary) : children}</>;
     const content = <>
         {flash?.status && <div role="status" className="ui-shell__flash">{flash.status}</div>}
-        {children}
+        {contentClassName ? <div className={contentClassName}>{pageBody}</div> : pageBody}
     </>;
 
     return (
-        <div className={'ui-shell' + (staff ? ' ui-shell--staff' : user.role === 'keluarga' ? ' ui-shell--family' : '') + (hasNavigation ? ' ui-shell--sidebar' : '') + (dashboardTheme ? ' ui-theme-silansia ui-shell--admin-dashboard' : '') + (admin && sidebarCollapsed ? ' ui-shell--sidebar-collapsed' : '')}>
+        <div className={'ui-shell' + (staff ? ' ui-shell--staff' : user.role === 'keluarga' ? ' ui-shell--family' : '') + (hasNavigation ? ' ui-shell--sidebar' : '') + (admin ? ' ui-shell--admin' : '') + (brandTheme ? ' ui-theme-silansia' : '') + (dashboardTheme ? ' ui-shell--admin-dashboard' : '') + (admin && sidebarCollapsed ? ' ui-shell--sidebar-collapsed' : '')}>
             <a href="#main-content" className="ui-skip-link">Langsung ke konten</a>
             {hasNavigation && <aside id={admin ? sidebarId : undefined} className={admin ? 'ui-sidebar ui-sidebar--admin ui-theme-silansia' : 'ui-sidebar'} aria-label={staff ? 'Panel navigasi staf' : 'Panel navigasi keluarga'}>
                 {admin ? <div className="ui-sidebar__header">
@@ -83,13 +86,15 @@ export default function AppLayout({ children, dashboardTheme = false, pageHeader
                 </div> : <p className="ui-sidebar__footer">Silansia · Layanan panti lansia</p>}
             </aside>}
             <div className="ui-shell__body">
-                <header className="ui-shell__header">
-                    <Topbar user={user} context={context} notifications={dashboardTheme ? notifications : null} menuOpen={menuOpen} drawerId={drawerId} triggerRef={triggerRef} onMenu={() => setMenuOpen(true)} onLogout={() => logout.post('/logout')} logoutProcessing={logout.processing} />
-                    {!dashboardTheme && notifications}
+                <header className={admin ? 'ui-shell__header ui-shell__header--admin ui-theme-silansia' : 'ui-shell__header'}>
+                    <Topbar user={user} context={context} notifications={admin ? notifications : null} menuOpen={menuOpen} drawerId={drawerId} triggerRef={triggerRef} onMenu={() => setMenuOpen(true)} onLogout={() => logout.post('/logout')} logoutProcessing={logout.processing} />
+                    {!admin && notifications}
                 </header>
-                <main ref={mainRef} id="main-content" tabIndex={-1} className="ui-shell__main">
-                    {pageHeader ?? <Breadcrumbs items={context.breadcrumbs} />}
-                    {pageHeader ? <div className="ui-dashboard-content">{content}</div> : content}
+                <main ref={mainRef} id="main-content" tabIndex={-1} className={`ui-shell__main${showBanner ? ' ui-shell__main--admin-banner' : ''}`}>
+                    {showBanner ? <>
+                        <AdminPageBanner context={context} meta={pageHeaderMeta}>{pageHeader}</AdminPageBanner>
+                        <div className="ui-admin-page-content">{content}</div>
+                    </> : <><Breadcrumbs items={context.breadcrumbs} />{content}</>}
                 </main>
                 <footer className="ui-shell__footer">Silansia · Akses layanan panti lansia</footer>
             </div>

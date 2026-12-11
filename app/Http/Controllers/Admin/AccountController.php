@@ -38,7 +38,14 @@ class AccountController extends Controller
                 'can' => ['updateStatus' => Gate::allows('updateStatus', $account), 'resetPassword' => Gate::allows('resetPassword', $account)],
             ]);
 
-        return Inertia::render('Admin/Accounts/Index', compact('accounts', 'filters'));
+        $counts = User::query()->selectRaw('role, count(*) as total')->groupBy('role')->pluck('total', 'role');
+        $roleCounts = [
+            'keluarga' => (int) ($counts['keluarga'] ?? 0),
+            'perawat' => (int) ($counts['perawat'] ?? 0),
+            'admin' => (int) ($counts['admin'] ?? 0),
+        ];
+
+        return Inertia::render('Admin/Accounts/Index', compact('accounts', 'filters', 'roleCounts'));
     }
 
     public function create(): Response
@@ -80,7 +87,7 @@ class AccountController extends Controller
     {
         Gate::authorize('resetPassword', $user);
 
-        return Inertia::render('Admin/Accounts/ResetPassword', ['account' => $user->only(['id', 'name', 'email', 'role'])]);
+        return Inertia::render('Admin/Accounts/ResetPassword', ['account' => $user->only(['id', 'name', 'email', 'role', 'is_active'])]);
     }
 
     public function resetPassword(ResetAccountPasswordRequest $request, User $user, AccountService $service): RedirectResponse

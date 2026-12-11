@@ -38,6 +38,8 @@ export function navigationForRole(role) {
 
 const uuid = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const children = {
+    '/admin/monitoring/cctv': [[uuid, 'Detail kamera']],
+    '/perawat/monitoring/cctv': [[uuid, 'Detail kamera']],
     '/keluarga/tagihan': [[uuid, 'Detail tagihan']],
     '/admin/pembayaran': [[uuid + '/' + uuid, 'Detail pembayaran']],
     '/admin/billing/invoices': [['create', 'Terbitkan invoice'], [uuid, 'Detail invoice']],

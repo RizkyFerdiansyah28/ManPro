@@ -30,7 +30,7 @@ after(async () => { await vite?.close(); });
 async function render(name, props, options = {}) {
     const Page = () => React.createElement(components[name], props);
     const result = await createInertiaApp({
-        page: { component: 'Fixture', props: { auth: { user: { id: second, name: 'Admin fixture', role: options.role ?? 'admin', home_url: '/admin' } }, flash: {}, errors: {} }, url: '/admin/' + name.toLowerCase(), version: null },
+        page: { component: 'Fixture', props: { auth: { user: { id: second, name: 'Admin fixture', role: options.role ?? 'admin', home_url: '/admin' } }, flash: {}, errors: {} }, url: options.url ?? '/admin/' + name.toLowerCase(), version: null },
         resolve: () => Page, render: renderToString, setup: ({ App, props: appProps }) => React.createElement(App, appProps),
     });
     return result.body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
@@ -69,7 +69,7 @@ for (const name of pages) {
         const before = JSON.stringify(value);
         const html = await render(name, value);
         assert.equal(JSON.stringify(value), before);
-        assert.match(html, /class="ui-management-page"/);
+        assert.match(html, /class="ui-management-page(?: [^"]*)?"/);
         assert.match(html, /class="ui-management-header"/);
         assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
         assert.doesNotMatch(html, /<video\b|<iframe\b|<canvas\b|type="file"|href="[^"]*\/delete/);
@@ -221,6 +221,18 @@ test('akun protected mengikuti can server, role dan status tetap terpisah', asyn
     assert.match(text(html), /Keluarga.*Nonaktif.*Aktifkan/);
     assert.doesNotMatch(html, /Reset sandi|Nonaktifkan/);
 });
+test('Kelola lansia menampilkan banner, jumlah global, filter status, dan kamar aktual', async () => {
+    const html = await render('Residents/Index', {
+        ...props('Residents/Index'), filters: { search: 'keluarga uji', status: 'active' },
+        residentCounts: { total: 4, active: 3, inactive: 1 },
+        residents: page([{ ...resident, current_room_name: 'Kamar Uji' }, { ...resident, id: second, is_active: false, current_room_name: null }]),
+    });
+    assert.match(html, /ui-admin-page-banner__inner[\s\S]*4 lansia terdaftar[\s\S]*Kelola lansia/);
+    assert.match(html, /Lansia aktif<\/dt><dd>3<\/dd>/);
+    assert.match(html, /\/admin\/residents\?search=keluarga\+uji&amp;status=inactive/);
+    assert.match(text(html), /Kamar Uji.*Belum ditempatkan/);
+    assert.match(html, /aria-label="Cari lansia"/);
+});
 test('password tetap minimum 8 dan maksimum existing, tanpa aturan browser tambahan', async () => {
     for (const name of ['Accounts/Create', 'Accounts/ResetPassword']) {
         const html = await render(name, props(name));
@@ -232,10 +244,32 @@ test('password tetap minimum 8 dan maksimum existing, tanpa aturan browser tamba
         assert.doesNotMatch(named(html, 'password'), /minlength|pattern/i);
     }
 });
+test('Buat akun memakai banner Admin, panduan aktivasi, dan pratinjau identitas', async () => {
+    const html = await render('Accounts/Create', {});
+    assert.match(html, /ui-admin-page-banner__inner[\s\S]*Buat akun baru[\s\S]*Kembali ke daftar akun/);
+    assert.match(html, /aria-label="Alur pembuatan dan aktivasi akun"[\s\S]*Peran dan identitas[\s\S]*Kata sandi awal[\s\S]*Aktivasi di daftar akun/);
+    assert.match(html, /value="perawat" checked=""|checked="" value="perawat"/);
+    assert.match(html, /ui-account-create__preview" data-role="perawat"[\s\S]*Nama pengguna baru[\s\S]*email@domain\.com/);
+    assert.match(html, /Pratinjau di daftar akun<\/h2><span[^>]*>Nonaktif<\/span>/);
+});
+test('Reset kata sandi menampilkan identitas, status akun, dan tiga kolom tersamarkan', async () => {
+    const html = await render('Accounts/ResetPassword', { account: { ...account, role: 'keluarga', is_active: false } });
+    assert.match(html, /ui-admin-page-banner__inner[\s\S]*Reset kata sandi[\s\S]*Kembali ke daftar akun/);
+    assert.match(html, /Akun yang diperbarui<\/h2><span[^>]*>Nonaktif<\/span>/);
+    assert.match(html, /Konfirmasi identitas Admin[\s\S]*Tetapkan kata sandi baru/);
+    for (const name of ['current_password', 'password', 'password_confirmation']) {
+        assert.match(named(html, name), /type="password"/);
+        assert.match(html, new RegExp('aria-controls="' + name + '" aria-label="Tampilkan '));
+    }
+    assert.match(named(html, 'current_password'), /autoComplete="current-password"/);
+    assert.match(named(html, 'password_confirmation'), /aria-describedby="reset-password-rules"/);
+});
 test('ownership keluarga nonaktif tetap ditampilkan, biodata dan perpindahan adalah form terpisah', async () => {
-    const html = await render('Residents/Edit', props('Residents/Edit'));
+    const html = await render('Residents/Edit', { ...props('Residents/Edit'), currentRoomName: 'Kamar Uji' }, { url: `/admin/residents/${id}/edit` });
     assert.match(text(html), /Saat ini: Keluarga fixture/);
-    assert.match(text(html), /hubungan tetap dipertahankan/);
+    assert.match(text(html), /hubungan tetap dipertahankan/i);
+    assert.match(text(html), /76 tahun · Kamar Uji/);
+    assert.match(html, /ui-admin-page-banner/);
     assert.match(html, /aria-label="Biodata lansia"/);
     assert.match(html, /aria-label="Ubah keluarga penanggung jawab"/);
     assert.match(named(html, 'confirm_reassignment'), /type="checkbox"/);
@@ -262,8 +296,9 @@ test('kelas NULL berbeda dari nol; legacy tidak canonical tidak memperoleh izin 
     assert.match(text(html), /Rp 0,00/);
     assert.match(text(html), /Konfigurasi manfaat perlu diperiksa/);
     const edit = await render('ServiceClasses/Edit', { serviceClass: serviceClass('vip', { is_canonical: false }) });
-    assert.match(edit, /<button[^>]*disabled=""[^>]*>Simpan perubahan/);
+    assert.match(edit, /<button[^>]*disabled=""[^>]*><svg[^>]*>[^]*?<\/svg>Simpan perubahan/);
     assert.deepEqual(inputs(edit).map((tag) => tag.match(/name="([^"]+)"/)?.[1]), ['name', 'monthly_price']);
+    assert.match(named(edit, 'monthly_price'), /aria-describedby="class-price-hint"/);
 });
 test('kapasitas, okupansi, histori dan kamera tetap dibedakan', async () => {
     const html = await render('Rooms/Show', { room: { ...room, capacity: 3, active_occupancy: 2, is_active: false } });
@@ -272,6 +307,18 @@ test('kapasitas, okupansi, histori dan kamera tetap dibedakan', async () => {
     assert.match(text(html), /Penghuni aktif 2/);
     assert.match(text(html), /Riwayat masa tinggal Tersedia/);
     assert.match(text(html), /Kamera tertaut Ada/);
+    assert.match(text(html), /2 \/ 3 terisi \(67%\)/);
+});
+test('kamar menampilkan ringkasan server dan pilihan kapasitas khusus untuk pembuatan', async () => {
+    const list = await render('Rooms/Index', { ...props('Rooms/Index'), roomSummary: { active: 17, occupied: 8, capacity: 24, vip: 7 } });
+    assert.match(text(list), /Total kamar aktif 17 kamar Total penghuni \/ kapasitas 8 \/ 24 tempat Kamar VIP \/ Kelas 1 7 kamar/);
+    const create = await render('Rooms/Create', props('Rooms/Create'));
+    const options = inputs(create).filter((tag) => tag.includes('name="capacity_choice"'));
+    assert.equal(options.length, 4);
+    assert.deepEqual(options.map((tag) => tag.match(/value="([^"]+)"/)?.[1]), ['1', '2', '4', 'custom']);
+    assert.match(text(create), /1 Tempat \(VIP\) 2 Tempat 4 Tempat Custom/);
+    assert.equal(named(create, 'capacity'), undefined);
+    assert.doesNotMatch(await render('Rooms/Edit', props('Rooms/Edit')), /name="capacity_choice"/);
 });
 for (const reason of ['has_stay_history', 'has_camera']) {
     test('kelas kamar tetap terkunci karena ' + reason, async () => {
@@ -320,10 +367,23 @@ test('Admin dapat mengunggah dan melihat pratinjau privat pada kamera nonaktif',
     const html = await render('Cameras/Show', { camera: cameraProps, simulation, upload_limit_bytes: 2097152 });
     assert.match(text(html), /Unggah klip MP4.*Maksimal 2 MiB.*Simpan klip/);
     assert.ok(html.includes(`src="${path}"`));
+    assert.match(html, /ui-camera-preview__controls/);
+    assert.match(html, /ui-camera-preview__upload/);
     assert.doesNotMatch(html.match(/<video\b[^>]*>/)[0], /controls=/);
     const active = await render('Cameras/Show', { camera, simulation: { ...simulation, media_path: 'https://example.test/private.mp4' } });
     assert.match(text(active), /Nonaktifkan kamera sebelum mengganti klip/);
     assert.doesNotMatch(active, /<video\b|name="video"/);
+});
+test('ringkasan kamera memakai angka server dan tidak menampilkan arsip pada kamera aktif', async () => {
+    const value = props('Cameras/Index');
+    const active = { ...camera, archive_block_reason: 'Nonaktifkan kamera sebelum mengarsipkannya.', deletion_block_reason: 'Nonaktifkan kamera sebelum menghapusnya.' };
+    const eligible = { ...camera, id: second, name: 'Kamera operasional lama', is_active: false, archive_block_reason: null, deletion_block_reason: 'Riwayat dipertahankan.' };
+    const html = await render('Cameras/Index', { ...value, cameras: page([active, eligible]), cameraSummary: { total: 5, active: 2, rooms: 5 } });
+    assert.match(text(html), /Total kamera terdaftar 5 kamera Aktif administrasi 2 kamera Kamar terpasang 5 kamar/);
+    assert.deepEqual(Array.from(html.matchAll(/aria-label="Arsipkan kamera ([^"]+)"/g), (match) => match[1]), [eligible.name]);
+    const create = await render('Cameras/Create', props('Cameras/Create'));
+    const sourceTypes = inputs(create).filter((control) => control.includes('name="source_type"'));
+    assert.deepEqual(sourceTypes.map((control) => control.match(/value="([^"]+)"/)?.[1]), ['webcam', 'uploaded_video', 'rtsp']);
 });
 test('sumber MP4 saat pendaftaran menampilkan unggahan, batas, dan status tanpa referensi privat', async () => {
     const form = { data: { room_id: room.id, name: 'Fixture', source_type: 'uploaded_video', video: { name: 'klip.mp4', size: 2097152 } },
@@ -359,15 +419,22 @@ test('stay memerlukan enrollment, kamar penuh atau kapasitas tidak sah tidak dap
     assert.match(text(blocked), /Belum ada enrollment aktif/);
 });
 test('histori mempertahankan snapshot, dua timestamp dan pagination independen', async () => {
-    const staysUrl = '/admin/residents/' + id + '/operations?stays_page=2&enrollments_page=1';
-    const enrollmentsUrl = '/admin/residents/' + id + '/operations?stays_page=1&enrollments_page=2';
-    const html = await render('Operations/Index', { resident, operations, stays: page([stay], { next_page_url: staysUrl }), enrollments: page([enrollment], { next_page_url: enrollmentsUrl }) });
-    assert.match(text(html), /Snapshot: Rp 321\.000,05/);
-    assert.doesNotMatch(text(html), /Snapshot: Rp 999\.999,99/);
-    assert.match(text(html), /Mulai:.*WIB.*Selesai: Masih aktif/);
+    const base = '/admin/residents/' + id + '/operations';
+    const staysUrl = base + '?stays_page=2&enrollments_page=1';
+    const enrollmentsUrl = base + '?history=enrollments&stays_page=1&enrollments_page=2';
+    const value = { resident, operations, stays: page([stay], { next_page_url: staysUrl }),
+        enrollments: page([{ ...enrollment, ended_at: '2026-01-03T02:03:00Z' }], { next_page_url: enrollmentsUrl }) };
+    const html = await render('Operations/Index', value, { url: base + '?stays_page=1&enrollments_page=1' });
+    assert.match(text(html), /Snapshot tarif: Rp 321\.000,05/);
+    assert.doesNotMatch(text(html), /Rp 999\.999,99/);
+    assert.match(text(html), /2 Jan 2026, 09\.02 WIB Masih aktif/);
+    assert.match(text(html), /2 Jan 2026, 08\.02 WIB 3 Jan 2026, 09\.03 WIB/);
     assert.ok(html.includes(staysUrl.replaceAll('&', '&amp;')));
     assert.ok(html.includes(enrollmentsUrl.replaceAll('&', '&amp;')));
-    assert.match(html, /<button[^>]*disabled=""[^>]*>Tutup enrollment/);
+    assert.match(html, /<button[^>]*disabled=""[^>]*>.*?<\/svg>Tutup enrollment/);
+    assert.match(html, /aria-current="page"[^>]*><svg[^>]*>.*?<\/svg>Riwayat masa tinggal/);
+    const activeEnrollments = await render('Operations/Index', value, { url: enrollmentsUrl });
+    assert.match(activeEnrollments, /aria-current="page"[^>]*><svg[^>]*>.*?<\/svg>Riwayat enrollment/);
 });
 test('riwayat kosong dan NULL tarif tidak diubah menjadi harga/penempatan fiktif', async () => {
     const html = await render('Operations/Index', { resident, operations: { stay: null, enrollment: { ...enrollment, monthly_price: null } }, stays: page(), enrollments: page() });

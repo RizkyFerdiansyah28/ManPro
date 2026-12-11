@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Resources\IncidentResource;
 use App\Support\IncidentVersion;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,16 +21,22 @@ class IncidentReadService
         if (! empty($filters['status'])) {
             $query->where('f.status', $filters['status']);
         }
-        // Count dan page berasal dari satu snapshot, tanpa join one-to-many jurnal.
+        // Ringkasan dan halaman memakai snapshot filter yang sama.
         $sql = $query->toSql();
         $result = DB::selectOne("WITH incidents AS MATERIALIZED ($sql)
-            SELECT (SELECT count(*) FROM incidents)::int AS total,
-                COALESCE((SELECT jsonb_agg(to_jsonb(page)) FROM (
+            SELECT statement_timestamp() AS as_of, count(*)::int AS total,
+                count(*) FILTER (WHERE status IN ('pending', 'acknowledged'))::int AS open,
+                count(*) FILTER (WHERE status = 'resolved')::int AS resolved,
+                count(*) FILTER (WHERE status = 'false_alarm')::int AS false_alarm,
+                COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY occurred_at DESC, id DESC) FROM (
                     SELECT * FROM incidents ORDER BY occurred_at DESC,id DESC LIMIT ? OFFSET ?
-                ) page),'[]'::jsonb)::text AS records", [...$query->getBindings(), $perPage, ($page - 1) * $perPage]);
+                ) page),'[]'::jsonb)::text AS records
+            FROM incidents", [...$query->getBindings(), $perPage, ($page - 1) * $perPage]);
         $data = array_map(fn ($row) => (new IncidentResource($row))->resolve($request), json_decode($result->records));
 
         return ['records' => $this->page($data, $result->total, $page, $perPage, '/monitoring/incidents', $filters),
+            'summary' => ['open' => $result->open, 'resolved' => $result->resolved, 'false_alarm' => $result->false_alarm],
+            'as_of' => CarbonImmutable::parse($result->as_of)->utc()->toISOString(),
             'filters' => ['status' => $filters['status'] ?? '', 'per_page' => $perPage]];
     }
 

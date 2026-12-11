@@ -44,12 +44,18 @@ final class PaymentHttpReader
     {
         $this->readiness->entry();
         abort_unless($actor->is_active && in_array($actor->role, ['admin', 'keluarga'], true), 403);
+        $summary = null;
         if ($actor->role === 'admin') {
             $query = DB::table('public.payments as p')->join('public.invoices as i', 'i.id', '=', 'p.invoice_id')
                 ->join('public.elderlies as e', 'e.id', '=', 'i.elderly_id')->join('public.users as f', 'f.id', '=', 'i.bill_to_family_id')
                 ->where('p.billing_schema_version', 1)->where('i.billing_schema_version', 1)->where('p.submission_channel', 'family_upload')
-                ->whereExists(fn ($q) => $q->selectRaw('1')->from('public.users')->where('id', $actor->id)->where('role', 'admin')->where('is_active', true))
-                ->select('p.id', 'p.invoice_id', 'p.status', 'p.submitted_at', 'i.number as invoice_number', 'i.elderly_id', 'i.bill_to_family_id', 'i.billing_month', 'e.name as resident_name_current', 'f.name as owner_name_current')->selectRaw('p.amount::text AS amount');
+                ->whereExists(fn ($q) => $q->selectRaw('1')->from('public.users')->where('id', $actor->id)->where('role', 'admin')->where('is_active', true));
+            $counts = (clone $query)->selectRaw("count(*) AS total, count(*) FILTER (WHERE p.status='verified') AS verified,
+                count(*) FILTER (WHERE p.status='pending') AS pending,
+                COALESCE(sum(p.amount) FILTER (WHERE p.status='verified'),0.00)::text AS verified_amount")->first();
+            $summary = ['total' => (int) $counts->total, 'verified' => (int) $counts->verified,
+                'pending' => (int) $counts->pending, 'verified_amount' => $counts->verified_amount];
+            $query->select('p.id', 'p.invoice_id', 'p.status', 'p.submitted_at', 'i.number as invoice_number', 'i.elderly_id', 'i.bill_to_family_id', 'i.billing_month', 'e.name as resident_name_current', 'f.name as owner_name_current')->selectRaw('p.amount::text AS amount');
             if (isset($filters['status'])) {
                 $query->where('p.status', $filters['status']);
             }
@@ -82,7 +88,8 @@ final class PaymentHttpReader
             return $data;
         }, $rows);
 
-        return ['data' => array_slice($rows, 0, 20), 'page' => $page, 'has_more' => count($rows) > 20];
+        return ['data' => array_slice($rows, 0, 20), 'page' => $page, 'has_more' => count($rows) > 20,
+            ...($summary === null ? [] : ['summary' => $summary])];
     }
 
     public function detail(User $actor, string $id): array

@@ -93,6 +93,7 @@ function props(name) {
     return { resident: resident(), as_of: instant };
 }
 const inputs = (html) => [...html.matchAll(/<(?:input|select)\b[^>]*>/g)].map((match) => match[0]);
+const withoutBrandImage = (html) => html.replace(/<img\b[^>]*class="ui-brand-mark"[^>]*src="\/resources\/images\/silansia-brand-mark\.png"[^>]*>/g, '');
 
 for (const name of ['Dashboard', 'Index', 'Show']) {
     test('portal aktif menjaga props, h1 tunggal, shell dan nama panjang: ' + name, async () => {
@@ -106,7 +107,7 @@ for (const name of ['Dashboard', 'Index', 'Show']) {
         assert.match(html, /href="\/keluarga"/);
         assert.match(html, /href="\/keluarga\/residents"/);
         assert.doesNotMatch(html, /href="\/(?:admin|monitoring|notifications)|aria-label="Notifikasi|ui-notification-bell/);
-        assert.doesNotMatch(html, /<video\b|<iframe\b|<canvas\b|<img\b|truncate|line-clamp|text-ellipsis/);
+        assert.doesNotMatch(withoutBrandImage(html), /<video\b|<iframe\b|<canvas\b|<img\b|truncate|line-clamp|text-ellipsis/);
         assert.doesNotMatch(html, /Memuat…|aria-busy="true"|type="file"/);
         const timestamps = [...html.matchAll(/\bdatetime="([^"]+)"/gi)].map((match) => match[1]);
         assert.ok(timestamps.includes(instant));
@@ -361,7 +362,7 @@ test('detail hanya merender whitelist, tanpa source kamera, notes, raw AI, jurna
 test('nama/error di-escape, tidak disembunyikan atau menjadi HTML', async () => {
     const html = await render('Show', { resident: resident({ name: '<img src=x onerror=fixture>' }), as_of: instant });
     assert.match(html, /&lt;img src=x onerror=fixture&gt;/);
-    assert.doesNotMatch(html, /<img\b|truncate|line-clamp/);
+    assert.doesNotMatch(withoutBrandImage(html), /<img\b|truncate|line-clamp/);
 });
 test('label dan heading berjenjang terhubung dengan target yang ada', async () => {
     const html = await render('Index', props('Index'));

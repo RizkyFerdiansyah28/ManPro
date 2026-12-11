@@ -119,6 +119,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::get('/', AdminDashboardController::class)->middleware('can:viewMonitoring')->name('home');
         Route::get('/monitoring', [MonitoringDashboardController::class, 'admin'])->middleware('can:viewMonitoring')->name('monitoring');
         Route::get('/monitoring/cctv', CctvController::class)->middleware('can:viewMonitoring')->name('cctv');
+        Route::get('/monitoring/cctv/{camera}', [CctvController::class, 'show'])->middleware('can:viewMonitoring')->whereUuid('camera')->name('cctv.show');
         Route::get('/accounts', [AccountController::class, 'index'])->name('accounts.index');
         Route::get('/accounts/create', [AccountController::class, 'create'])->name('accounts.create');
         Route::post('/accounts/perawat', [AccountController::class, 'storeCaregiver'])->name('accounts.store-perawat');
@@ -132,6 +133,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::get('/perawat', [MonitoringDashboardController::class, 'caregiver'])->middleware(['role:perawat', 'can:viewMonitoring'])->name('perawat.home');
     Route::get('/perawat/monitoring/cctv', CctvController::class)->middleware(['role:perawat', 'can:viewMonitoring'])->name('perawat.cctv');
+    Route::get('/perawat/monitoring/cctv/{camera}', [CctvController::class, 'show'])->middleware(['role:perawat', 'can:viewMonitoring'])->whereUuid('camera')->name('perawat.cctv.show');
     Route::get('/keluarga', FamilyDashboardController::class)->middleware('role:keluarga')->name('keluarga.home');
     Route::get('/keluarga/monitoring/cctv', [FamilyCameraController::class, 'index'])->middleware('role:keluarga')->name('keluarga.cctv');
     Route::prefix('keluarga/residents')->name('keluarga.residents.')->middleware('role:keluarga')->group(function () {

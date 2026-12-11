@@ -1,0 +1,181 @@
+.ui-cameras-page {
+    --camera-tint: color-mix(in srgb, var(--color-ui-success-subtle) 31%, var(--color-ui-surface));
+    --camera-padding: clamp(1rem, 2vw, 1.5rem);
+    container-type: inline-size;
+    gap: 1.25rem;
+}
+
+.ui-camera-summary > div:first-child { --directory-tint: var(--color-ui-primary-subtle); --directory-ink: var(--color-ui-primary-hover); }
+.ui-camera-summary > div:nth-child(2) { --directory-tint: var(--color-ui-success-subtle); --directory-ink: var(--color-ui-success); }
+.ui-camera-summary > div:last-child { --directory-tint: var(--color-brand-cream); --directory-ink: var(--color-ui-warning); }
+.ui-camera-list .ui-management-form__fields { display: grid; gap: .875rem; }
+.ui-camera-list .ui-management-form__fields > button[type='submit'] { justify-self: stretch; }
+.ui-camera-list__clear { justify-self: start; }
+.ui-camera-search { position: relative; }
+.ui-camera-search svg { position: absolute; top: 50%; left: .75rem; width: 1rem; height: 1rem; transform: translateY(-50%); pointer-events: none; }
+.ui-camera-search .ui-field-control { padding-inline-start: 2.375rem; }
+.ui-camera-list__table { min-width: 36rem; }
+.ui-camera-list__table th:last-child { width: 32%; }
+.ui-camera-list__table small, .ui-camera-room-picker small { display: block; margin-top: .125rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-camera-list__table td:last-child .ui-camera-row-actions { align-items: center; justify-content: end; gap: .5rem; }
+.ui-camera-list .ui-camera-row-actions .ui-button { min-height: 2.25rem; padding: .375rem .625rem; font-size: var(--text-ui-caption); }
+.ui-camera-list nav { margin: 0; padding: .625rem 1.25rem; border-top: 1px solid var(--color-ui-divider); color: var(--color-ui-text-secondary); }
+.ui-camera-list nav[aria-label^='Halaman'] > div { gap: .375rem; }
+.ui-camera-list nav[aria-label^='Halaman'] :is(a, [aria-disabled]) { min-height: 2.25rem; padding: .375rem .625rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); background: var(--camera-tint); color: var(--color-ui-text-secondary); }
+.ui-camera-list nav[aria-label^='Halaman'] a:hover { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+.ui-camera-status { gap: .375rem; }
+.ui-camera-status::before { content: ''; flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }
+
+.ui-camera-card, .ui-camera-layout > .ui-management-form {
+    min-width: 0;
+    padding: var(--camera-padding);
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-overlay);
+    background: var(--color-ui-surface);
+}
+.ui-camera-card h2, .ui-camera-note h2 { color: var(--color-ui-text); font-size: var(--text-ui-title); font-weight: 600; }
+.ui-camera-card h3, .ui-camera-note strong { font-size: var(--text-ui-body); font-weight: 600; }
+.ui-camera-layout, .ui-camera-aside, .ui-camera-edit__fields, .ui-camera-edit-summary { display: grid; align-items: start; min-width: 0; gap: 1.25rem; }
+.ui-camera-aside { gap: 1rem; }
+.ui-camera-layout .ui-management-form__fields, .ui-camera-edit__fields, .ui-camera-edit-summary { gap: 1rem; }
+.ui-camera-layout .ui-field-label { justify-content: space-between; }
+.ui-camera-heading-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--radius-ui-control);
+    background: var(--color-ui-primary-subtle);
+    color: var(--color-ui-primary-hover);
+}
+.ui-camera-heading-icon--warm { background: var(--color-brand-cream); color: var(--color-ui-warning); }
+.ui-camera-heading-icon svg, .ui-camera-note > svg, .ui-camera-form-actions svg,
+.ui-camera-edit-summary__actions svg, .ui-camera-preview__upload svg, .ui-camera-banner-actions svg { flex: none; width: 1rem; height: 1rem; }
+.ui-camera-card-title, .ui-camera-card--notice, .ui-camera-note { display: flex; align-items: start; gap: .75rem; }
+.ui-camera-card-title { align-items: center; }
+.ui-camera-note {
+    min-width: 0;
+    padding: .875rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-control);
+    background: var(--camera-tint);
+    color: var(--color-ui-text-secondary);
+    font-size: var(--text-ui-caption);
+    line-height: 1.65;
+}
+.ui-camera-note--warning { border-color: var(--color-brand-accent); background: var(--color-ui-warning-subtle); color: var(--color-ui-warning); }
+.ui-camera-note--warning h2 { color: inherit; }
+.ui-camera-note > svg { margin-top: .1875rem; }
+.ui-camera-source-guide { display: grid; gap: .625rem; margin-top: .875rem; list-style: none; }
+.ui-camera-source-guide li, .ui-camera-access, .ui-camera-facts > div, .ui-camera-edit-summary dl > div {
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-control);
+    background: var(--camera-tint);
+}
+.ui-camera-source-guide p, .ui-camera-card--notice p, .ui-camera-info-heading p, .ui-camera-access p {
+    margin-top: .25rem;
+    color: var(--color-ui-text-secondary);
+    font-size: var(--text-ui-caption);
+    line-height: 1.65;
+}
+.ui-camera-access p + p { margin-top: .5rem; }
+.ui-camera-form-actions, .ui-camera-banner-actions, .ui-camera-banner-title { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; min-width: 0; }
+.ui-admin-page-banner .ui-management-actions > .ui-camera-banner-actions { justify-content: flex-end; flex: 0 1 auto; }
+.ui-camera-room-picker { gap: .625rem; border-color: var(--color-ui-divider); background: var(--camera-tint); }
+.ui-camera-room-picker__title { font-weight: 600; }
+.ui-camera-room-picker__options { display: grid; gap: .5rem; }
+.ui-camera-room-picker .ui-management-choice { align-items: center; padding: .625rem .75rem; border-color: var(--color-ui-divider); background: var(--color-ui-surface); }
+.ui-camera-room-picker .ui-management-choice:has(input:checked) { border-color: var(--color-ui-primary); background: var(--color-ui-primary-subtle); }
+.ui-camera-room-picker .ui-management-choice-control { margin: 0; }
+.ui-camera-room-picker nav { margin-top: .1875rem; align-items: center; }
+.ui-camera-room-picker nav .ui-button { min-height: 2rem; padding: .375rem .625rem; font-size: var(--text-ui-caption); }
+.ui-camera-room-picker .ui-field-error:empty { display: none; }
+.ui-camera-confirm { border-color: var(--color-ui-divider); background: var(--camera-tint); }
+.ui-camera-source-options > div, .ui-camera-source-fields { display: grid; gap: .625rem; min-width: 0; }
+.ui-camera-source-options > div { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: .5rem; }
+.ui-camera-source-choice { position: relative; min-width: 0; }
+.ui-camera-source-choice input { position: absolute; width: 1px; height: 1px; inset: 50% auto auto 50%; clip-path: inset(50%); }
+.ui-camera-source-choice span {
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: .375rem;
+    height: 100%;
+    padding: .625rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-control);
+    background: var(--camera-tint);
+    cursor: pointer;
+    font-size: var(--text-ui-caption);
+    overflow-wrap: anywhere;
+}
+.ui-camera-source-choice svg { width: 1rem; height: 1rem; }
+.ui-camera-source-choice input:checked + span { border-color: var(--color-ui-primary); background: color-mix(in srgb, var(--color-ui-primary-subtle) 70%, var(--color-ui-surface)); }
+.ui-camera-source-choice input:focus-visible + span { outline: 2px solid var(--color-ui-focus); outline-offset: -2px; }
+.ui-camera-source-choice input:disabled + span { opacity: .7; cursor: not-allowed; }
+
+.ui-camera-edit > .ui-management-form--editor { max-width: none; padding: 0; border: 0; background: transparent; }
+.ui-camera-edit > .ui-management-form--editor > .ui-management-unsaved { display: none; }
+.ui-camera-heading-row, .ui-camera-info-heading, .ui-camera-preview__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .625rem; padding-bottom: .875rem; border-bottom: 1px solid var(--color-ui-divider); }
+.ui-camera-edit-summary dl { display: grid; gap: .5rem; }
+.ui-camera-edit-summary dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .375rem .625rem; }
+.ui-camera-edit-summary dl dt, .ui-camera-facts dt { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-camera-edit-summary dl dd, .ui-camera-facts dd { font-weight: 600; overflow-wrap: anywhere; }
+.ui-camera-edit-summary__actions { display: grid; gap: .625rem; }
+.ui-camera-info-heading > div { flex: 1 1 13rem; min-width: 0; }
+.ui-camera-info-heading + .ui-camera-layout { margin-top: 1rem; }
+.ui-camera-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+.ui-camera-facts dd { margin-top: .1875rem; }
+.ui-camera-facts .ui-camera-fact-note { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); font-weight: 400; }
+.ui-cameras-page .ui-button--secondary { border-color: var(--color-ui-divider); }
+.ui-camera-info-heading .ui-button--secondary { background: var(--camera-tint); }
+
+.ui-camera-preview__heading > div, .ui-camera-preview__caption { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ui-camera-preview__heading > p, .ui-camera-preview__caption { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-camera-preview__layout { display: grid; grid-template-areas: 'media' 'controls' 'upload'; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0 1rem; margin-top: 1rem; }
+.ui-camera-preview__media, .ui-camera-preview__placeholder { grid-area: media; min-width: 0; margin-bottom: .625rem; }
+.ui-camera-preview__placeholder {
+    position: relative;
+    display: grid;
+    aspect-ratio: 16 / 9;
+    place-items: center;
+    padding: 2.25rem .75rem .75rem;
+    border-radius: var(--radius-ui-control);
+    background: #19332d;
+    color: var(--color-ui-surface);
+    text-align: center;
+}
+.ui-camera-preview__placeholder > span { position: absolute; top: .75rem; left: .75rem; }
+.ui-camera-preview__overlay { position: absolute; inset: .75rem .75rem auto; display: flex; justify-content: space-between; gap: .625rem; color: #fff; pointer-events: none; }
+.ui-camera-preview__overlay > span, .ui-camera-preview__placeholder > span { padding: .25rem .625rem; border-radius: 999px; background: #19332d; color: #fff; font-size: var(--text-ui-caption); }
+.ui-camera-preview__placeholder > span { background: var(--color-ui-primary-hover); }
+.ui-camera-preview__caption { justify-content: space-between; margin-top: .5rem; }
+.ui-camera-preview__controls, .ui-camera-preview__side { min-width: 0; padding: .875rem; border: 1px solid var(--color-ui-divider); background: var(--camera-tint); }
+.ui-camera-preview__controls { grid-area: controls; border-bottom: 0; border-radius: var(--radius-ui-control) var(--radius-ui-control) 0 0; }
+.ui-camera-preview__controls .ui-button { flex: 1 1 auto; }
+.ui-camera-preview__side { grid-area: upload; border-radius: var(--radius-ui-control); }
+[data-playable='true'] > .ui-camera-preview__side { border-radius: 0 0 var(--radius-ui-control) var(--radius-ui-control); }
+.ui-camera-preview__side > p { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-camera-preview__upload { display: grid; gap: .75rem; }
+.ui-camera-preview__upload > .ui-button { justify-self: end; }
+.ui-cameras-page .ui-camera-upload-limit { padding: .625rem .875rem; border: 1px solid var(--color-ui-divider); background: var(--color-ui-surface); font-size: var(--text-ui-caption); }
+.ui-cameras-page input[type='file']::file-selector-button { margin-inline-end: .5rem; padding: .25rem .5rem; border: 1px solid var(--color-ui-divider); border-radius: .25rem; background: var(--camera-tint); color: var(--color-ui-text); }
+
+@media (hover: hover) {
+    .ui-cameras-page .ui-button--secondary:hover:not(:disabled) { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+    .ui-camera-source-choice input:not(:checked):not(:disabled) + span:hover { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+}
+@container (min-width: 36rem) {
+    .ui-camera-list .ui-management-form__fields { grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) minmax(0, .7fr); }
+    .ui-camera-list__clear { grid-column: 1 / -1; }
+    .ui-camera-source-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container (min-width: 48rem) {
+    .ui-camera-layout { grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); }
+    .ui-camera-preview__layout { grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); grid-template-areas: 'media upload'; }
+    .ui-camera-preview__layout[data-playable='true'] { grid-template-areas: 'media controls' 'media upload'; grid-template-rows: auto 1fr; }
+    .ui-camera-preview__media, .ui-camera-preview__placeholder { margin-bottom: 0; }
+}

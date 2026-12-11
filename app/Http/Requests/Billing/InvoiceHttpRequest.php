@@ -54,7 +54,8 @@ class InvoiceHttpRequest extends FormRequest
                 'per_page' => ['nullable', 'integer', Rule::in([15, 30, 50])]];
         }
         if ($this->routeIs('*.create')) {
-            return ['elderly_id' => ['nullable', 'string', 'uuid'], 'billing_month' => ['nullable', ...$month]];
+            return ['elderly_id' => ['nullable', 'string', 'uuid'], 'billing_month' => ['nullable', ...$month],
+                'mode' => ['nullable', Rule::in(['initial'])]];
         }
 
         return [];

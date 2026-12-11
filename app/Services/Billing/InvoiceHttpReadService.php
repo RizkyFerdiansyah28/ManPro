@@ -38,13 +38,18 @@ final class InvoiceHttpReadService
         $parameters[] = $offset;
         $jsonSort = str_replace('i.', 'records.', $sort);
         $row = $this->snapshot(fn () => DB::selectOne($this->actorSql().",
-            filtered AS MATERIALIZED (SELECT i.id FROM public.invoices i CROSS JOIN actor WHERE true {$where}),
+            filtered AS MATERIALIZED (SELECT i.id,i.status,i.amount FROM public.invoices i CROSS JOIN actor WHERE true {$where}),
             selected AS MATERIALIZED (SELECT i.id FROM public.invoices i JOIN filtered f ON f.id=i.id ORDER BY {$sort} LIMIT ? OFFSET ?),
-            records AS (".$this->projection()." JOIN selected s ON s.id=i.id ORDER BY {$sort})
+            records AS (".$this->projection()." JOIN selected s ON s.id=i.id ORDER BY {$sort}),
+            summary AS (SELECT count(*)::int AS total,
+                COALESCE(sum(amount) FILTER (WHERE status='paid'),0.00)::text AS paid_amount,
+                COALESCE(sum(amount) FILTER (WHERE status='cancelled'),0.00)::text AS cancelled_amount FROM filtered)
             SELECT /* invoice-http-snapshot */ EXISTS(SELECT 1 FROM actor) AS authorized,
-                (SELECT count(*)::int FROM filtered) AS total,COALESCE((SELECT jsonb_agg(to_jsonb(records) ORDER BY {$jsonSort}) FROM records),'[]'::jsonb)::text AS records", $parameters));
+                summary.*,COALESCE((SELECT jsonb_agg(to_jsonb(records) ORDER BY {$jsonSort}) FROM records),'[]'::jsonb)::text AS records
+            FROM summary", $parameters));
 
         return ['data' => array_map(fn ($r) => (new InvoiceResource($r))->resolve(), json_decode($row->records, true, flags: JSON_THROW_ON_ERROR)),
+            'summary' => ['paid_amount' => $row->paid_amount, 'cancelled_amount' => $row->cancelled_amount],
             ...$this->page($row->total, $page, $limit, $filters, 'index')];
     }
 

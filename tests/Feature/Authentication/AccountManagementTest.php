@@ -116,12 +116,14 @@ class AccountManagementTest extends PostgresFeatureTestCase
         $target = $this->account('keluarga', false, ['name' => 'Nama Unik Pencarian', 'email' => 'dicari@example.test']);
         $this->actingAs($admin)->get('/admin/accounts')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Accounts/Index')->has('accounts.data', 15)->where('accounts.total', 18)
+            ->where('roleCounts', ['keluarga' => 1, 'perawat' => 16, 'admin' => 1])
             ->missing('accounts.data.0.password')->missing('accounts.data.0.remember_token')
             ->missing('auth.user.password')->missing('auth.user.email_verified_at'));
         $this->get('/admin/accounts?page=2')->assertInertia(fn (Assert $page) => $page->has('accounts.data', 3));
         foreach (['nama UNIK', 'DICARI@EXAMPLE.TEST'] as $search) {
             $this->get('/admin/accounts?'.http_build_query(['search' => $search, 'role' => 'keluarga', 'status' => 'inactive']))
                 ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 1)
+                    ->where('roleCounts', ['keluarga' => 1, 'perawat' => 16, 'admin' => 1])
                     ->where('accounts.data.0.id', $target->id)->where('accounts.data.0.can.updateStatus', true));
         }
         $this->get('/admin/accounts?search=%25')->assertInertia(fn (Assert $page) => $page->has('accounts.data', 0));
@@ -207,7 +209,7 @@ class AccountManagementTest extends PostgresFeatureTestCase
         DB::table('password_reset_tokens')->insert(['email' => $target->email, 'token' => 'fixture-token']);
         $this->actingAs($admin)->get("/admin/accounts/{$target->id}/password")->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Admin/Accounts/ResetPassword')
-                ->where('account.id', $target->id)->missing('account.password'));
+                ->where('account.id', $target->id)->where('account.is_active', false)->missing('account.password'));
         $payload = ['password' => 'KataSandiPengganti456', 'password_confirmation' => 'KataSandiPengganti456'];
         $this->post("/admin/accounts/{$target->id}/password", [...$payload, 'current_password' => 'Salah12345678'])
             ->assertSessionHasErrors('current_password')->assertSessionMissing('_old_input.current_password');

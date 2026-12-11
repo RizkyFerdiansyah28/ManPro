@@ -303,4 +303,35 @@ class IncidentAccessAndIdentityTest extends IncidentFeatureTestCase
         $this->get('/monitoring/incidents/invalid?notes=PRIVATE-QUERY')->assertRedirect();
         $this->get('/monitoring/incidents/invalid')->assertNotFound()->assertDontSee('SQLSTATE');
     }
+
+    public function test_history_summary_tracks_filtered_totals_before_pagination(): void
+    {
+        $path = '/monitoring/incidents';
+        $empty = $this->listing(['status' => 'resolved'], $path);
+        $this->assertSame(0, $empty['records']['total']);
+        $this->assertSame(['open' => 0, 'resolved' => 0, 'false_alarm' => 0], $empty['summary']);
+
+        for ($i = 0; $i < 14; $i++) {
+            $this->fall();
+        }
+        $this->fall('acknowledged');
+        $this->fall('resolved', changes: ['occurred_at' => $this->eventTime->subDays(45)]);
+        $newest = $this->fall('resolved', changes: ['occurred_at' => $this->eventTime->addMinute()]);
+        $this->fall('false_alarm');
+        $this->event('gait');
+
+        $first = $this->listing(['per_page' => 15], $path);
+        $this->assertSame(19, $first['records']['total']);
+        $this->assertSame($newest->fallIncident->id, $first['records']['data'][0]['id']);
+        $this->assertMatchesRegularExpression('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\z/', $first['as_of']);
+        $this->assertSame(['open' => 16, 'resolved' => 2, 'false_alarm' => 1], $first['summary']);
+        $next = $this->listing(['per_page' => 15, 'page' => 2], $path);
+        $this->assertCount(4, $next['records']['data']);
+        $this->assertSame($first['summary'], $next['summary']);
+
+        $this->assertSame(['open' => 15, 'resolved' => 0, 'false_alarm' => 0], $this->listing(['status' => 'pending'], $path)['summary']);
+        $this->assertSame(['open' => 1, 'resolved' => 0, 'false_alarm' => 0], $this->listing(['status' => 'acknowledged'], $path)['summary']);
+        $this->assertSame(['open' => 0, 'resolved' => 2, 'false_alarm' => 0], $this->listing(['status' => 'resolved'], $path)['summary']);
+        $this->assertSame(['open' => 0, 'resolved' => 0, 'false_alarm' => 1], $this->listing(['status' => 'false_alarm'], $path)['summary']);
+    }
 }

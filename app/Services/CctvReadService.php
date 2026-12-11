@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AiDetection;
 use App\Models\Camera;
 use App\Models\CameraOperatingPeriod;
 use App\Models\Room;
@@ -77,6 +78,40 @@ final class CctvReadService
             'media_path' => $clip !== null ? route($preview ? 'admin.cameras.simulation.preview' : 'monitoring.cameras.simulation.media',
                 ['camera' => $camera->id], absolute: false) : null,
         ];
+    }
+
+    public function detail(Camera $camera): array
+    {
+        $camera->loadMissing('room.serviceClass:id,name');
+        $simulation = $this->simulation($camera);
+        $events = $camera->aiDetections()
+            ->leftJoin('fall_incidents as f', fn ($join) => $join->on('f.ai_detection_id', '=', 'ai_detections.id')->where('ai_detections.event_type', 'fall'))
+            ->leftJoin('gait_observations as g', fn ($join) => $join->on('g.ai_detection_id', '=', 'ai_detections.id')->where('ai_detections.event_type', 'gait'))
+            ->whereIn('ai_detections.event_type', ['fall', 'gait'])
+            ->where('ai_detections.occurred_at', '<=', $simulation['as_of'])
+            ->orderByDesc('ai_detections.occurred_at')->orderByDesc('ai_detections.id')
+            ->limit(30)
+            ->get(['ai_detections.id', 'ai_detections.event_type', 'ai_detections.occurred_at', 'f.id as incident_id',
+                'f.status as incident_status', 'g.category as gait_category'])
+            ->map(function (AiDetection $event) use ($camera) {
+                $day = $event->occurred_at->setTimezone('Asia/Jakarta')->toDateString();
+
+                return [
+                    'id' => $event->id,
+                    'type' => $event->event_type,
+                    'occurred_at' => $event->occurred_at->utc()->toISOString(),
+                    'incident_status' => $event->incident_status,
+                    'gait_category' => $event->gait_category,
+                    'detail_url' => $event->incident_id !== null
+                        ? route('monitoring.incidents.show', ['incident' => $event->incident_id], absolute: false)
+                        : route('monitoring.records', ['camera_id' => $camera->id, 'event_type' => $event->event_type,
+                            'range' => 'custom', 'date_from' => $day, 'date_to' => $day], absolute: false),
+                    'has_incident' => $event->incident_id !== null,
+                ];
+            });
+
+        return ['camera' => ['id' => $camera->id, 'class_name' => $camera->room?->serviceClass?->name, 'simulation' => $simulation],
+            'events' => $events];
     }
 
     public function options(): array

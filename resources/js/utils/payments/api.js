@@ -97,15 +97,25 @@ export function createPaymentApi({ fetcher = (...args) => fetch(...args), doc = 
     }
     const target = (id, p) => { insist(uuid(id) && (!p || uuid(p))); return admin + '/invoices/' + id + '/payments/' + p; };
     return {
-        list: (role, filters = {}, signal) => request((role === 'admin' ? admin + '/payments' : family) + '?' + new URLSearchParams(filters), { signal, parser: v => page(v, row => {
-            if (role !== 'admin') return invoice(row);
-            insist(uuid(row.invoice_id) && money(row.amount)); const value = { ...attempt(row), invoice_id: row.invoice_id, amount: row.amount };
-            if (row.invoice_number !== undefined) { insist(text(row.invoice_number)); value.invoice_number = row.invoice_number; }
-            if (row.resident !== undefined) value.resident = label(row.resident);
-            if (row.financial_owner !== undefined) value.financial_owner = label(row.financial_owner);
-            if (row.billing_month !== undefined) { insist(date(row.billing_month)); value.billing_month = row.billing_month; }
-            return value;
-        }) }),
+        list: (role, filters = {}, signal) => request((role === 'admin' ? admin + '/payments' : family) + '?' + new URLSearchParams(filters), { signal, parser: v => {
+            const list = page(v, row => {
+                if (role !== 'admin') return invoice(row);
+                insist(uuid(row.invoice_id) && money(row.amount));
+                const value = { ...attempt(row), invoice_id: row.invoice_id, amount: row.amount };
+                if (row.invoice_number !== undefined) { insist(text(row.invoice_number)); value.invoice_number = row.invoice_number; }
+                if (row.resident !== undefined) value.resident = label(row.resident);
+                if (row.financial_owner !== undefined) value.financial_owner = label(row.financial_owner);
+                if (row.billing_month !== undefined) { insist(date(row.billing_month)); value.billing_month = row.billing_month; }
+                return value;
+            });
+            if (role === 'admin' && v.summary !== undefined) {
+                const s = v.summary;
+                insist(object(s) && [s.total, s.verified, s.pending].every(count => Number.isSafeInteger(count) && count >= 0)
+                    && s.verified + s.pending <= s.total && typeof s.verified_amount === 'string' && /^\d{1,31}\.\d{2}$/.test(s.verified_amount));
+                list.summary = { total: s.total, verified: s.verified, pending: s.pending, verified_amount: s.verified_amount };
+            }
+            return list;
+        } }),
         detail: (role, id, payment, signal) => { insist(uuid(id)); return request(role === 'admin' ? target(id, payment) : family + '/' + id, { signal, parser: v => {
             insist(object(v));
             if (role === 'admin') return { invoice: v.invoice ? invoice(v.invoice) : null, payment: attempt(v.payment, true) };

@@ -179,7 +179,9 @@ for (const type of ['perawat', 'keluarga']) {
 }
 test('reset password memakai endpoint existing dan reset seluruh isian pada finish', () => {
     const form = mockForm({ current_password: 'Aa123456', password: 'Bb123456', password_confirmation: 'Bb123456' });
-    handler('pages/Admin/Accounts/ResetPassword', 'submit', { form, account: { id } })(event());
+    let visibility = { password: true };
+    handler('pages/Admin/Accounts/ResetPassword', 'submit', { form, account: { id }, setVisible: (value) => { visibility = value; } })(event());
+    assert.deepEqual(visibility, {});
     assert.equal(form.requests[0].method, 'post');
     assert.equal(form.requests[0].url, '/admin/accounts/' + id + '/password');
     form.requests[0].options.onFinish();

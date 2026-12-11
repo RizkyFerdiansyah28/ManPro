@@ -1,5 +1,6 @@
 .ui-login {
     --login-padding: clamp(1.25rem, 3.8vw, 4rem);
+    --color-ui-focus: var(--color-ui-success);
     display: grid;
     min-height: 100dvh;
     color: var(--color-ui-text);
@@ -56,17 +57,6 @@
 .ui-login .ui-auth-form { margin-top: 1.375rem; }
 .ui-login .ui-auth-form fieldset { gap: .875rem; }
 
-.ui-login .ui-field-control:disabled { background-color: var(--color-ui-surface); }
-
-.ui-login .ui-field-control:focus {
-    border-color: transparent;
-    outline: 2px solid var(--color-ui-success);
-    outline-offset: -2px;
-    box-shadow: none;
-}
-
-.ui-login .ui-field-control--invalid:focus { outline-color: var(--color-ui-danger); }
-
 @media (forced-colors: none) {
     .ui-login .ui-field-control:autofill {
         /* Chromium's autofill background takes precedence over author background-color. */
@@ -81,10 +71,6 @@
 .ui-login .ui-auth-submit[aria-busy='true'] {
     background-color: var(--color-ui-success);
     opacity: 1;
-}
-
-@media (forced-colors: active) {
-    .ui-login .ui-field-control:focus { outline-color: Highlight; }
 }
 
 .ui-login .ui-field-label-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: .5rem; }

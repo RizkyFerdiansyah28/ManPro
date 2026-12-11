@@ -33,6 +33,7 @@ class InvoiceHttpFoundationTest extends InvoiceHttpTestCase
         $this->assertSame('managed_v1', $detail['record_kind']);
         $index = $reader->index($s['admin']->id, ['elderly_id' => $s['elderly']->id]);
         $this->assertSame(1, $index['total']);
+        $this->assertSame(['paid_amount' => '0.00', 'cancelled_amount' => '0.00'], $index['summary']);
         $this->assertCount(1, $index['data']);
         $this->assertCount(1, $this->verifyInvoices([$s['elderly']->id]));
         $this->preserve($before, []);

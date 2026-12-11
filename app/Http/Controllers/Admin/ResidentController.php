@@ -29,18 +29,30 @@ class ResidentController extends Controller
     public function index(ResidentIndexRequest $request): Response
     {
         $filters = $request->safe()->only(['search', 'status']);
-        $query = Elderly::query()->with('family:id,name,email,is_active');
+        $query = Elderly::query()->with([
+            'family:id,name,email,is_active',
+            'activeStay' => fn ($stay) => $stay->select(['id', 'elderly_id', 'room_id'])->where('started_at', '<=', now()->format('Y-m-d H:i:s.uP')),
+            'activeStay.room:id,name',
+        ]);
         $search = trim($filters['search'] ?? '');
         if ($search !== '') {
-            $query->where('name', 'ilike', '%'.addcslashes($search, '\\%_').'%');
+            $pattern = '%'.addcslashes($search, '\\%_').'%';
+            $query->where(fn (Builder $matches) => $matches->where('name', 'ilike', $pattern)
+                ->orWhereHas('family', fn (Builder $family) => $family->where('name', 'ilike', $pattern)));
         }
         if ($status = $filters['status'] ?? null) {
             $query->where('is_active', $status === 'active');
         }
         $residents = $query->orderBy('name')->orderBy('id')->paginate(15)->withQueryString()
-            ->through(fn (Elderly $elderly) => (new ResidentResource($elderly))->resolve($request));
+            ->through(fn (Elderly $elderly) => [
+                ...(new ResidentResource($elderly))->resolve($request),
+                'current_room_name' => $elderly->activeStay?->room?->name,
+            ]);
 
-        return Inertia::render('Admin/Residents/Index', compact('residents', 'filters'));
+        $counts = Elderly::query()->selectRaw('count(*) as total, count(*) filter (where is_active) as active')->toBase()->first();
+        $residentCounts = ['total' => (int) $counts->total, 'active' => (int) $counts->active, 'inactive' => (int) $counts->total - (int) $counts->active];
+
+        return Inertia::render('Admin/Residents/Index', compact('residents', 'filters', 'residentCounts'));
     }
 
     public function create(Request $request): Response
@@ -84,8 +96,14 @@ class ResidentController extends Controller
     {
         Gate::authorize('update', $elderly);
         $elderly->load('family:id,name,email,is_active');
+        $currentRoomName = $elderly->activeStay()
+            ->where('started_at', '<=', now()->format('Y-m-d H:i:s.uP'))
+            ->with('room:id,name')->first()?->room?->name;
 
-        return Inertia::render('Admin/Residents/Edit', ['resident' => (new ResidentResource($elderly))->resolve($request)]);
+        return Inertia::render('Admin/Residents/Edit', [
+            'resident' => (new ResidentResource($elderly))->resolve($request),
+            'currentRoomName' => $currentRoomName,
+        ]);
     }
 
     public function update(UpdateResidentRequest $request, Elderly $elderly, ResidentService $service): RedirectResponse

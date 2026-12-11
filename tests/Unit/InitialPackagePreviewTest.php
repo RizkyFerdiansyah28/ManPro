@@ -53,7 +53,7 @@ class InitialPackagePreviewTest extends TestCase
         $this->assertSame(2, (new ServiceClassResource($vip))->toArray(new Request)['rooms_count']);
     }
 
-    public function test_preview_requires_both_inputs_and_uses_the_wib_calendar_without_accepting_financial_overrides(): void
+    public function test_preview_accepts_a_date_for_prefill_and_uses_the_wib_calendar_without_accepting_financial_overrides(): void
     {
         $factory = new Factory(new Translator(new ArrayLoader, 'en'), new Container);
         CarbonImmutable::withTestNow(CarbonImmutable::parse('2026-11-24T17:00:00Z'), function () use ($factory): void {
@@ -61,14 +61,17 @@ class InitialPackagePreviewTest extends TestCase
             $rules = $request->rules();
             $class = ['service_class_id' => self::CLASS_ID];
             $valid = [...$class, 'planned_start_on' => '2026-11-25'];
+            $dateOnly = ['planned_start_on' => '2026-11-25'];
 
             $this->assertSame('2026-11-25', $request->minimumStartDate());
             $this->assertTrue($factory->make([], $rules)->passes());
             $this->assertSame($valid, $factory->make($valid, $rules)->validated());
+            $this->assertSame($dateOnly, $factory->make($dateOnly, $rules)->validated());
+            $this->assertTrue($factory->make(['planned_start_on' => '2026-11-26'], $rules)->passes());
 
             foreach ([
                 [$class, 'planned_start_on'],
-                [['planned_start_on' => '2026-11-25'], 'service_class_id'],
+                [['planned_start_on' => '2026-11-24'], 'planned_start_on'],
                 [array_replace($valid, ['service_class_id' => 'bad']), 'service_class_id'],
                 [array_replace($valid, ['planned_start_on' => '2026-11-24']), 'planned_start_on'],
                 [array_replace($valid, ['planned_start_on' => '2026-11-31']), 'planned_start_on'],

@@ -5,12 +5,31 @@ import OperationPagination from '../../components/OperationPagination';
 import MonitoringSection from '../../components/Monitoring/MonitoringSection';
 import IncidentStatus from '../../components/Incidents/IncidentStatus';
 import NotificationReadAction, { notificationReadChanged } from '../../components/Notifications/NotificationReadAction';
+import NavigationIcon from '../../components/navigation/NavigationIcon';
 import Button from '../../components/ui/Button';
 import StatusBadge from '../../components/ui/StatusBadge';
 import EmptyState from '../../components/ui/EmptyState';
 import focusFormErrors from '../../utils/focusFormErrors';
 import formatMonitoringTime from '../../utils/formatMonitoringTime';
 import { notificationReadContext, submitNotificationRead } from '../../utils/notificationRead';
+
+const readStates = { all: 'Semua', unread: 'Belum dibaca', read: 'Sudah dibaca' };
+
+function InboxSummary({ summary, asOf }) {
+    const counts = summary.stale ? null : summary.data;
+    const metrics = [
+        { title: 'Notifikasi belum dibaca', value: counts?.unread_count ?? '—', icon: 'bell', note: 'Status baca terpisah dari penanganan' },
+        { title: 'Insiden pending', value: counts?.pending_count ?? '—', icon: 'incidents', note: 'Antrean staf belum diakui' },
+        { title: 'Daftar dimuat', value: <time dateTime={asOf}>{formatMonitoringTime(asOf)}</time>, icon: 'clock', note: 'Daftar dimuat ulang secara manual' },
+    ];
+
+    return <dl className="ui-notifications__summary" aria-label="Ringkasan inbox">
+        {metrics.map(({ title, value, icon, note }) => <div key={title}>
+            <dt>{title}</dt>
+            <dd><strong>{value}</strong><small>{note}</small><span className="ui-notifications__metric-icon"><NavigationIcon name={icon} /></span></dd>
+        </div>)}
+    </dl>;
+}
 
 export default function Index({ records, filters, as_of, errors = {} }) {
     const [state, setState] = useState(filters.state);
@@ -46,24 +65,44 @@ export default function Index({ records, filters, as_of, errors = {} }) {
             onFailure: () => { fail(); },
         });
     }
-    return <AppLayout><Head title="Notifikasi saya · Silansia" />
-        <div className="ui-incident-page">
-            <header className="ui-incident-page-header"><h1>Notifikasi saya</h1><p>Pemberitahuan dugaan jatuh untuk staf. Membaca notifikasi tidak mengakui atau menyelesaikan insiden. Status penanganan dapat berubah setelah notifikasi dibuat.</p><p className="ui-incident-time">Daftar dimuat <time dateTime={as_of}>{formatMonitoringTime(as_of)}</time>. Ringkasan staf diperbarui terpisah; daftar dimuat ulang secara manual.</p></header>
+    const filterId = id + '-filter';
+    const header = <header className="ui-incident-page-header ui-notifications__header">
+        <h1>Notifikasi saya</h1>
+        <p>Pemberitahuan dugaan jatuh untuk staf. Membaca notifikasi tidak mengakui atau menyelesaikan insiden. Status penanganan dapat berubah setelah notifikasi dibuat.</p>
+        <Button type="submit" form={filterId} processing={loading}><NavigationIcon name="refresh" /> {loading ? 'Memuat…' : 'Terapkan / muat ulang daftar'}</Button>
+    </header>;
+    const filter = <form id={filterId} ref={filterRef} onSubmit={load} aria-busy={loading} className="ui-notifications__filters">
+        <fieldset className="ui-notifications__status-filter" disabled={loading}>
+            <legend className="sr-only">Status baca</legend>
+            <div>
+                {Object.entries(readStates).map(([value, label]) => <label key={value}>
+                    <input className="sr-only" type="radio" name="state" value={value} checked={state === value} onChange={() => setState(value)}
+                        aria-invalid={Boolean(fieldErrors.state)} aria-describedby={fieldErrors.state ? id + '-state-error' : undefined} />
+                    <span>{label}</span>
+                </label>)}
+            </div>
+            {fieldErrors.state && <p id={id + '-state-error'} className="ui-field-error">{fieldErrors.state}</p>}
+        </fieldset>
+        <div className="ui-notifications__page-size"><label htmlFor={id + '-per-page'} className="ui-field-label">Per halaman</label>
+            <select id={id + '-per-page'} name="per_page" value={perPage} onChange={(event) => setPerPage(event.target.value)} disabled={loading}
+                aria-invalid={Boolean(fieldErrors.per_page)} aria-describedby={fieldErrors.per_page ? id + '-per-page-error' : undefined} className="ui-field-control">
+                {[15, 30, 50].map((n) => <option key={n}>{n}</option>)}
+            </select>
+            {fieldErrors.per_page && <p id={id + '-per-page-error'} className="ui-field-error">{fieldErrors.per_page}</p>}
+        </div>
+    </form>;
+
+    return <AppLayout brandTheme contentClassName="ui-incident-page ui-notifications" pageHeader={header}>{(summary) => <>
+            <Head title="Notifikasi saya · Silansia" />
             {error && <p role="alert" className="ui-incident-error">{error}</p>}
             {Object.keys(fieldErrors).length > 0 && <div ref={summaryRef} role="alert" tabIndex={-1} className="ui-incident-error">{[...new Set(Object.values(fieldErrors))].map((message, index) => <p key={index}>{message}</p>)}</div>}
-            <form ref={filterRef} onSubmit={load} aria-busy={loading} className="ui-incident-filter-bar">
-                <div className="ui-field-group"><label htmlFor={id + '-state'} className="ui-field-label">Status baca</label>
-                    <select id={id + '-state'} name="state" value={state} onChange={(event) => setState(event.target.value)} aria-invalid={Boolean(fieldErrors.state)} aria-describedby={fieldErrors.state ? id + '-state-error' : undefined} className="ui-field-control"><option value="all">Semua</option><option value="unread">Belum dibaca</option><option value="read">Sudah dibaca</option></select>
-                    {fieldErrors.state && <p id={id + '-state-error'} className="ui-field-error">{fieldErrors.state}</p>}
-                </div>
-                <div className="ui-field-group"><label htmlFor={id + '-per-page'} className="ui-field-label">Per halaman</label>
-                    <select id={id + '-per-page'} name="per_page" value={perPage} onChange={(event) => setPerPage(event.target.value)} aria-invalid={Boolean(fieldErrors.per_page)} aria-describedby={fieldErrors.per_page ? id + '-per-page-error' : undefined} className="ui-field-control">{[15, 30, 50].map((n) => <option key={n}>{n}</option>)}</select>
-                    {fieldErrors.per_page && <p id={id + '-per-page-error'} className="ui-field-error">{fieldErrors.per_page}</p>}
-                </div>
-                <Button type="submit" processing={loading}>{loading ? 'Memuat…' : 'Terapkan / muat ulang daftar'}</Button>
-            </form>
-            <MonitoringSection title="Inbox insiden" description="Status baca notifikasi terpisah dari status penanganan insiden.">
-                {!records.data.length ? <EmptyState title="Tidak ada notifikasi pada halaman dan filter ini." description="Periksa juga antrean insiden terbuka." /> : <ul className="ui-notification-list">{records.data.map((record) => <li key={record.id} className={record.read_at ? 'ui-notification-item' : 'ui-notification-item ui-notification-item--unread'}>
+            <InboxSummary summary={summary} asOf={as_of} />
+            <MonitoringSection title="Inbox insiden" description="Status baca notifikasi terpisah dari status penanganan insiden."
+                actions={filter} className="ui-notifications__inbox">
+                {!records.data.length ? <div className="ui-notifications__empty">
+                    <span><NavigationIcon name="bell" /></span>
+                    <EmptyState title="Tidak ada notifikasi pada halaman dan filter ini." description="Periksa juga antrean insiden terbuka." />
+                </div> : <ul className="ui-notification-list">{records.data.map((record) => <li key={record.id} className={record.read_at ? 'ui-notification-item' : 'ui-notification-item ui-notification-item--unread'}>
                     <div className="ui-notification-item__content">
                         <StatusBadge tone={record.read_at ? 'neutral' : 'info'}>{record.read_at ? 'Sudah dibaca' : 'Belum dibaca'}</StatusBadge>
                         <p className="ui-notification-message">{record.message}</p>
@@ -76,15 +115,14 @@ export default function Index({ records, filters, as_of, errors = {} }) {
                     </div>
                     <NotificationReadAction key={record.id + ':' + (record.read_at || 'unread')} record={record} context={context} />
                 </li>)}</ul>}
-                <div className="ui-monitoring-pagination"><OperationPagination page={records} label="notifikasi" /></div>
+                <div className="ui-notifications__pager"><OperationPagination page={records} label="notifikasi" /></div>
             </MonitoringSection>
-            <MonitoringSection title="Tandai seluruh notifikasi saya">
+            <MonitoringSection title="Tandai seluruh notifikasi saya" className="ui-notifications__mark-all">
                 <form ref={allRef} onSubmit={readAll} aria-busy={all.processing} className="ui-notification-read-all">
                     <label htmlFor={id + '-all-confirm'} className="ui-incident-confirm"><input id={id + '-all-confirm'} name="confirm" type="checkbox" required checked={all.data.confirm} disabled={all.processing} onChange={(event) => all.setData('confirm', event.target.checked)} aria-invalid={Boolean(fieldErrors.confirm)} aria-describedby={fieldErrors.confirm ? id + '-all-confirm-error' : undefined} /><span>Tandai seluruh notifikasi insiden saya yang sudah tersimpan saat tindakan diproses, termasuk halaman dan filter lain, sebagai dibaca.</span></label>
                     {fieldErrors.confirm && <p id={id + '-all-confirm-error'} className="ui-field-error">{fieldErrors.confirm}</p>}
-                    <Button type="submit" variant="secondary" processing={all.processing}>{all.processing ? 'Menyimpan…' : 'Tandai semua sebagai dibaca'}</Button>
+                    <Button type="submit" variant="secondary" processing={all.processing}><NavigationIcon name="checkCircle" /> {all.processing ? 'Menyimpan…' : 'Tandai semua sebagai dibaca'}</Button>
                 </form>
             </MonitoringSection>
-        </div>
-    </AppLayout>;
+    </>}</AppLayout>;
 }

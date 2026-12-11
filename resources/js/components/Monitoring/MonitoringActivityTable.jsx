@@ -9,8 +9,8 @@ const categories = { walking_normal: 'Berjalan normal', walking_abnormal: 'Berja
 const statuses = { pending: 'Menunggu tindak lanjut', acknowledged: 'Diakui · belum selesai', resolved: 'Selesai', false_alarm: 'Alarm palsu' };
 const tones = { pending: 'warning', acknowledged: 'info', resolved: 'neutral', false_alarm: 'neutral' };
 
-export default function MonitoringActivityTable({ records, emptyMessage = 'Belum ada rekaman yang sesuai filter.' }) {
-    if (!records.length) return <EmptyState title={emptyMessage} description="Halaman ini membaca data tersimpan. Tidak ada event buatan atau pemrosesan video." />;
+export default function MonitoringActivityTable({ records, emptyMessage = 'Belum ada rekaman yang sesuai filter.', emptyIcon }) {
+    if (!records.length) return <EmptyState title={emptyMessage} description="Halaman ini membaca data tersimpan. Tidak ada event buatan atau pemrosesan video." icon={emptyIcon} />;
     return (
         <TableFrame label="Rekaman monitoring">
             <table className="ui-monitoring-table">

@@ -13,6 +13,7 @@ use App\Models\ServiceClass;
 use App\Services\RoomService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,7 +38,21 @@ class RoomController extends Controller
         $rooms = $query->orderBy('code')->orderBy('id')->paginate(15)->withQueryString()
             ->through(fn (Room $room) => (new RoomResource($room))->resolve($request));
 
-        return Inertia::render('Admin/Rooms/Index', ['rooms' => $rooms, 'filters' => $filters, 'classes' => $this->options()]);
+        $activeRooms = Room::query()->where('rooms.is_active', true)
+            ->join('service_classes', 'service_classes.id', '=', 'rooms.service_class_id')
+            ->select('rooms.capacity', 'service_classes.code as class_code')->withCount('activeStays');
+        $summary = DB::query()->fromSub($activeRooms, 'active_rooms')
+            ->selectRaw("count(*) as active, coalesce(sum(capacity), 0) as capacity, coalesce(sum(active_stays_count), 0) as occupied,
+                count(*) filter (where class_code = 'vip') as vip")
+            ->first();
+
+        return Inertia::render('Admin/Rooms/Index', [
+            'rooms' => $rooms,
+            'filters' => $filters,
+            'classes' => $this->options(),
+            'roomSummary' => ['active' => (int) $summary->active, 'capacity' => (int) $summary->capacity,
+                'occupied' => (int) $summary->occupied, 'vip' => (int) $summary->vip],
+        ]);
     }
 
     public function create(): Response

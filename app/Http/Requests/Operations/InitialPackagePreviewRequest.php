@@ -18,7 +18,7 @@ class InitialPackagePreviewRequest extends OperationRequest
     public function rules(): array
     {
         return [
-            'service_class_id' => ['required_with:planned_start_on', 'nullable', 'uuid'],
+            'service_class_id' => ['nullable', 'uuid'],
             'planned_start_on' => ['required_with:service_class_id', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->minimumStartDate()],
             ...$this->protectedFields(['family_id', 'amount', 'room_id']),
         ];
@@ -32,7 +32,6 @@ class InitialPackagePreviewRequest extends OperationRequest
     public function messages(): array
     {
         return [...parent::messages(),
-            'service_class_id.required_with' => 'Pilih kelas layanan.',
             'planned_start_on.required_with' => 'Isi rencana tanggal mulai layanan.',
             'planned_start_on.date_format' => 'Gunakan tanggal mulai layanan yang valid.',
             'planned_start_on.after_or_equal' => 'Rencana mulai tidak boleh sebelum hari ini (WIB).'];

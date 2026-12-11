@@ -42,79 +42,7 @@
 }
 
 .ui-theme-silansia .ui-status--positive { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
-.ui-theme-silansia .ui-notification-link { border-color: var(--color-ui-divider); color: var(--color-ui-text); }
-.ui-theme-silansia .ui-notification-count { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
-.ui-theme-silansia .ui-notification-queue { color: var(--color-ui-warning); }
-.ui-theme-silansia .ui-shell__notifications :is(.text-slate-500, .text-slate-600) { color: var(--color-ui-text-secondary); }
-.ui-theme-silansia .ui-shell__notifications .text-red-800 { color: var(--color-ui-danger); }
-
-.ui-shell--admin-dashboard { --dashboard-gutter: 1rem; --dashboard-width: 85rem; }
-.ui-shell--admin-dashboard .ui-shell__main { max-width: none; padding: 0 0 2.5rem; }
-.ui-shell--admin-dashboard .ui-topbar,
-.ui-admin-dashboard__intro,
-.ui-dashboard-content { width: 100%; max-width: var(--dashboard-width); margin-inline: auto; padding-inline: var(--dashboard-gutter); }
-.ui-shell--admin-dashboard .ui-topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'menu account' 'notifications notifications';
-    gap: .5rem 1rem;
-    min-height: 0;
-    padding-block: .625rem;
-}
-.ui-shell--admin-dashboard .ui-topbar__menu { grid-area: menu; justify-self: start; }
-.ui-shell--admin-dashboard .ui-topbar__account { grid-area: account; }
-.ui-shell--admin-dashboard .ui-topbar .ui-shell__notifications { grid-area: notifications; min-width: 0; }
-.ui-shell--admin-dashboard .ui-notification-compact { padding: 0; }
-.ui-notification-compact .ui-notification-items { gap: 0 .875rem; }
-.ui-notification-compact .ui-notification-link { border-radius: 999px; background: var(--color-ui-surface); font-size: var(--text-ui-caption); }
-.ui-notification-compact .ui-notification-queue { color: var(--color-ui-primary-hover); }
-.ui-notification-compact .ui-notification-refresh { display: inline-grid; width: var(--spacing-ui-control); place-items: center; }
-.ui-notification-compact svg { width: 1rem; height: 1rem; flex: none; }
-.ui-notification-compact .ui-notification-pending { display: flex; align-items: center; gap: .375rem; }
-.ui-notification-compact .ui-notification-pending::before,
-.ui-admin-dashboard__time::before { content: ''; flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: var(--color-brand-primary); }
-
-@media (width < 48rem) {
-    .ui-notification-compact .ui-notification-items {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas: 'bell refresh' 'pending queue';
-    }
-    .ui-notification-compact .ui-notification-link { grid-area: bell; justify-self: start; }
-    .ui-notification-compact .ui-notification-pending { grid-area: pending; }
-    .ui-notification-compact .ui-notification-queue { grid-area: queue; }
-    .ui-notification-compact .ui-notification-refresh { grid-area: refresh; justify-self: end; }
-}
-
-@media (hover: hover) {
-    .ui-shell--admin-dashboard :is(.ui-button--secondary, .ui-notification-link):hover:not(:disabled) {
-        border-color: var(--color-ui-primary);
-        background-color: var(--color-ui-surface);
-    }
-    .ui-shell--admin-dashboard .ui-navigation__link:hover:not([aria-current='page']) {
-        border-color: var(--color-ui-divider);
-        background-color: var(--color-ui-surface);
-    }
-}
-
 .ui-admin-dashboard { display: grid; min-width: 0; gap: 1rem; }
-.ui-admin-dashboard__header {
-    border-bottom: 1px solid var(--color-ui-divider);
-    background: var(--color-brand-subtle);
-}
-.ui-admin-dashboard__intro {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: .75rem 1.5rem;
-    padding-block: 1.25rem;
-}
-.ui-dashboard-content { padding-block-start: 1.5rem; }
-.ui-admin-dashboard__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; margin-bottom: .5rem; font-size: var(--text-ui-caption); }
-.ui-admin-dashboard__header h1 { font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.25; font-weight: 600; }
-.ui-admin-dashboard__header h1 + p { margin-top: .375rem; color: var(--color-ui-text-secondary); }
-.ui-admin-dashboard__time { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .3rem; width: fit-content; padding: .125rem .625rem; border: 1px solid var(--color-brand-secondary); border-radius: 999px; background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
 .ui-admin-dashboard__controls { display: flex; flex-wrap: wrap; gap: .5rem; }
 .ui-admin-dashboard__controls svg { width: 1rem; height: 1rem; flex: none; }
 .ui-admin-dashboard__overview, .ui-admin-dashboard__columns, .ui-admin-dashboard__actions {
@@ -184,8 +112,6 @@
     .ui-admin-dashboard__overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 48rem) {
-    .ui-shell--admin-dashboard { --dashboard-gutter: 1.5rem; }
-    .ui-shell--admin-dashboard .ui-topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'menu notifications account'; }
     .ui-admin-dashboard { gap: 1.5rem; }
     .ui-admin-dashboard__overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .ui-admin-dashboard__finance-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -200,14 +126,4 @@
     .ui-admin-dashboard :is(.ui-admin-dashboard__attention-list, .ui-admin-dashboard__distribution .ui-admin-dashboard__bars) { grid-auto-rows: 1fr; }
     .ui-admin-dashboard__attention-list a { height: 100%; }
     .ui-admin-dashboard__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-@media (min-width: 80rem) {
-    .ui-shell--admin-dashboard { --dashboard-gutter: 2rem; }
-    .ui-shell--admin-dashboard .ui-topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'notifications account'; }
-}
-
-@media (min-width: 100rem) {
-    .ui-shell--admin-dashboard { --dashboard-width: none; }
-    .ui-shell--admin-dashboard .ui-shell__footer { max-width: none; }
 }

@@ -16,6 +16,7 @@ class CameraResource extends JsonResource
             'has_source_reference' => $this->resource->getRawOriginal('source_reference') !== null,
             'is_archived' => $this->archived_at !== null,
             'detections_count' => (int) $this->ai_detections_count,
+            'has_operating_history' => $this->whenHas('operating_periods_exists', fn () => (bool) $this->operating_periods_exists),
             'archive_block_reason' => $this->whenHas('open_operating_periods_exists', fn () => $this->resource->archiveBlockReason(
                 $this->ai_detections_count > 0 || $this->operating_periods_exists, $this->open_operating_periods_exists,
             )),

@@ -197,7 +197,8 @@ test('timeline menampilkan unknown dan escaping sebagai teks, tanpa langkah reka
 test('halaman semua insiden menjaga filter, status, link detail dan sorting server', async () => {
     const first = { ...incident('acknowledged'), id, occurred_at: received, camera_name: 'Urutan pertama fixture' };
     const second = { ...incident('pending'), id: otherId, camera_name: 'Urutan kedua fixture', detail_url: '/monitoring/incidents/' + otherId };
-    const props = freeze({ records: page([first, second]), filters: { status: '', per_page: 15 } });
+    const props = freeze({ records: page([first, second], { total: 18 }), summary: { open: 12, resolved: 5, false_alarm: 1 },
+        as_of: received, filters: { status: '', per_page: 15 } });
     const html = await render('Incidents', props, { url: '/monitoring/incidents' });
     assert.ok(html.indexOf('Urutan pertama fixture') < html.indexOf('Urutan kedua fixture'));
     assert.match(html, /role="region" aria-label="Insiden seluruh waktu"/);
@@ -208,6 +209,11 @@ test('halaman semua insiden menjaga filter, status, link detail dan sorting serv
     assert.match(html, /href="\/monitoring\/incidents\/12345678/);
     assert.match(html, /Diakui · belum selesai/);
     assert.match(html, /Menunggu tindak lanjut/);
+    assert.match(text(html), /Total histori insiden 18 Insiden terbuka 12 Selesai ditangani 5 Alarm palsu 1 Filter histori insiden/);
+    assert.match(text(html), /18 insiden tercatat/);
+    assert.match(html, /class="ui-button ui-button--secondary" href="\/monitoring\/open-incidents".*?<\/svg>Lihat antrean terbuka/);
+    assert.match(html, /<time datetime="2026-11-11T02:03:05.654321Z">/i);
+    assert.match(text(html), /Muat ulang data/);
 });
 
 for (const status of ['pending', 'acknowledged', 'resolved', 'false_alarm']) {
@@ -219,7 +225,8 @@ for (const status of ['pending', 'acknowledged', 'resolved', 'false_alarm']) {
 }
 
 test('daftar insiden empty tetap menjelaskan filter dan pagination nonaktif', async () => {
-    const html = await render('Incidents', { records: page(), filters: { status: 'resolved', per_page: 15 } });
+    const html = await render('Incidents', { records: page(), summary: { open: 0, resolved: 0, false_alarm: 0 }, as_of: received,
+        filters: { status: 'resolved', per_page: 15 } });
     assert.match(html, /Tidak ada insiden pada halaman dan filter ini/);
     assert.match(html, /aria-disabled="true"/);
     assert.doesNotMatch(html, /<table|kondisi aman/i);
@@ -228,7 +235,8 @@ test('daftar insiden empty tetap menjelaskan filter dan pagination nonaktif', as
 test('pagination insiden dan jurnal meneruskan URL server termasuk filter/page', async () => {
     const previous = '/monitoring/incidents?status=pending&per_page=15&page=1';
     const rows = [incident()];
-    const html = await render('Incidents', { records: page(rows, { total: 16, current_page: 2, last_page: 2, prev_page_url: previous }), filters: { status: 'pending', per_page: 15 } });
+    const html = await render('Incidents', { records: page(rows, { total: 16, current_page: 2, last_page: 2, prev_page_url: previous }),
+        summary: { open: 16, resolved: 0, false_alarm: 0 }, as_of: received, filters: { status: 'pending', per_page: 15 } });
     assert.ok(html.includes('href="' + previous.replaceAll('&', '&amp;') + '"'));
     assert.match(text(html), /16 data · Halaman 2 dari 2/);
     const journalUrl = '/monitoring/incidents/' + id + '?page=2';
@@ -244,6 +252,7 @@ for (const read of [false, true]) {
         assert.match(html, /Membaca notifikasi tidak mengakui atau menyelesaikan insiden/);
         assert.match(html, /href="\/monitoring\/incidents\/12345678/);
         assert.match(html, new RegExp('dateTime="' + value.created_at + '"'));
+        assert.match(html, /ui-admin-page-banner/);
         assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
         if (read) {
             assert.match(html, new RegExp('dateTime="' + value.read_at + '"'));
@@ -269,14 +278,21 @@ test('halaman notifikasi memakai filter baca/pagination, tidak menambah search a
     const props = freeze({ records: page([notification()], { total: 16, current_page: 2, last_page: 2, prev_page_url: previous }), filters: { state: 'unread', per_page: 15 }, as_of: received });
     const html = await render('Notifications', props);
     assert.ok(html.includes('href="' + previous.replaceAll('&', '&amp;') + '"'));
-    for (const value of ['all', 'unread', 'read']) assert.ok(html.includes('value="' + value + '"'));
-    assert.match(html, /daftar dimuat ulang secara manual/);
+    const states = inputTags(html).filter((input) => input.includes('name="state"'));
+    assert.equal(states.length, 3);
+    assert.ok(states.every((input) => input.includes('type="radio"')));
+    assert.match(states.find((input) => input.includes('checked=""')), /value="unread"/);
+    const filterId = html.match(/<form id="([^"]+)"[^>]*class="ui-notifications__filters"/)[1];
+    assert.ok(html.includes('form="' + filterId + '"'));
+    assert.match(html, /Ringkasan inbox/);
+    assert.match(html, /daftar dimuat ulang secara manual/i);
     assert.doesNotMatch(html, /name="search"|name="recipient"|name="notifiable_id"/);
     assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
 });
 
 test('error filter insiden dan konfirmasi baca-all terhubung ke field dan summary', async () => {
-    const html = await render('Incidents', { records: page(), filters: { status: '', per_page: 15 } }, { errors: { status: 'Pilihan tidak valid.' } });
+    const html = await render('Incidents', { records: page(), summary: { open: 0, resolved: 0, false_alarm: 0 }, as_of: received,
+        filters: { status: '', per_page: 15 } }, { errors: { status: 'Pilihan tidak valid.' } });
     const status = inputTags(html).find((tag) => tag.includes('name="status"'));
     assert.match(status, /aria-invalid="true"/);
     const errorId = status.match(/aria-describedby="([^"]+)"/)[1];

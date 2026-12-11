@@ -16,8 +16,11 @@ class InvoiceController extends Controller
     public function index(InvoiceHttpRequest $request, InvoiceHttpReadService $reader)
     {
         $filters = $request->validated();
+        $invoices = $reader->index($request->user()->id, $filters);
+        $summary = $invoices['summary'];
+        unset($invoices['summary']);
 
-        return $this->page($request, 'Index', ['invoices' => $reader->index($request->user()->id, $filters), 'filters' => $filters]);
+        return $this->page($request, 'Index', ['invoices' => $invoices, 'filters' => $filters, 'invoiceSummary' => $summary]);
     }
 
     public function create(InvoiceHttpRequest $request, InvoiceHttpReadService $reader, InvoiceRecoveryContext $recovery)

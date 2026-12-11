@@ -83,6 +83,56 @@ class MonitoringRecordsTest extends MonitoringFeatureTestCase
         $this->assertSame([$known->id], array_column($this->listing(['camera_id' => $known->camera_id, 'room_id' => $known->cameraPeriod->room_id, 'class_code' => 'vip'])['records']['data'], 'id'));
     }
 
+    public function test_filtered_summary_counts_every_matching_record_across_pages(): void
+    {
+        for ($i = 0; $i < 16; $i++) {
+            $this->fall();
+        }
+        $this->event('gait', [], ['category' => 'walking_abnormal']);
+        $this->event('gait', withChild: false);
+        $this->event('gait', ['occurred_at' => $this->eventTime->subDays(2)]);
+        $this->fall(changes: ['camera_id' => $this->camera()->id, 'camera_period_id' => null]);
+
+        $filters = ['camera_id' => $this->monitorCamera->id, 'per_page' => 15];
+        foreach ([1 => 15, 2 => 3, 3 => 0] as $page => $pageSize) {
+            $props = $this->listing($filters + ['page' => $page]);
+            $this->assertCount($pageSize, $props['records']['data']);
+            $this->assertSame(18, $props['records']['total']);
+            $this->assertSame(['fall' => 16, 'gait' => 2], $props['summary']);
+        }
+        $typeFilters = $filters + ['event_type' => 'gait'];
+        $this->assertSame(['fall' => 0, 'gait' => 3], $this->listing($typeFilters + ['range' => '7d'])['summary']);
+        $this->assertSame(['fall' => 0, 'gait' => 1], $this->listing($typeFilters + ['gait_category' => 'walking_abnormal'])['summary']);
+        $this->assertSame(['fall' => 0, 'gait' => 0], $this->listing($typeFilters + ['gait_category' => 'walking_normal'])['summary']);
+    }
+
+    public function test_open_incident_summary_matches_status_and_camera_filters_across_pages(): void
+    {
+        for ($i = 0; $i < 16; $i++) {
+            $this->fall();
+        }
+        $oldest = $this->fall(changes: ['occurred_at' => $this->eventTime->subDays(45)]);
+        $this->fall('acknowledged');
+        $this->fall('resolved');
+        $this->fall('false_alarm');
+        $this->event('gait');
+        $this->fall(changes: ['camera_id' => $this->camera()->id, 'camera_period_id' => null]);
+
+        $path = '/monitoring/open-incidents';
+        $filters = ['camera_id' => $this->monitorCamera->id, 'per_page' => 15];
+        $firstPage = $this->listing($filters, $path);
+        $this->assertSame($oldest->id, $firstPage['records']['data'][0]['id']);
+        $this->assertSame(18, $firstPage['records']['total']);
+        $this->assertSame(['pending' => 17, 'acknowledged' => 1], $firstPage['summary']);
+
+        $secondPage = $this->listing($filters + ['page' => 2], $path);
+        $this->assertCount(3, $secondPage['records']['data']);
+        $this->assertSame($firstPage['summary'], $secondPage['summary']);
+        $this->assertSame(['pending' => 17, 'acknowledged' => 0], $this->listing($filters + ['status' => 'pending'], $path)['summary']);
+        $this->assertSame(['pending' => 0, 'acknowledged' => 1], $this->listing($filters + ['status' => 'acknowledged'], $path)['summary']);
+        $this->assertSame(['pending' => 0, 'acknowledged' => 0], $this->listing($filters + ['search' => 'Kamera tanpa hasil'], $path)['summary']);
+    }
+
     public function test_rolling_time_filters_use_occurrence_instead_of_received_time(): void
     {
         $this->fall();

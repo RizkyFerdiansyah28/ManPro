@@ -50,7 +50,12 @@ class CameraController extends Controller
         $cameras = $query->orderBy('name')->orderBy('id')->paginate(15)->withQueryString()
             ->through(fn ($camera) => (new CameraResource($camera))->resolve($request));
 
-        return Inertia::render('Admin/Cameras/Index', compact('cameras', 'filters'));
+        $summary = Camera::query()->whereNull('archived_at')
+            ->selectRaw('count(*) as total, count(*) filter (where is_active) as active, count(distinct room_id) as rooms')
+            ->toBase()->first();
+        $cameraSummary = ['total' => (int) $summary->total, 'active' => (int) $summary->active, 'rooms' => (int) $summary->rooms];
+
+        return Inertia::render('Admin/Cameras/Index', compact('cameras', 'filters', 'cameraSummary'));
     }
 
     public function create(): Response

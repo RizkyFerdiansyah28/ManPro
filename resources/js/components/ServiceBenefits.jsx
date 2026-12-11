@@ -15,7 +15,7 @@ export default function ServiceBenefits({ serviceClass }) {
     const approved = serviceClass.approved_benefits;
     const values = approved ? { ...approved, private_room: approved.room_type === 'private', staff_ai_monitoring: serviceClass.staff_ai_monitoring } : null;
     return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+        <section className="ui-service-benefits rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
             <h2 className="text-lg font-semibold">Manfaat kelas</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Matriks manfaat final yang disetujui. Monitoring AI dan alert petugas berlaku untuk semua kelas, terlepas dari status pembayaran.</p>
             <p className="mt-2 text-xs leading-6 text-slate-500">Ini adalah ketentuan layanan. Integrasi AI, pengiriman notifikasi, laporan gait, dan CCTV belum dijalankan oleh halaman ini.</p>
