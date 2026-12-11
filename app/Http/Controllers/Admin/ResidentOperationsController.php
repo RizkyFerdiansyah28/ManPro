@@ -71,6 +71,21 @@ class ResidentOperationsController extends Controller
     public function initialPackage(InitialPackagePreviewRequest $request, Elderly $elderly, ResidentOperationsReadService $read, InitialInvoicePreview $pricing, InitialPackageRead $packages): Response|RedirectResponse
     {
         $saved = $packages->forAdmin($elderly->id);
+        if ($request->validated('view') === 'saved') {
+            abort_if($saved === null, 404);
+            $operations = $read->summary($elderly, $request);
+
+            return Inertia::render('Admin/Operations/InitialPackage', [
+                'resident' => $elderly->only(['id', 'name']),
+                'savedPackage' => $saved,
+                'serviceState' => match (true) {
+                    $operations['enrollment'] === null => 'none',
+                    $operations['stay'] !== null => 'staying',
+                    default => 'enrollment_only',
+                },
+            ]);
+        }
+
         $replacement = ($saved['invoice']['status'] ?? null) === 'cancelled'
             ? $packages->replacementSource($elderly->id, $elderly->family_id)
             : null;

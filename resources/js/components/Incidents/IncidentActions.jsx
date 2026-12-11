@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import IncidentResidentSelector from './IncidentResidentSelector';
 import Button from '../ui/Button';
 import StatusBadge from '../ui/StatusBadge';
+import NavigationIcon from '../navigation/NavigationIcon';
 import focusFormErrors from '../../utils/focusFormErrors';
 import { incidentActionsFor, incidentActionTitles, incidentActionDescriptions, initialIncidentActionData, changeIncidentActionData, hasUnsavedIncidentInput, switchIncidentAction, submitIncidentAction, incidentActionUrl } from '../../utils/incidentForm';
 import { protectUnsavedIncidentInput } from '../../utils/unsavedIncidentInput';
@@ -108,7 +109,12 @@ export default function IncidentActions({ incident }) {
     const errorSignature = JSON.stringify(pageErrors);
     useEffect(() => { if (!allowed.length && Object.keys(pageErrors).length) summaryRef.current?.focus(); }, [errorSignature, allowed.length]);
     const unavailableErrors = Object.keys(pageErrors).length > 0 && <div ref={summaryRef} role="alert" tabIndex={-1} className="ui-incident-error">{Object.entries(pageErrors).map(([key, message]) => <p key={key}>{message}</p>)}</div>;
-    if (auth.user.role === 'admin') return <div className="ui-incident-readonly"><StatusBadge tone="neutral">Pengawasan Admin · baca saja</StatusBadge><p>Tindakan penanganan dan verifikasi dilakukan oleh Perawat. Riwayat insiden tetap dapat dibaca.</p>{unavailableErrors}</div>;
+    if (auth.user.role === 'admin') return <div className="ui-incident-readonly ui-incident-readonly--admin">
+        <StatusBadge tone="warning">Pengawasan Admin · baca saja</StatusBadge>
+        <p>Tindakan penanganan dan verifikasi dilakukan oleh Perawat. Riwayat insiden tetap dapat dibaca.</p>
+        {incident.responder_name && <p className="ui-incident-readonly__note"><NavigationIcon name="info" /><span>Insiden pertama kali diakui oleh {incident.responder_name}.</span></p>}
+        {unavailableErrors}
+    </div>;
     if (!allowed.length) return <div className="ui-incident-readonly"><p>Tidak ada tindakan yang tersedia untuk akun dan status ini. Histori tetap dapat dibaca.</p>{['resolved', 'false_alarm'].includes(incident.status) && <p>Insiden sudah ditutup dan tidak dapat dibuka atau diedit kembali.</p>}{unavailableErrors}</div>;
     const active = allowed.includes(action) ? action : allowed[0];
     return <div>

@@ -104,16 +104,20 @@ export default function Index({ records, filters, as_of, errors = {} }) {
                     <EmptyState title="Tidak ada notifikasi pada halaman dan filter ini." description="Periksa juga antrean insiden terbuka." />
                 </div> : <ul className="ui-notification-list">{records.data.map((record) => <li key={record.id} className={record.read_at ? 'ui-notification-item' : 'ui-notification-item ui-notification-item--unread'}>
                     <div className="ui-notification-item__content">
-                        <StatusBadge tone={record.read_at ? 'neutral' : 'info'}>{record.read_at ? 'Sudah dibaca' : 'Belum dibaca'}</StatusBadge>
+                        <div className="ui-notification-item__meta">
+                            <StatusBadge tone={record.read_at ? 'neutral' : 'info'}>{record.read_at ? 'Sudah dibaca' : 'Belum dibaca'}</StatusBadge>
+                            <time dateTime={record.created_at} className="ui-incident-time">{formatMonitoringTime(record.created_at)}</time>
+                        </div>
                         <p className="ui-notification-message">{record.message}</p>
-                        <time dateTime={record.created_at} className="ui-incident-time">{formatMonitoringTime(record.created_at)}</time>
                         {record.incident && <div className="ui-notification-incident">
-                            <p className="ui-monitoring-copy">Status insiden saat ini</p><IncidentStatus status={record.incident.status} />
-                            <p className="ui-monitoring-copy">{record.incident.is_verified ? 'Terverifikasi manusia' : 'Belum/tidak terverifikasi'}</p>
-                            <Link href={record.incident.detail_url} className="ui-monitoring-link">Buka detail insiden</Link>
+                            <span>Status insiden saat ini</span><IncidentStatus status={record.incident.status} />
+                            <span className="ui-notification-item__verification">{record.incident.is_verified ? 'Terverifikasi manusia' : 'Belum/tidak terverifikasi'}</span>
                         </div>}
                     </div>
-                    <NotificationReadAction key={record.id + ':' + (record.read_at || 'unread')} record={record} context={context} />
+                    <div className="ui-notification-item__actions">
+                        <NotificationReadAction key={record.id + ':' + (record.read_at || 'unread')} record={record} context={context} />
+                        {record.incident && <Link href={record.incident.detail_url} className="ui-monitoring-link">Buka detail insiden <span aria-hidden="true">→</span></Link>}
+                    </div>
                 </li>)}</ul>}
                 <div className="ui-notifications__pager"><OperationPagination page={records} label="notifikasi" /></div>
             </MonitoringSection>

@@ -67,6 +67,7 @@ class InitialPackagePreviewTest extends TestCase
             $this->assertTrue($factory->make([], $rules)->passes());
             $this->assertSame($valid, $factory->make($valid, $rules)->validated());
             $this->assertSame($dateOnly, $factory->make($dateOnly, $rules)->validated());
+            $this->assertSame(['view' => 'saved'], $factory->make(['view' => 'saved'], $rules)->validated());
             $this->assertTrue($factory->make(['planned_start_on' => '2026-11-26'], $rules)->passes());
 
             foreach ([
@@ -75,6 +76,7 @@ class InitialPackagePreviewTest extends TestCase
                 [array_replace($valid, ['service_class_id' => 'bad']), 'service_class_id'],
                 [array_replace($valid, ['planned_start_on' => '2026-11-24']), 'planned_start_on'],
                 [array_replace($valid, ['planned_start_on' => '2026-11-31']), 'planned_start_on'],
+                [['view' => 'edit'], 'view'],
                 [[...$valid, 'monthly_price' => '0.00'], 'monthly_price'],
                 [[...$valid, 'amount' => '0.00'], 'amount'],
                 [[...$valid, 'family_id' => self::CLASS_ID], 'family_id'],

@@ -4,7 +4,7 @@ import { focusManagementErrors, managementErrorTarget, protectManagementInput, s
 
 const FormContext = createContext(null);
 
-export default function ManagementForm({ form, label, kind = 'editor', onSubmit, children }) {
+export default function ManagementForm({ form, label, kind = 'editor', onSubmit, children, renderActions }) {
     const id = useId();
     const element = useRef(null);
     const summary = useRef(null);
@@ -26,6 +26,8 @@ export default function ManagementForm({ form, label, kind = 'editor', onSubmit,
     }, [kind]);
 
     const summaryId = `${id}-errors`;
+    const unsaved = kind === 'editor' && form.isDirty && !form.recentlySuccessful
+        ? <p className="ui-management-unsaved">Ada perubahan yang belum disimpan.</p> : null;
     return <FormContext.Provider value={{ errors: form.errors, id, summaryId }}>
         <form ref={element} aria-label={label} aria-busy={form.processing || undefined}
             className={`ui-management-form ui-management-form--${kind}`}
@@ -39,8 +41,9 @@ export default function ManagementForm({ form, label, kind = 'editor', onSubmit,
             <fieldset disabled={form.processing} className="ui-management-form__fields">
                 <legend className="sr-only">{label}</legend>
                 {children}
+                {renderActions?.(unsaved)}
             </fieldset>
-            {kind === 'editor' && form.isDirty && !form.recentlySuccessful && <p className="ui-management-unsaved">Ada perubahan yang belum disimpan.</p>}
+            {!renderActions && unsaved}
         </form>
     </FormContext.Provider>;
 }

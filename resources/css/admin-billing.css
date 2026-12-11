@@ -86,6 +86,83 @@
 .ui-billing-note { display: flex; align-items: start; gap: .625rem; padding: .875rem 1.125rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
 .ui-billing-note svg { margin-top: .125rem; }
 
+.ui-payment-review-dialog {
+    --review-tint: color-mix(in srgb, var(--color-ui-success-subtle) 32%, var(--color-ui-surface));
+    width: min(35rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    padding: clamp(1rem, 2.25vw, 1.5rem);
+    box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--color-ui-text) 16%, transparent);
+}
+.ui-payment-review-dialog::backdrop { background: color-mix(in srgb, var(--color-ui-text) 56%, transparent); }
+.ui-payment-review-dialog__form { display: grid; min-width: 0; gap: .75rem; }
+.ui-payment-review-dialog__heading { display: flex; align-items: flex-start; gap: .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--color-ui-divider); }
+.ui-payment-review-dialog__heading > div { min-width: 0; }
+.ui-payment-review-dialog__heading h2 { font-size: var(--text-ui-title); line-height: 1.35; }
+.ui-payment-review-dialog__heading p { margin-top: .25rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.55; }
+.ui-payment-review-dialog__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: var(--radius-ui-control);
+    background: var(--color-ui-success-subtle);
+    color: var(--color-ui-success);
+}
+.ui-payment-review-dialog[data-mode="reject"] .ui-payment-review-dialog__icon { background: var(--color-ui-danger-subtle); color: var(--color-ui-danger); }
+.ui-payment-review-dialog__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem .875rem;
+    padding: .875rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-panel);
+    background: var(--review-tint);
+}
+.ui-payment-review-dialog__facts > div:last-child { grid-column: 1 / -1; border-top: 1px solid var(--color-ui-divider); padding-top: .5rem; }
+.ui-payment-review-dialog__facts .ui-management-facts__value { margin-top: .125rem; font-weight: 600; }
+.ui-payment-review-dialog__facts > div:last-child .ui-management-facts__value { font-weight: 400; font-size: var(--text-ui-caption); }
+.ui-payment-review-dialog .ui-field-group { gap: .25rem; }
+.ui-payment-review-dialog .ui-field-label { justify-content: flex-start; }
+.ui-payment-review-dialog .ui-field-required {
+    margin-inline-start: .125rem;
+    padding: .125rem .375rem;
+    border-radius: 999px;
+    background: var(--color-brand-cream);
+    color: var(--color-ui-warning);
+}
+.ui-payment-review-dialog :is(.ui-field-control, .ui-management-choice) { padding: .625rem .75rem; }
+.ui-payment-review-dialog textarea { resize: vertical; min-height: 3.375rem; }
+.ui-payment-review-dialog .ui-field-hint { line-height: 1.5; }
+.ui-payment-review-dialog .ui-management-choice { border-color: var(--color-ui-divider); font-size: var(--text-ui-caption); align-items: flex-start; }
+.ui-payment-review-dialog .ui-management-choice:has(input:checked) { border-color: var(--color-brand-secondary); background: var(--review-tint); }
+.ui-payment-review-dialog .ui-management-choice input {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid var(--color-ui-control-border);
+    border-radius: 50%;
+    background: var(--color-ui-surface);
+}
+.ui-payment-review-dialog .ui-management-choice input:checked { border-color: var(--color-ui-primary); background: var(--color-ui-primary); }
+.ui-payment-review-dialog .ui-management-choice input:checked::before {
+    content: '';
+    width: .3rem;
+    height: .5rem;
+    border: solid var(--color-ui-surface);
+    border-width: 0 .125rem .125rem 0;
+    transform: translateY(-.0625rem) rotate(45deg);
+}
+.ui-payment-review-dialog__footer { gap: .5rem; border-top: 1px solid var(--color-ui-divider); padding-top: .625rem; }
+.ui-payment-review-dialog__footer .ui-button--secondary { border-color: var(--color-ui-divider); background: var(--color-ui-surface); }
+.ui-payment-review-dialog__footer .ui-button--secondary:hover { border-color: var(--color-ui-primary); }
+.ui-payment-review-dialog__footer .ui-button--primary:disabled { background: var(--color-ui-primary-subtle); border-color: var(--color-ui-divider); color: var(--color-ui-primary-hover); opacity: 1; }
+@media (forced-colors: active) {
+    .ui-payment-review-dialog .ui-management-choice input { appearance: auto; }
+    .ui-payment-review-dialog .ui-management-choice input:checked::before { content: none; }
+}
+
 .ui-billing-issue-note {
     display: flex;
     align-items: start;

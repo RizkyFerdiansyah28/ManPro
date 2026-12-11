@@ -1,3 +1,5 @@
+export const monitoringPageSizes = [5, 10, 15, 20, 25];
+
 export function initialMonitoringFilters(filters, mode = 'records') {
     return {
         ...(mode !== 'open' ? { range: filters.range ?? '24h', date_from: filters.date_from ?? '', date_to: filters.date_to ?? '' } : {}),

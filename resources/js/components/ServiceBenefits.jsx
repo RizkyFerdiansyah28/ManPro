@@ -10,6 +10,7 @@ const benefits = [
     ['daily_gait_report', 'Laporan gait harian'],
     ['family_live_cctv', 'CCTV live untuk keluarga'],
 ];
+export const serviceBenefitCount = benefits.length;
 
 export default function ServiceBenefits({ serviceClass }) {
     const approved = serviceClass.approved_benefits;

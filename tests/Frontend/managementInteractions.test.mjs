@@ -25,9 +25,10 @@ function source(path) {
 }
 // Execute the actual existing handler with only its collaborators replaced.
 // No browser, database, request, or copied handler implementation is involved.
-function handler(path, name, bindings) {
+function handler(path, name, bindings, scope) {
     const { code, ast } = source(path);
-    const page = ast.body.find((node) => node.type === 'ExportDefaultDeclaration').declaration;
+    const page = scope ? ast.body.find((node) => node.type === 'FunctionDeclaration' && node.id.name === scope)
+        : ast.body.find((node) => node.type === 'ExportDefaultDeclaration').declaration;
     let found;
     for (const statement of page.body.body) {
         if (statement.type === 'FunctionDeclaration' && statement.id.name === name) found = statement;
@@ -144,7 +145,9 @@ test('pratinjau paket memakai GET dan hanya membawa kelas serta tanggal rencana'
     const data = { service_class_id: second, planned_start_on: '2026-11-24' };
     const form = mockForm(initial('pages/Admin/Operations/InitialPackage', { selection: data, minimumStartDate: '2026-11-24' }).form);
     const path = '/admin/residents/' + id;
-    handler('pages/Admin/Operations/InitialPackage', 'showPreview', { form, path })(event());
+    const tabs = [];
+    handler('pages/Admin/Operations/InitialPackage', 'showPreview', { form, path, setActiveTab: (tab) => tabs.push(tab) }, 'InitialPackageForm')(event());
+    assert.deepEqual(tabs, ['estimate']);
     assert.deepEqual(form.requests, [{ method: 'get', url: path + '/initial-package', data, options: { preserveScroll: true } }]);
 });
 

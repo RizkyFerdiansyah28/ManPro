@@ -18,6 +18,7 @@ class InitialPackagePreviewRequest extends OperationRequest
     public function rules(): array
     {
         return [
+            'view' => ['sometimes', 'in:saved'],
             'service_class_id' => ['nullable', 'uuid'],
             'planned_start_on' => ['required_with:service_class_id', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.$this->minimumStartDate()],
             ...$this->protectedFields(['family_id', 'amount', 'room_id']),

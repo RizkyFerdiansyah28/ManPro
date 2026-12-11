@@ -10,6 +10,8 @@ use Illuminate\Validation\Rule;
 
 abstract class MonitoringRequest extends FormRequest
 {
+    protected const PAGE_SIZES = [5, 10, 15, 20, 25];
+
     public function authorize(): bool
     {
         return Gate::allows('viewMonitoring');
@@ -23,7 +25,7 @@ abstract class MonitoringRequest extends FormRequest
             'room_id' => ['bail', 'nullable', 'uuid', 'exists:rooms,id'],
             'class_code' => ['nullable', Rule::in(['vip', 'class_2', 'class_3'])],
             'page' => ['nullable', 'integer', 'between:1,10000'],
-            'per_page' => ['nullable', 'integer', Rule::in([15, 30, 50])],
+            'per_page' => ['nullable', 'integer', Rule::in(self::PAGE_SIZES)],
         ];
     }
 

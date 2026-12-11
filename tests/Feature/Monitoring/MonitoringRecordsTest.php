@@ -47,7 +47,7 @@ class MonitoringRecordsTest extends MonitoringFeatureTestCase
 
     public static function pageSizes(): array
     {
-        return [[15], [30], [50]];
+        return [[5], [10], [15], [20], [25]];
     }
 
     #[DataProvider('pageSizes')]

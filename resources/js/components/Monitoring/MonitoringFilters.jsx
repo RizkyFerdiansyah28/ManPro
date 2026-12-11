@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import Button from '../ui/Button';
 import FormField from '../FormField';
 import NavigationIcon from '../navigation/NavigationIcon';
-import { initialMonitoringFilters, updateMonitoringRange, updateMonitoringEventType } from '../../utils/monitoringFilters';
+import { initialMonitoringFilters, monitoringPageSizes, updateMonitoringRange, updateMonitoringEventType } from '../../utils/monitoringFilters';
 
 export default function MonitoringFilters({ filters, url, mode = 'records', classes = [], headingLevel = 2, compact = false }) {
     const ranged = mode !== 'open';
@@ -53,7 +53,7 @@ export default function MonitoringFilters({ filters, url, mode = 'records', clas
             onChange={(event) => form.setData('search', event.target.value)} error={fieldErrors.search} />
         {select('class_code', 'Kelas pada periode kejadian', [['', 'Semua kelas'], ...classes.map((item) => [item.code, item.name])])}
     </>;
-    const pageControl = mode !== 'dashboard' && select('per_page', 'Data per halaman', [[15, '15 data'], [30, '30 data'], [50, '50 data']]);
+    const pageControl = mode !== 'dashboard' && select('per_page', 'Data per halaman', monitoringPageSizes.map((size) => [size, `${size} data`]));
 
     return (
         <section aria-label={compact ? 'Periode kejadian' : undefined} aria-labelledby={compact ? undefined : headingId}

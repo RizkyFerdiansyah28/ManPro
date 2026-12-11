@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import AppLayout from '../../layouts/AppLayout';
-import OperationPagination from '../../components/OperationPagination';
+import MonitoringPagination from '../../components/Monitoring/MonitoringPagination';
 import MonitoringHeader from '../../components/Monitoring/MonitoringHeader';
 import MonitoringFilters from '../../components/Monitoring/MonitoringFilters';
 import MonitoringActivityTable from '../../components/Monitoring/MonitoringActivityTable';
@@ -28,10 +28,10 @@ export default function Records({ records, summary, filters, as_of, classes }) {
             <Head title="Rekaman monitoring · Silansia" />
             <MonitoringListSummary items={items} />
             <MonitoringFilters filters={filters} classes={classes} url="/monitoring/records" />
-            <MonitoringSection title="Hasil rekaman" description={`Periode terpilih: ${monitoringRangeLabel(filters)}`}
+            <MonitoringSection title="Hasil rekaman" description={`Periode terpilih: ${monitoringRangeLabel(filters)}`} className="ui-monitoring-data"
                 actions={<StatusBadge className="ui-monitoring-result-count">{count.format(records.total)} data tersimpan</StatusBadge>}>
                 <MonitoringActivityTable records={records.data} emptyIcon={<NavigationIcon name="records" />} />
-                <div className="ui-monitoring-pagination"><OperationPagination page={records} label="rekaman monitoring" /></div>
+                <MonitoringPagination page={records} label="rekaman monitoring" url="/monitoring/records" filters={filters} />
                 {!records.data.length && records.total > 0 && <p className="ui-monitoring-copy ui-monitoring-result-note">Halaman ini di luar hasil yang tersedia. Gunakan tombol halaman atau terapkan kembali filter.</p>}
                 <MonitoringContextNote />
             </MonitoringSection>

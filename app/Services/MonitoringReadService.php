@@ -14,11 +14,14 @@ use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class MonitoringReadService
 {
+    private const DASHBOARD_PREVIEW_LIMIT = 30;
+
     public function dashboard(MonitoringRequest $request): array
     {
         $this->authorize($request);
         $filters = $this->filters($request, true);
         $filtered = $this->filtered($filters, true);
+        $previewLimit = self::DASHBOARD_PREVIEW_LIMIT;
         $sql = $this->context().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
             stats AS (
                 SELECT count(*) FILTER (WHERE event_type='fall')::int AS fall_detections,
@@ -40,8 +43,8 @@ class MonitoringReadService
                 SELECT count(*) FILTER (WHERE status='pending')::int AS pending,
                     count(*) FILTER (WHERE status='acknowledged')::int AS acknowledged
                 FROM fall_incidents f JOIN ai_detections d ON d.id=f.ai_detection_id AND d.event_type='fall'
-            ), recent AS (SELECT * FROM filtered ORDER BY occurred_at DESC,id DESC LIMIT 10),
-            pending_preview AS (SELECT * FROM context WHERE fall_status='pending' ORDER BY occurred_at,id LIMIT 5)
+            ), recent AS (SELECT * FROM filtered ORDER BY occurred_at DESC,id DESC LIMIT $previewLimit),
+            pending_preview AS (SELECT * FROM context WHERE fall_status='pending' ORDER BY occurred_at,id LIMIT $previewLimit)
             SELECT (SELECT as_of FROM clock) AS as_of,
                 (SELECT row_to_json(stats) FROM stats) AS stats,
                 (SELECT json_build_object('registered',registered,'active',active,'inactive',inactive) FROM camera_inventory) AS cameras,
@@ -56,6 +59,7 @@ class MonitoringReadService
             'cameras' => json_decode($result->cameras, true, flags: JSON_THROW_ON_ERROR),
             'camera_options' => json_decode($result->camera_options, true, flags: JSON_THROW_ON_ERROR),
             'open_incidents' => json_decode($result->open_incidents, true, flags: JSON_THROW_ON_ERROR),
+            'preview_limit' => $previewLimit,
             'recent' => $this->resources($result->recent, $request),
             'pending_preview' => $this->resources($result->pending_preview, $request)];
     }

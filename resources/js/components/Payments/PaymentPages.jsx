@@ -375,19 +375,24 @@ export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
         event.preventDefault();
         (event.shiftKey ? last : first)?.focus();
     }
-    return <dialog ref={dialog} className="ui-invoice-dialog" aria-labelledby={id + '-title'} aria-describedby={id + '-description'}
+    return <dialog ref={dialog} className="ui-invoice-dialog ui-payment-review-dialog" data-mode={mode} aria-labelledby={id + '-title'} aria-describedby={id + '-description'}
         onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={keepFocus}>
-        <form className="space-y-4" onSubmit={submit}>
-            <h2 id={id + '-title'} className="ui-management-section-title">{verify ? 'Verifikasi Pembayaran Simulasi' : 'Tolak Pengajuan Simulasi'}</h2>
-            <p id={id + '-description'}>{verify
-                ? invoice.charge_kind === 'initial_package'
-                    ? 'Cocokkan referensi dan nominal pengajuan dengan tagihan ini. PNG demo adalah sampel umum. Server memeriksa ulang kelayakan bukti saat verifikasi dikirim.'
-                    : 'Periksa receipt dummy terhadap tagihan ini. Server memeriksa ulang syarat verifikasi saat tindakan dikirim.'
-                : 'Alasan publik akan terlihat oleh keluarga. Penolakan pengajuan simulasi dapat dilakukan berdasarkan metadata pembayaran.'}</p>
-            <dl className="ui-management-facts">
-                <Fact label="Nomor invoice"><span className="break-all">{invoice.number}</span></Fact>
+        <form className="ui-payment-review-dialog__form" onSubmit={submit}>
+            <header className="ui-payment-review-dialog__heading">
+                <span className="ui-payment-review-dialog__icon"><NavigationIcon name={verify ? 'checkCircle' : 'alert'} /></span>
+                <div>
+                    <h2 id={id + '-title'} className="ui-management-section-title">{verify ? 'Verifikasi Pembayaran Simulasi' : 'Tolak Pengajuan Simulasi'}</h2>
+                    <p id={id + '-description'}>{verify
+                        ? invoice.charge_kind === 'initial_package'
+                            ? 'Cocokkan referensi dan nominal pengajuan dengan tagihan ini. PNG demo adalah sampel umum. Server memeriksa ulang kelayakan bukti saat verifikasi dikirim.'
+                            : 'Periksa receipt dummy terhadap tagihan ini. Server memeriksa ulang syarat verifikasi saat tindakan dikirim.'
+                        : 'Alasan publik akan terlihat oleh keluarga. Penolakan pengajuan simulasi dapat dilakukan berdasarkan metadata pembayaran.'}</p>
+                </div>
+            </header>
+            <dl className="ui-management-facts ui-payment-review-dialog__facts">
+                <Fact label="Nomor invoice">{invoice.number}</Fact>
                 <Fact label="Nominal pengajuan">{formatPrice(payment.amount)}</Fact>
-                <Fact label="ID pengajuan"><span className="break-all">{payment.id}</span></Fact>
+                <Fact label="ID pengajuan">{payment.id}</Fact>
             </dl>
             {verify
                 ? <label className="ui-management-choice">
@@ -401,13 +406,13 @@ export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
                         onChange={event => setReason(event.target.value)} hint="Awali dengan huruf kecil. Gunakan huruf kecil, angka, atau garis bawah. Contoh receipt_not_confirmed." />
                     <div className="ui-field-group">
                         <label className="ui-field-label" htmlFor={id + '-public'}>Alasan untuk keluarga <span aria-hidden="true" className="ui-field-required">Wajib</span></label>
-                        <textarea id={id + '-public'} className="ui-field-control" required maxLength={2000} value={publicReason} aria-describedby={id + '-public-hint'}
+                        <textarea id={id + '-public'} className="ui-field-control" required rows={2} maxLength={2000} value={publicReason} aria-describedby={id + '-public-hint'}
                             onChange={event => setPublicReason(event.target.value)} />
                         <p id={id + '-public-hint'} className="ui-field-hint">Keluarga dapat membaca alasan ini di riwayat pengajuan.</p>
                     </div>
                     <div className="ui-field-group">
                         <label className="ui-field-label" htmlFor={id + '-private'}>Catatan privat Admin (opsional)</label>
-                        <textarea id={id + '-private'} className="ui-field-control" maxLength={2000} value={note} aria-describedby={id + '-private-hint'}
+                        <textarea id={id + '-private'} className="ui-field-control" rows={2} maxLength={2000} value={note} aria-describedby={id + '-private-hint'}
                             onChange={event => setNote(event.target.value)} />
                         <p id={id + '-private-hint'} className="ui-field-hint">Untuk catatan internal Admin. Keluarga hanya melihat alasan publik.</p>
                     </div>
@@ -416,10 +421,10 @@ export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
                 <input type="checkbox" className="ui-management-choice-control" required checked={confirm} onChange={event => setConfirm(event.target.checked)} />
                 <span>Saya mengonfirmasi tindakan ini pada pengajuan simulasi yang ditampilkan.</span>
             </label>
-            <div className="ui-management-actions">
+            <footer className="ui-management-actions ui-payment-review-dialog__footer">
                 <Button variant="secondary" onClick={onClose}>Kembali</Button>
                 <Button type="submit" disabled={!canSubmit}>{verify ? 'Konfirmasi dan verifikasi' : 'Konfirmasi dan tolak'}</Button>
-            </div>
+            </footer>
         </form>
     </dialog>;
 }

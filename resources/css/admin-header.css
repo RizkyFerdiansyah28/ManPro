@@ -1,19 +1,19 @@
-.ui-shell__header--admin .ui-topbar {
+.ui-shell__header--staff .ui-topbar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'menu account' 'notifications notifications';
     gap: .5rem 1rem;
     width: 100%;
-    max-width: var(--admin-layout-width);
+    max-width: var(--staff-layout-width);
     min-height: 0;
     margin-inline: auto;
-    padding: .625rem var(--admin-layout-gutter);
+    padding: .625rem var(--staff-layout-gutter);
 }
 
-.ui-shell__header--admin .ui-topbar__menu { grid-area: menu; justify-self: start; }
-.ui-shell__header--admin .ui-topbar__account { grid-area: account; }
-.ui-shell__header--admin .ui-shell__notifications { grid-area: notifications; min-width: 0; }
-.ui-shell__header--admin .ui-notification-compact { padding: 0; }
+.ui-shell__header--staff .ui-topbar__menu { grid-area: menu; justify-self: start; }
+.ui-shell__header--staff .ui-topbar__account { grid-area: account; }
+.ui-shell__header--staff .ui-shell__notifications { grid-area: notifications; min-width: 0; }
+.ui-shell__header--staff .ui-notification-compact { padding: 0; }
 .ui-notification-compact .ui-notification-items { gap: 0 .875rem; }
 .ui-notification-compact .ui-notification-link {
     border-color: var(--color-ui-divider);
@@ -38,10 +38,10 @@
     background: var(--color-brand-primary);
 }
 
-.ui-shell--admin .ui-shell__main--admin-banner { max-width: none; padding: 0 0 2.5rem; }
+.ui-shell--staff .ui-shell__main--staff-banner { max-width: none; padding: 0 0 2.5rem; }
 .ui-admin-page-banner { background: var(--color-brand-subtle); color: var(--color-ui-text); border-bottom: 1px solid var(--color-ui-divider); }
 .ui-admin-page-banner__inner,
-.ui-admin-page-content { width: 100%; max-width: var(--admin-layout-width); margin-inline: auto; padding-inline: var(--admin-layout-gutter); }
+.ui-admin-page-content { width: 100%; max-width: var(--staff-layout-width); margin-inline: auto; padding-inline: var(--staff-layout-gutter); }
 .ui-admin-page-banner__inner { padding-block: 1.25rem; }
 .ui-admin-page-content { padding-block-start: 1.5rem; }
 .ui-admin-page-banner__meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; margin-bottom: .5rem; font-size: var(--text-ui-caption); }
@@ -71,7 +71,7 @@
 }
 
 @media (hover: hover) {
-    .ui-shell__header--admin :is(.ui-button--secondary, .ui-notification-link):hover:not(:disabled),
+    .ui-shell__header--staff :is(.ui-button--secondary, .ui-notification-link):hover:not(:disabled),
     .ui-admin-page-banner .ui-button--secondary:hover:not(:disabled) {
         border-color: var(--color-ui-primary);
         background-color: var(--color-ui-surface);
@@ -79,9 +79,9 @@
 }
 
 @media (min-width: 48rem) {
-    .ui-shell__header--admin .ui-topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'menu notifications account'; }
+    .ui-shell__header--staff .ui-topbar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'menu notifications account'; }
 }
 
 @media (min-width: 80rem) {
-    .ui-shell__header--admin .ui-topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'notifications account'; }
+    .ui-shell__header--staff .ui-topbar { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'notifications account'; }
 }

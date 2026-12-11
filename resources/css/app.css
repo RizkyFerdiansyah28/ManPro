@@ -10,6 +10,7 @@
 @import './admin-cameras.css';
 @import './admin-billing.css';
 @import './notifications.css';
+@import './incident-detail.css';
 @import './monitoring-safety.css';
 @import './monitoring-cctv.css';
 @import './monitoring-records.css';
@@ -404,10 +405,10 @@
     .ui-shell__main, .ui-shell__footer { width: 100%; max-width: 85rem; margin-inline: auto; padding-inline: 1rem; overflow-wrap: anywhere; }
     .ui-shell__main { flex: 1; min-width: 0; padding-block: 1.5rem 2.5rem; }
     .ui-shell__footer { padding-block: 1rem 1.5rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
-    .ui-shell--admin { --admin-layout-gutter: 1rem; --admin-layout-width: 85rem; }
-    .ui-shell--admin :is(.ui-shell__main, .ui-shell__footer) {
-        max-width: var(--admin-layout-width);
-        padding-inline: var(--admin-layout-gutter);
+    .ui-shell--staff { --staff-layout-gutter: 1rem; --staff-layout-width: 85rem; }
+    .ui-shell--staff :is(.ui-shell__main, .ui-shell__footer) {
+        max-width: var(--staff-layout-width);
+        padding-inline: var(--staff-layout-gutter);
     }
     .ui-shell__flash { margin-bottom: 1.5rem; border: 1px solid var(--color-ui-primary); border-radius: var(--radius-ui-panel); background: var(--color-ui-primary-subtle); color: var(--color-ui-primary-hover); padding: 1rem; }
     .ui-shell__brand > a { min-height: var(--spacing-ui-control); }
@@ -454,14 +455,14 @@
         outline: 2px solid var(--color-ui-focus); outline-offset: 2px;
     }
     @media (min-width: 48rem) {
-        .ui-shell--admin { --admin-layout-gutter: 1.5rem; }
+        .ui-shell--staff { --staff-layout-gutter: 1.5rem; }
         .ui-topbar { gap: 1.5rem; padding-inline: 1.5rem; }
         .ui-topbar__name { display: block; }
         .ui-shell--family .ui-topbar__account { flex: 0 1 auto; }
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 1.5rem; }
     }
     @media (min-width: 80rem) {
-        .ui-shell--admin { --admin-layout-gutter: 2rem; }
+        .ui-shell--staff { --staff-layout-gutter: 2rem; }
         .ui-shell--sidebar { display: grid; grid-template-columns: 15rem minmax(0, 1fr); }
         .ui-sidebar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0; align-self: start; height: 100dvh; overflow-y: auto; border-right: 1px solid var(--color-ui-divider); background: var(--color-ui-surface); padding: 1.5rem 1.25rem; }
         .ui-topbar__menu { display: none; }
@@ -470,7 +471,7 @@
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 2rem; }
     }
     @media (min-width: 100rem) {
-        .ui-shell--admin { --admin-layout-width: none; }
+        .ui-shell--staff { --staff-layout-width: none; }
     }
     @media (prefers-reduced-motion: reduce) { .ui-navigation__link { transition: none; } }
     @media (forced-colors: active) {
@@ -592,8 +593,6 @@
     .ui-incident-page-header__row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
     .ui-incident-page-header__row > div { min-width: 0; flex: 1 1 24rem; }
     .ui-incident-status-line { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-    .ui-incident-detail-grid, .ui-incident-fact-panels { display: grid; min-width: 0; gap: 1.5rem; }
-    .ui-incident-action-panel { min-width: 0; align-self: start; }
     .ui-incident-facts { display: grid; min-width: 0; gap: 1.25rem; }
     .ui-incident-facts > div { min-width: 0; }
     .ui-incident-facts dt { margin-bottom: .375rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
@@ -627,17 +626,7 @@
     .ui-incident-resident-search { display: flex; flex-wrap: wrap; align-items: end; min-width: 0; gap: .75rem; }
     .ui-incident-resident-search > .ui-field-group { flex: 1 1 12rem; min-width: 0; }
     .ui-incident-resident-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: var(--text-ui-caption); }
-    .ui-incident-timeline { display: grid; min-width: 0; }
-    .ui-incident-timeline > li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem; min-width: 0; padding-block: 1.25rem; border-bottom: 1px solid var(--color-ui-divider); }
-    .ui-incident-timeline > li:first-child { padding-top: 0; }
-    .ui-incident-timeline > li:last-child { border-bottom: 0; }
-    .ui-incident-timeline__marker { display: flex; justify-content: center; align-items: center; align-self: start; min-height: 2rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); background: var(--color-ui-canvas); font-size: var(--text-ui-caption); font-variant-numeric: tabular-nums; }
-    .ui-incident-timeline__entry { min-width: 0; overflow-wrap: anywhere; }
-    .ui-incident-timeline h3 { font-size: var(--text-ui-title); font-weight: 600; }
-    .ui-incident-timeline__actor { margin-top: .25rem; color: var(--color-ui-neutral); }
     .ui-incident-time { display: block; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; font-variant-numeric: tabular-nums; }
-    .ui-incident-timeline .ui-incident-time { margin-block: .5rem; }
-    .ui-incident-timeline__identity { margin-top: .75rem; font-weight: 500; }
     .ui-incident-filter-bar { display: flex; flex-wrap: wrap; align-items: end; min-width: 0; gap: 1rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-panel); background: var(--color-ui-surface); padding: 1rem; }
     .ui-incident-filter-bar > .ui-field-group { flex: 1 1 12rem; min-width: 0; }
     .ui-incident-filter-bar select, .ui-incident-action-form select { background-color: var(--color-ui-surface); color: var(--color-ui-text); }
@@ -652,16 +641,6 @@
     .ui-incident-table tbody tr:hover { background: var(--color-ui-canvas); }
     .ui-incident-table .ui-incident-location, .ui-incident-table .ui-incident-context-warning { margin-top: .5rem; }
     .ui-incident-table__note { margin-top: .5rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; }
-    .ui-notification-list { display: grid; min-width: 0; }
-    .ui-notification-item { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; min-width: 0; border-bottom: 1px solid var(--color-ui-divider); padding: 1.25rem .75rem; }
-    .ui-notification-item:last-child { border-bottom: 0; }
-    .ui-notification-item--unread { border-inline-start: 3px solid var(--color-ui-info); background: var(--color-ui-info-subtle); }
-    .ui-notification-item__content { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; }
-    .ui-notification-message { margin-block: .75rem .5rem; font-weight: 500; line-height: 1.65; }
-    .ui-notification-incident { display: grid; justify-items: start; gap: .375rem; margin-top: 1rem; }
-    .ui-notification-read-time { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
-    .ui-notification-read-action { min-width: 0; }
-    .ui-notification-read-action .ui-incident-error { margin-top: .75rem; }
     .ui-notification-read-all { display: grid; justify-items: start; min-width: 0; gap: 1rem; }
 
     @media (min-width: 48rem) {
@@ -669,11 +648,6 @@
         .ui-incident-page-header h1 { font-size: var(--text-ui-page); line-height: var(--text-ui-page--line-height); }
         .ui-incident-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .ui-incident-filter-bar { padding: 1.5rem; }
-        .ui-incident-timeline > li { gap: 1.25rem; grid-template-columns: 2.5rem minmax(0, 1fr); }
-    }
-
-    @media (min-width: 90rem) {
-        .ui-incident-detail-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
     }
 }
 

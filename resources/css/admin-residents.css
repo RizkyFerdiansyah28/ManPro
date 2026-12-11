@@ -1,4 +1,4 @@
-:is(.ui-resident-profile, .ui-resident-create, .ui-resident-edit, .ui-resident-operations) {
+:is(.ui-resident-profile, .ui-resident-create, .ui-resident-edit, .ui-resident-operations, .ui-package-preview, .ui-resident-start-stay) {
     --resident-panel-tint: color-mix(in srgb, var(--color-ui-success-subtle) 32%, var(--color-ui-surface));
     gap: 1.25rem;
 }
@@ -32,6 +32,7 @@
 .ui-resident-profile__identity h2 { font-size: var(--text-ui-section); font-weight: 600; }
 .ui-resident-profile__identity p { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); font-weight: 400; }
 .ui-resident-profile__identity .ui-management-actions { gap: .625rem; }
+.ui-admin-page-banner .ui-management-actions > .ui-resident-profile__header-actions { flex: 0 1 auto; gap: .625rem; }
 
 .ui-resident-profile__grid, .ui-resident-create__grid, .ui-resident-edit__grid { display: grid; align-items: start; gap: 1.25rem; min-width: 0; }
 .ui-resident-profile__operations, .ui-resident-operation-summary, .ui-resident-create__biodata { display: grid; min-width: 0; gap: .875rem; }
@@ -108,6 +109,59 @@
 .ui-resident-notice svg { margin-top: .125rem; }
 .ui-resident-notice--warning { border-color: var(--color-brand-accent); background: var(--color-ui-warning-subtle); color: var(--color-ui-warning); }
 .ui-resident-notice--info { background: var(--color-ui-info-subtle); color: var(--color-ui-info); }
+
+.ui-package-preview__resident { display: flex; align-items: center; gap: .5rem; font-weight: 600; overflow-wrap: anywhere; }
+.ui-package-preview__resident svg, .ui-package-preview .ui-management-form .ui-button svg,
+.ui-package-preview__hint svg { flex: none; width: 1rem; height: 1rem; }
+.ui-package-preview > .ui-management-form--filters { padding: var(--billing-padding); border-radius: var(--radius-ui-overlay); }
+.ui-package-preview .ui-management-form--filters .ui-management-form__fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .875rem;
+}
+.ui-package-preview .ui-field-label { justify-content: space-between; margin-bottom: .375rem; }
+.ui-package-preview .ui-management-form__fields > .ui-button { justify-self: stretch; }
+.ui-package-preview .ui-billing-stats > div { justify-content: space-between; padding: var(--billing-padding); overflow-wrap: anywhere; }
+.ui-package-preview .ui-billing-stats > div:nth-child(2) { border-color: var(--color-brand-secondary); }
+.ui-package-preview .ui-billing-stats .ui-directory-summary__icon { order: 1; }
+.ui-package-preview .ui-billing-tabs__list { gap: .25rem; padding-top: .5rem; }
+.ui-package-preview .ui-billing-tabs__list button {
+    padding-inline: .75rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-ui-control) var(--radius-ui-control) 0 0;
+    font-size: var(--text-ui-caption);
+}
+.ui-package-preview .ui-billing-tabs__list button[aria-selected='true'] {
+    border-color: var(--color-ui-divider);
+    border-bottom-color: var(--color-ui-surface);
+    background: var(--color-ui-surface);
+}
+.ui-package-preview__facts, .ui-package-preview__notices { display: grid; gap: .75rem; }
+.ui-package-preview__facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .375rem 1rem;
+    padding: .875rem 1rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-panel);
+    color: var(--color-ui-text-secondary);
+    font-size: var(--text-ui-caption);
+    overflow-wrap: anywhere;
+}
+.ui-package-preview__facts > div:last-child { grid-column: 1 / -1; }
+.ui-package-preview__facts dd { margin-inline-start: auto; color: var(--color-ui-text); font-weight: 600; }
+.ui-package-preview__facts > .ui-package-preview__amount { border-color: var(--color-brand-secondary); background: var(--billing-tint); color: var(--color-ui-text); font-size: var(--text-ui-body); }
+.ui-package-preview__hint { display: flex; align-items: start; gap: .5rem; margin-top: .875rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-package-preview .ui-service-benefits { padding: 0; border: 0; background: transparent; }
+.ui-package-preview .ui-billing-note { align-items: center; }
+@container (min-width: 33rem) {
+    .ui-package-preview__facts, .ui-package-preview__notices:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 42rem) {
+    .ui-package-preview .ui-management-form--filters .ui-management-form__fields { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto; }
+}
 
 .ui-admin-page-banner .ui-management-actions.ui-resident-create__header-actions { justify-content: flex-start; gap: .625rem; margin-top: .875rem; }
 .ui-resident-create > .ui-management-form--editor { max-width: none; padding: 0; border: 0; background: transparent; }
@@ -191,13 +245,122 @@
 .ui-resident-history__table tbody th { background: var(--color-ui-surface); color: var(--color-ui-text); font-size: var(--text-ui-body); overflow-wrap: anywhere; }
 .ui-resident-history__table tbody tr:last-child th { border-bottom: 0; }
 .ui-resident-history__empty { padding: 1.25rem 1rem; color: var(--color-ui-text-secondary); }
-.ui-resident-history nav[aria-label^='Halaman'] { margin: 0; padding: .5rem 1rem; border-top: 1px solid var(--color-ui-divider); color: var(--color-ui-text-secondary); }
-.ui-resident-history nav[aria-label^='Halaman'] > div { gap: .375rem; }
-.ui-resident-history nav[aria-label^='Halaman'] :is(a, [aria-disabled]) { min-height: 2.25rem; padding: .375rem .625rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); background: var(--resident-panel-tint); color: var(--color-ui-text-secondary); }
-.ui-resident-history nav[aria-label^='Halaman'] a:hover { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+:is(.ui-resident-history, .ui-resident-start-stay__pages) nav[aria-label^='Halaman'] { margin: 0; padding: .5rem 1rem; border-top: 1px solid var(--color-ui-divider); color: var(--color-ui-text-secondary); }
+:is(.ui-resident-history, .ui-resident-start-stay__pages) nav[aria-label^='Halaman'] > div { gap: .375rem; }
+:is(.ui-resident-history, .ui-resident-start-stay__pages) nav[aria-label^='Halaman'] :is(a, [aria-disabled]) { min-height: 2.25rem; padding: .375rem .625rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); background: var(--resident-panel-tint); color: var(--color-ui-text-secondary); }
+:is(.ui-resident-history, .ui-resident-start-stay__pages) nav[aria-label^='Halaman'] a:hover { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+
+.ui-resident-start-stay { container-type: inline-size; }
+.ui-resident-start-stay__header .ui-resident-start-stay__identity { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .5rem; }
+.ui-resident-start-stay__identity .ui-status { max-width: 100%; overflow-wrap: anywhere; font-weight: 600; }
+.ui-resident-start-stay__identity .ui-resident-start-stay__name { background: var(--color-ui-surface); color: var(--color-ui-text); }
+.ui-resident-start-stay > .ui-management-form {
+    max-width: none;
+    padding: clamp(1rem, 2vw, 1.5rem);
+    border-radius: var(--radius-ui-overlay);
+}
+.ui-resident-start-stay .ui-management-form__fields { gap: .875rem; }
+.ui-resident-start-stay .ui-button--secondary { border-color: var(--color-ui-divider); }
+.ui-resident-start-stay .ui-button svg, .ui-resident-start-stay__search svg { flex: none; width: 1rem; height: 1rem; }
+.ui-resident-start-stay__search { position: relative; }
+.ui-resident-start-stay__search svg { position: absolute; inset-block-start: 50%; inset-inline-start: .75rem; transform: translateY(-50%); pointer-events: none; color: var(--color-ui-primary-hover); }
+.ui-resident-start-stay__search .ui-field-control { padding-inline-start: 2.25rem; border-color: var(--color-ui-divider); background-color: var(--resident-panel-tint); }
+.ui-resident-start-stay__rooms { min-width: 0; }
+.ui-resident-start-stay__rooms legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .375rem .75rem;
+    width: 100%;
+    margin-bottom: .875rem;
+    padding: 0 0 .625rem;
+    border-bottom: 1px solid var(--color-ui-divider);
+    font-size: var(--text-ui-title);
+}
+.ui-resident-start-stay__rooms .ui-field-required { display: inline-block; padding: .125rem .5rem; border-radius: 999px; background: var(--color-brand-cream); color: var(--color-ui-warning); }
+.ui-resident-start-stay__rooms small, .ui-resident-start-stay__empty { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-resident-start-stay__choices { display: grid; gap: .625rem; }
+.ui-resident-start-stay__choices .ui-management-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.ui-resident-start-stay .ui-management-choice { border-color: var(--color-ui-divider); }
+.ui-resident-start-stay__choices .ui-management-choice { background: var(--resident-panel-tint); }
+.ui-resident-start-stay .ui-management-choice:has(input:checked) { border-color: var(--color-ui-primary); background: var(--color-ui-primary-subtle); }
+.ui-resident-start-stay .ui-management-choice-control { margin-top: 0; }
+.ui-resident-start-stay__room-info small { display: block; margin-top: .1875rem; }
+.ui-resident-start-stay__choices .ui-status { justify-self: start; text-align: start; }
+.ui-resident-start-stay__pages nav[aria-label^='Halaman'] { align-items: center; padding-inline: 0; }
+.ui-resident-start-stay__pages nav > div { flex-wrap: wrap; }
+.ui-resident-start-stay .ui-resident-notice { border-radius: var(--radius-ui-panel); }
+:is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) { align-items: center; }
+:is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) input {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--color-ui-control-border);
+    border-radius: 50%;
+    background: var(--color-ui-surface);
+}
+:is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) input:checked { border-color: var(--color-ui-primary); background: var(--color-ui-primary); }
+:is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) input:checked::before {
+    content: '';
+    width: .3rem;
+    height: .5rem;
+    border: solid var(--color-ui-surface);
+    border-width: 0 .125rem .125rem 0;
+    transform: translateY(-.0625rem) rotate(45deg);
+}
+@media (forced-colors: active) {
+    :is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) input { appearance: auto; }
+    :is(.ui-resident-start-stay__confirmation, .ui-resident-enrollment__confirmation) input:checked::before { content: none; }
+}
+
+.ui-resident-enrollment { container-type: inline-size; }
+.ui-resident-enrollment > .ui-management-form--editor { max-width: none; padding: 0; border: 0; background: transparent; }
+.ui-resident-enrollment .ui-management-form__fields { min-width: 0; gap: 1.25rem; }
+.ui-resident-enrollment__summary { display: grid; gap: 1rem; }
+.ui-resident-enrollment__summary > dl { display: grid; }
+.ui-resident-enrollment__class { display: grid; align-content: center; gap: .625rem; }
+.ui-resident-enrollment__class .ui-field-label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: 0; }
+.ui-resident-enrollment__class .ui-field-required { padding: .125rem .5rem; border-radius: 999px; background: var(--color-brand-cream); color: var(--color-ui-warning); }
+.ui-resident-enrollment__class .ui-field-control:not(:disabled) { background-color: color-mix(in srgb, var(--color-ui-success-subtle) 32%, var(--color-ui-surface)); }
+.ui-resident-enrollment__fact dt { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-resident-enrollment__fact dd {
+    margin-top: .5rem;
+    color: var(--color-ui-text);
+    font: 600 clamp(1rem, 1.5vw, 1.25rem) / 1.4 var(--font-ui-heading);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.ui-resident-enrollment__icon { display: grid; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-ui-control); place-items: center; }
+.ui-resident-enrollment__icon--sage { background: var(--color-ui-primary-subtle); color: var(--color-ui-primary-hover); }
+.ui-resident-enrollment__icon--cream { background: var(--color-brand-cream); color: var(--color-ui-warning); }
+.ui-resident-enrollment__icon--blue { background: var(--color-ui-info-subtle); color: var(--color-ui-info); }
+.ui-resident-enrollment__note { display: flex; align-items: start; gap: .75rem; }
+.ui-resident-enrollment__note p { margin-top: .25rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; }
+.ui-resident-enrollment__actions { display: grid; gap: .75rem; }
+.ui-resident-enrollment__confirmation { border-color: var(--color-ui-divider); font-size: var(--text-ui-caption); }
+.ui-resident-enrollment__confirmation:has(input:checked) {
+    border-color: var(--color-ui-divider);
+    background: color-mix(in srgb, var(--color-ui-primary-subtle) 60%, var(--color-ui-surface));
+}
+.ui-resident-enrollment__confirmation input { margin-top: 0; }
+.ui-resident-enrollment__action-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.ui-resident-enrollment__action-row .ui-management-unsaved { margin: 0; }
+.ui-resident-enrollment__action-row .ui-button { margin-inline-start: auto; }
+.ui-resident-enrollment__action-row .ui-button svg { flex: none; width: 1rem; height: 1rem; }
+
+@container (width >= 36rem) {
+    .ui-resident-enrollment__summary { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .ui-resident-enrollment__summary--package { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container (width < 28rem) {
+    .ui-resident-start-stay__choices .ui-management-choice { grid-template-columns: auto minmax(0, 1fr); }
+    .ui-resident-start-stay__choices .ui-status { grid-column: 2; }
+}
 
 @media (hover: hover) {
-    :is(.ui-resident-profile, .ui-resident-create, .ui-resident-edit, .ui-resident-operations) .ui-button--secondary:hover:not(:disabled) { background: var(--color-ui-surface); border-color: var(--color-ui-primary); }
+    :is(.ui-resident-profile, .ui-resident-create, .ui-resident-edit, .ui-resident-operations, .ui-resident-start-stay) .ui-button--secondary:hover:not(:disabled) { background: var(--color-ui-surface); border-color: var(--color-ui-primary); }
 }
 
 @media (min-width: 56rem) {

@@ -19,7 +19,7 @@ class IncidentPageRequest extends MonitoringRequest
         $rules = ['page' => ['nullable', 'integer', 'between:1,10000']];
         if ($this->routeIs('monitoring.incidents.index')) {
             $rules += ['status' => ['nullable', Rule::in(['pending', 'acknowledged', 'resolved', 'false_alarm'])],
-                'per_page' => ['nullable', 'integer', Rule::in([15, 30, 50])]];
+                'per_page' => ['nullable', 'integer', Rule::in(self::PAGE_SIZES)]];
         } elseif ($this->routeIs('monitoring.incidents.resident-options')) {
             $rules['search'] = ['nullable', 'string', 'max:100'];
         }

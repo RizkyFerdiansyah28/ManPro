@@ -100,11 +100,19 @@ test('detail lansia menyediakan pratinjau awal secara terpisah dari enrollment a
     const value = props('Residents/Show');
     const unattached = { enrollment: null, stay: null };
     const html = await render('Residents/Show', { ...value, operations: unattached });
-    assert.match(html, /\/initial-package"[^>]*>Pratinjau paket awal/);
+    const packageLink = html.match(/<a[^>]*href="[^"]*\/initial-package"[^>]*>Pratinjau paket awal<\/a>/)?.[0] ?? '';
+    assert.match(packageLink, /class="ui-button ui-button--primary"/);
     assert.match(html, /\/enrollments\/create"[^>]*>Buat enrollment/);
     for (const props of [value, { ...value, operations: unattached, resident: { ...resident, is_active: false } }]) {
         assert.doesNotMatch(await render('Residents/Show', props), /\/initial-package"/);
     }
+    const initialPackage = { service_class: 'VIP fixture', monthly_price: '90000.00',
+        planned_start_on: '2026-11-24', period_ends_on: '2026-12-23', activation_status: 'awaiting_payment',
+        invoice: { id: second, amount: '90000.00', status: 'cancelled', due_date: '2026-12-01', grace_period_ends_on: '2026-12-04' } };
+    const saved = { ...value, operations: unattached, initialPackage };
+    assert.doesNotMatch(await render('Residents/Show', saved), /\/initial-package"/);
+    assert.match(await render('Residents/Show', saved), /\/initial-package\?view=saved"[^>]*>Lihat paket awal/);
+    assert.match(await render('Residents/Show', { ...saved, canReplacePackage: true }), /\/initial-package"[^>]*>Pratinjau tagihan pengganti/);
 });
 
 test('lansia wajib onboarding diarahkan ke paket awal sebelum enrollment dan penempatan', async () => {
@@ -115,7 +123,8 @@ test('lansia wajib onboarding diarahkan ke paket awal sebelum enrollment dan pen
             operations: { enrollment: null, stay: null },
             initialPackageRequired: true,
         });
-        assert.match(html, /\/initial-package"[^>]*>Pilih paket awal/);
+        assert.equal([...html.matchAll(/\/initial-package"/g)].length, 1, pageName);
+        assert.match(html, pageName === 'Residents/Show' ? /\/initial-package"[^>]*>Pratinjau paket awal/ : /\/initial-package"[^>]*>Pilih paket awal/);
         assert.match(text(html), /lunasi tagihan pertama sebelum aktivasi/);
         assert.doesNotMatch(html, /\/enrollments\/create|\/stays\/create/);
     }
@@ -133,7 +142,9 @@ test('aktivasi paket memakai kelas tetap, tarif snapshot, dan penempatan hanya s
     const form = await render('Operations/CreateEnrollment', { ...props('Operations/CreateEnrollment'), operations, initialPackage });
     assert.match(text(form), /VIP fixture.*Rp 150\.000,00.*24 Nov 2026/);
     assert.doesNotMatch(form, /1\.234\.567,89|name="service_class_id"|name="monthly_price"/);
-    assert.match(form, /<button[^>]*disabled=""[^>]*>Aktifkan layanan/);
+    assert.match(form, /<button[^>]*disabled=""[^>]*><svg[^>]*>.*?<\/svg>Aktifkan layanan/);
+    assert.match(form, new RegExp(`class="ui-button ui-button--secondary" href="/admin/residents/${id}"`));
+    assert.match(text(form), /Penempatan kamar Kamar dipilih setelah enrollment aktif/);
     for (const changes of [{ activation_today: false }, { activation_status: 'awaiting_payment', invoice: { ...initialPackage.invoice, status: 'unpaid' } },
         { activation_status: 'needs_review' }]) {
         const unavailable = { ...initialPackage, ...changes };
@@ -145,13 +156,29 @@ test('aktivasi paket memakai kelas tetap, tarif snapshot, dan penempatan hanya s
         initialPackage: { ...initialPackage, activation_status: 'activated' } });
     assert.match(activated, /\/stays\/create"[^>]*>Tentukan kamar/);
     assert.doesNotMatch(activated, /\/enrollments\/create/);
+    assert.match(activated, /\/initial-package\?view=saved"[^>]*>Lihat paket awal/);
+});
+
+test('paket lunas dengan kamar aktif dapat dibuka sebagai ringkasan tersimpan tanpa form konfirmasi', async () => {
+    const savedPackage = { service_class: 'VIP fixture', monthly_price: '1000000.00',
+        planned_start_on: '2026-11-25', period_ends_on: '2026-12-24', activation_status: 'activated',
+        invoice: { id: second, amount: '1000000.00', status: 'paid', due_date: '2026-12-02', grace_period_ends_on: '2026-12-05' } };
+    const details = await render('Residents/Show', { ...props('Residents/Show'), initialPackage: savedPackage });
+    assert.match(details, /\/initial-package\?view=saved"[^>]*>Lihat paket awal/);
+    assert.doesNotMatch(details, /\/initial-package"[^>]*>Pratinjau/);
+    const html = await render('Operations/InitialPackage', { resident, savedPackage, serviceState: 'staying' });
+    assert.match(text(html), /Paket awal tersimpan.*VIP fixture.*Rp 1\.000\.000,00.*Lunas.*Layanan Aktif.*25 Nov 2026 – 24 Des 2026/);
+    assert.match(html, new RegExp('/admin/billing/invoices/' + second));
+    assert.doesNotMatch(html, /Tampilkan pratinjau|Konfirmasi Paket|name="(?:planned_start_on|service_class_id)"/);
 });
 
 test('pratinjau menampilkan paket, tarif server, tipe kamar, manfaat, dan tanggal tanpa aksi checkout', async () => {
     const value = props('Operations/InitialPackage');
     const html = await render('Operations/InitialPackage', { ...value,
         selection: { service_class_id: id, planned_start_on: '2026-11-26' } });
-    assert.match(text(html), /VIP fixture.*Tarif bulanan Rp 1\.234\.567,89.*Tipe kamar Kamar privat.*26 Nov 2026/);
+    assert.match(text(html), /VIP fixture.*Tarif bulanan Rp 1\.234\.567,89.*Tipe kamar: Kamar privat.*26 Nov 2026/);
+    assert.match(html, /role="tablist"[^>]*aria-label="Informasi paket awal"/);
+    assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Manfaat kelas \(8\)/);
     assert.match(text(html), /CCTV live untuk keluarga/);
     assert.match(html, /type="date" min="2026-11-24"/);
     assert.match(text(html), /Paket belum disimpan untuk Keluarga/);
@@ -167,6 +194,8 @@ test('estimasi tagihan awal menampilkan prorata server tanpa status invoice atau
         amount: '205761.32', due_date: '2026-12-01', grace_period_ends_on: '2026-12-04' };
     const selection = { service_class_id: id, planned_start_on: '2026-11-26' };
     const html = await render('Operations/InitialPackage', { ...value, selection, firstInvoicePreview });
+    assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Estimasi tagihan pertama/);
+    assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>Manfaat kelas \(8\)/);
     assert.match(text(html), /Estimasi tagihan pertama.*26 Nov 2026 – 30 Nov 2026/);
     assert.match(text(html), /5 dari 30 hari.*Rp 205\.761,32/);
     assert.match(text(html), /Perkiraan jatuh tempo 1 Des 2026.*Perkiraan akhir masa tenggang 4 Des 2026/);
@@ -404,7 +433,9 @@ test('enrollment kosong, aktif, kelas nonaktif, NULL, dan legacy tetap diblokir 
     assert.match(text(html), /Tarif kosong ditolak/);
     const blocked = await render('Operations/CreateEnrollment', props('Operations/CreateEnrollment'));
     assert.match(named(blocked, 'service_class_id'), /disabled=""/);
-    assert.match(blocked, /<button[^>]*disabled=""[^>]*>Buat enrollment/);
+    assert.match(blocked, /<button[^>]*disabled=""[^>]*><svg[^>]*>.*?<\/svg>Buat enrollment/);
+    assert.match(html, new RegExp(`class="ui-button ui-button--secondary" href="/admin/residents/${id}/operations"`));
+    assert.match(text(html), /Snapshot tarif Pilih kelas terlebih dahulu.*Ketentuan snapshot tarif/);
 });
 test('stay memerlukan enrollment, kamar penuh atau kapasitas tidak sah tidak dapat dipilih', async () => {
     const value = props('Operations/StartStay');
@@ -413,10 +444,23 @@ test('stay memerlukan enrollment, kamar penuh atau kapasitas tidak sah tidak dap
     const radios = inputs(html).filter((tag) => tag.includes('type="radio"'));
     assert.equal(radios.length, 2);
     assert.ok(radios.every((tag) => tag.includes('disabled=""') && tag.includes('required=""')));
+    assert.match(text(html), /0 kamar tersedia.*Penuh.*Kapasitas perlu diperiksa operator.*Perlu diperiksa/);
+    assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""[^>]*>.*?<\/svg>Mulai masa tinggal/);
     assert.match(text(html), /Ketersediaan diperiksa ulang/);
     const blocked = await render('Operations/StartStay', { ...value, operations: { stay: null, enrollment: null } });
     assert.match(blocked, /<fieldset[^>]*disabled=""/);
     assert.match(text(blocked), /Belum ada enrollment aktif/);
+});
+test('mulai masa tinggal menampilkan header Admin, jumlah kamar pada halaman, dan pilihan tanpa tercentang otomatis', async () => {
+    const value = props('Operations/StartStay');
+    value.rooms = page([{ ...room, available: 1, occupancy: 0, eligible_capacity: true }], { total: 18, last_page: 2 });
+    const html = await render('Operations/StartStay', value, { url: '/admin/residents/' + id + '/stays/create' });
+    assert.match(html, /ui-admin-page-banner/);
+    assert.match(html, /class="ui-button ui-button--secondary" href="\/admin\/residents\/[^"]+\/operations"/);
+    assert.match(text(html), /1 kamar tersedia di halaman ini/);
+    assert.match(text(html), /Penghuni aktif 0 \/ 1 Tersedia 1/);
+    assert.doesNotMatch(named(html, 'room_id'), /checked=""|disabled=""/);
+    assert.match(named(html, 'confirm_start'), /required=""/);
 });
 test('histori mempertahankan snapshot, dua timestamp dan pagination independen', async () => {
     const base = '/admin/residents/' + id + '/operations';

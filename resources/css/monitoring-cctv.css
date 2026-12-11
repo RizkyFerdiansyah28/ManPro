@@ -98,10 +98,13 @@ html:has(.ui-cctv-detail) { scrollbar-gutter: stable; }
 .ui-cctv-event-filters select { width: 12.5rem; max-width: 100%; min-height: 2.5rem; padding: .25rem .5rem; border-color: var(--color-ui-divider); font-size: var(--text-ui-caption); }
 .ui-cctv-event-filters select:focus { border-color: transparent; }
 .ui-cctv-event-list { display: grid; gap: .75rem; }
-.ui-cctv-event-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem .875rem; padding: .875rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); background: var(--cctv-tint); }
+.ui-cctv-event-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; padding: .75rem .875rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-panel); background: var(--cctv-tint); }
 .ui-cctv-event-list li[data-attention='true'] { border-color: var(--color-brand-accent); background: color-mix(in srgb, var(--color-ui-warning-subtle) 45%, var(--color-ui-surface)); }
 .ui-cctv-event-list li > div { flex: 1 1 14rem; min-width: 0; }
-.ui-cctv-event-list li p { margin-top: .25rem; overflow-wrap: anywhere; }
+.ui-cctv-event-list li p { margin-top: .25rem; color: var(--color-ui-text-secondary); overflow-wrap: anywhere; }
+.ui-cctv-event-list .ui-cctv-event__tags { gap: .25rem .5rem; }
+.ui-cctv-event-list .ui-cctv-event__tags .ui-status { min-height: 0; padding: .125rem .5rem; font-size: var(--text-ui-caption); }
+.ui-cctv-event-list li > .ui-monitoring-link { display: inline-flex; gap: .375rem; margin-inline-start: auto; font-size: var(--text-ui-caption); }
 .ui-cctv-event__icon { border-radius: 50%; background: var(--color-ui-info-subtle); color: var(--color-ui-info); }
 .ui-cctv-event__icon[data-type='fall'] { background: var(--color-ui-danger-subtle); color: var(--color-ui-danger); }
 .ui-cctv-events .ui-empty-state { border: 1px solid var(--color-ui-divider); background: var(--cctv-tint); }

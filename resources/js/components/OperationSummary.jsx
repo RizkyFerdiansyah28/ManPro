@@ -30,7 +30,7 @@ export default function OperationSummary({ resident, operations, initialPackage 
                     {withCloseActions && enrollment && <StatusBadge tone="positive">Aktif</StatusBadge>}
                 </div>
                 {enrollment ? <><p className="mt-4 text-lg font-semibold">{enrollment.service_class.name}</p><p className="mt-2 text-sm text-ui-neutral">Snapshot tarif: {formatPrice(enrollment.monthly_price)} / bulan</p><p className="mt-2 text-xs text-ui-text-secondary">Mulai {formatOperationalTime(enrollment.started_at)} WIB</p></> : <p className="mt-4 text-sm text-ui-text-secondary">{needsInitialPackage ? 'Konfirmasi paket awal dan lunasi tagihan pertama sebelum aktivasi.' : 'Belum ada enrollment aktif. Buat enrollment sebelum penempatan.'}</p>}
-                {!enrollment && resident.is_active && needsInitialPackage &&
+                {!stacked && !enrollment && resident.is_active && needsInitialPackage &&
                     <Link href={`/admin/residents/${resident.id}/initial-package`} className="ui-management-link">Pilih paket awal</Link>}
                 {!enrollment && resident.is_active && !needsInitialPackage && (!onboarding || canActivate) &&
                     <Link href={`/admin/residents/${resident.id}/enrollments/create`} className="ui-management-link">{onboarding ? 'Aktifkan layanan' : 'Buat enrollment'}</Link>}

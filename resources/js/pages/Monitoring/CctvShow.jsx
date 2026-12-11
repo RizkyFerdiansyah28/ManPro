@@ -5,12 +5,14 @@ import IncidentStatus, { incidentStatuses } from '../../components/Incidents/Inc
 import CameraSimulationPlayer from '../../components/Monitoring/CameraSimulationPlayer';
 import { CctvStatus } from '../../components/Monitoring/CctvStatus';
 import MonitoringSection from '../../components/Monitoring/MonitoringSection';
+import { MonitoringSnapshotPagination } from '../../components/Monitoring/MonitoringPagination';
 import NavigationIcon from '../../components/navigation/NavigationIcon';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
 import StatusBadge from '../../components/ui/StatusBadge';
 import formatMonitoringTime from '../../utils/formatMonitoringTime';
 import useCctvSnapshot from '../../utils/useCctvSnapshot';
+import useMonitoringPages from '../../hooks/useMonitoringPages';
 
 const gaitLabels = {
     walking_normal: 'Berjalan normal',
@@ -64,6 +66,7 @@ function CameraEvents({ events, name }) {
     const counts = { all: events.length, fall: 0, gait: 0 };
     for (const event of events) counts[event.type]++;
     const visibleEvents = events.filter(event => (type === 'all' || event.type === type) && (!status || eventStatus(event) === status));
+    const { rows, ...pagination } = useMonitoringPages(visibleEvents);
     const statuses = {
         ...(type !== 'gait' ? incidentStatuses : {}),
         ...(type !== 'fall' ? { recorded: 'Tercatat' } : {}),
@@ -75,11 +78,11 @@ function CameraEvents({ events, name }) {
             <legend className="sr-only">Jenis kejadian</legend>
             {Object.entries(eventTypes).map(([value, label]) => <label key={value}>
                 <input type="radio" name={groupId} value={value} className="sr-only" checked={type === value}
-                    onChange={() => { setType(value); setStatus(''); }} />
+                    onChange={() => { setType(value); setStatus(''); pagination.changePage(1); }} />
                 <span>{label} ({counts[value]})</span>
             </label>)}
         </fieldset>
-        <select aria-label="Status kejadian" className="ui-field-control" value={status} onChange={event => setStatus(event.target.value)}>
+        <select aria-label="Status kejadian" className="ui-field-control" value={status} onChange={event => { setStatus(event.target.value); pagination.changePage(1); }}>
             <option value="">Semua status</option>
             {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
@@ -88,7 +91,8 @@ function CameraEvents({ events, name }) {
     return <MonitoringSection title="Notifikasi kamera ini" description={`Hingga 30 kejadian Fall dan Gait terbaru untuk ${name}. Diperbarui setiap 15 detik saat halaman aktif.`}
         actions={filters} className="ui-cctv-events">
         {!visibleEvents.length ? <EmptyState title={events.length ? 'Tidak ada kejadian yang cocok dengan filter.' : 'Belum ada kejadian tercatat untuk kamera ini.'} />
-            : <ol className="ui-cctv-event-list">{visibleEvents.map(event => <CameraEvent key={event.id} event={event} />)}</ol>}
+            : <ol className="ui-cctv-event-list">{rows.map(event => <CameraEvent key={event.id} event={event} />)}</ol>}
+        <MonitoringSnapshotPagination label="notifikasi kamera" {...pagination} />
     </MonitoringSection>;
 }
 

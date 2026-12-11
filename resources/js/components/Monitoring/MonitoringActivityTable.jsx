@@ -4,10 +4,9 @@ import MonitoringContext from './MonitoringContext';
 import TableFrame from '../ui/TableFrame';
 import EmptyState from '../ui/EmptyState';
 import StatusBadge from '../ui/StatusBadge';
+import IncidentStatus from '../Incidents/IncidentStatus';
 
 const categories = { walking_normal: 'Berjalan normal', walking_abnormal: 'Berjalan tidak normal', no_walking_detected: 'Tidak terdeteksi aktivitas berjalan' };
-const statuses = { pending: 'Menunggu tindak lanjut', acknowledged: 'Diakui · belum selesai', resolved: 'Selesai', false_alarm: 'Alarm palsu' };
-const tones = { pending: 'warning', acknowledged: 'info', resolved: 'neutral', false_alarm: 'neutral' };
 
 export default function MonitoringActivityTable({ records, emptyMessage = 'Belum ada rekaman yang sesuai filter.', emptyIcon }) {
     if (!records.length) return <EmptyState title={emptyMessage} description="Halaman ini membaca data tersimpan. Tidak ada event buatan atau pemrosesan video." icon={emptyIcon} />;
@@ -24,13 +23,13 @@ export default function MonitoringActivityTable({ records, emptyMessage = 'Belum
                         <time dateTime={record.received_at} title={record.received_at} className="ui-monitoring-table__time ui-monitoring-table__time--secondary">{formatMonitoringTime(record.received_at)}</time>
                     </td>
                     <td>
-                        <StatusBadge tone={record.event_type === 'fall' ? 'warning' : 'neutral'}>{record.event_type === 'fall' ? 'Fall' : record.event_type === 'gait' ? 'Gait' : 'Jenis event tidak dikenal'}</StatusBadge>
+                        <StatusBadge tone={record.event_type === 'fall' ? 'warning' : record.event_type === 'gait' ? 'info' : 'neutral'}>{record.event_type === 'fall' ? 'Fall' : record.event_type === 'gait' ? 'Gait' : 'Jenis event tidak dikenal'}</StatusBadge>
                         <p className="ui-monitoring-table__entity">{record.camera.name}</p>
                         {record.camera.configuration_url && <Link href={record.camera.configuration_url} className="ui-monitoring-link">Konfigurasi saat ini</Link>}
                     </td>
                     <td><MonitoringContext context={record.context} /></td>
                     <td>{record.fall ? <>
-                        <StatusBadge tone={tones[record.fall.status] ?? 'neutral'}>{statuses[record.fall.status] ?? 'Status insiden tidak dikenal'}</StatusBadge>
+                        <IncidentStatus status={record.fall.status} />
                         <p className="ui-monitoring-table__note">{record.fall.is_verified ? 'Tercatat terverifikasi' : 'Belum/tidak terverifikasi'}</p>
                         {record.fall.verified_at && <time dateTime={record.fall.verified_at} className="ui-monitoring-table__note">{formatMonitoringTime(record.fall.verified_at)}</time>}
                         <Link href={record.fall.detail_url} className="ui-monitoring-link">Detail insiden</Link>

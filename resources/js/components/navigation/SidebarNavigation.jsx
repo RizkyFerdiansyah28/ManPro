@@ -18,7 +18,7 @@ export default function SidebarNavigation({ role, activeHref, onNavigate, collap
                         const countText = hasCount ? `${number.format(count)} ${item.countLabel}` : undefined;
                         return <li key={item.href}><Link href={item.href} onClick={onNavigate} aria-current={activeHref === item.href ? 'page' : undefined}
                             title={collapsed ? (countText ? `${item.label} · ${countText}` : item.label) : undefined} className="ui-navigation__link">
-                            {role === 'admin' && item.icon && <NavigationIcon name={item.icon} />}
+                            {item.icon && <NavigationIcon name={item.icon} />}
                             <span className="ui-navigation__label">{item.label}</span>
                             {hasCount && <><span className="ui-navigation__count" aria-hidden="true">{collapsed && count > 99 ? '99+' : number.format(count)}</span><span className="sr-only">, {countText}</span></>}
                         </Link></li>;

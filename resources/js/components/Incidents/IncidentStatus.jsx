@@ -4,5 +4,5 @@ export const incidentStatuses = { pending: 'Menunggu tindak lanjut', acknowledge
 const tones = { pending: 'warning', acknowledged: 'info', resolved: 'neutral', false_alarm: 'neutral' };
 
 export default function IncidentStatus({ status }) {
-    return <StatusBadge tone={tones[status] ?? 'neutral'}>{incidentStatuses[status] ?? 'Status insiden tidak dikenal'}</StatusBadge>;
+    return <StatusBadge tone={tones[status] ?? 'neutral'} data-incident-status={status}>{incidentStatuses[status] ?? 'Status insiden tidak dikenal'}</StatusBadge>;
 }

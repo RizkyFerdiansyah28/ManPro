@@ -31,8 +31,8 @@ before(async () => {
 });
 after(async () => { await vite?.close(); });
 const render = (name, props) => renderToStaticMarkup(React.createElement(components[name], props));
-async function shell(role, url) {
-    const Page = () => React.createElement(components.AppLayout, null, React.createElement('h1', null, 'Konten halaman existing'));
+async function shell(role, url, layout = {}) {
+    const Page = () => React.createElement(components.AppLayout, layout, React.createElement('h1', null, 'Konten halaman existing'));
     return (await createInertiaApp({
         page: { component: 'Fixture', props: { auth: { user: userFor(role) }, flash: { status: 'Pesan existing' }, errors: {} }, url, version: null },
         resolve: () => Page, render: renderToString,
@@ -48,6 +48,7 @@ for (const role of Object.keys(expected)) {
         assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
         const activeLink = [...html.matchAll(/<a\b[^>]*>/g)].find((match) => match[0].includes('aria-current="page"'))[0];
         assert.ok(activeLink.includes('href="' + expected[role][1] + '"'));
+        assert.equal((html.match(/ui-navigation__icon/g) ?? []).length, role === 'keluarga' ? 0 : expected[role].length);
     });
 
     test('shell mempertahankan children, flash, logout, dan jumlah Bell ' + role, async () => {
@@ -62,6 +63,9 @@ for (const role of Object.keys(expected)) {
         assert.doesNotMatch(html, /<dialog[^>]*\sopen(?:=|>)/);
         if (role === 'keluarga') assert.doesNotMatch(html, /href="\/(?:admin|perawat|monitoring|notifications)/);
         else {
+            assert.match(html, /ui-sidebar--staff/);
+            assert.match(html, /ui-shell__header--staff[^>]*>.*ui-topbar.*ui-notification-compact/);
+            assert.match(html, /aria-label="Ringkaskan sidebar"/);
             assert.match(html, /href="\/monitoring\/open-incidents\?status=pending"/);
             assert.match(html, /Pembaruan 15 detik/);
         }
@@ -117,6 +121,18 @@ test('perawat memiliki parent insiden yang benar dan antrean tidak tumpang tindi
     assert.equal(navigationContext('perawat', '/monitoring/open-incidents').activeHref, '/monitoring/open-incidents');
 });
 
+test('banner Perawat memakai judul dan breadcrumb sendiri untuk beranda serta halaman turunan', async () => {
+    const layout = { pageHeader: React.createElement('header', null, 'Judul fixture') };
+    const home = await shell('perawat', '/perawat', layout);
+    assert.match(home, /ui-shell--staff ui-shell--sidebar ui-theme-silansia/);
+    assert.match(home, /Ruang kerja Perawat \/ Beranda/);
+    assert.match(home, /Perawat Panti/);
+    const detail = await shell('perawat', '/perawat/monitoring/cctv/' + id, layout);
+    assert.match(detail, /ui-admin-page-banner__meta.*href="\/perawat".*Pemantauan.*href="\/perawat\/monitoring\/cctv".*Detail kamera/);
+    assert.doesNotMatch(detail, /href="\/admin|Ruang kerja Admin/);
+    assert.equal(navigationContext('perawat', '/perawat/monitoring/cctv/' + id).activeHref, '/perawat/monitoring/cctv');
+});
+
 test('route tidak dikenal, prefix palsu, cross-role dan endpoint JSON memakai fallback aman', () => {
     for (const [role, path] of [
         ['admin', '/admin/accounts-fake'], ['admin', '/admin/rooms/create/extra'],
@@ -165,6 +181,16 @@ test('drawer mempunyai nama, tombol tutup dan menu sesuai role ketika dibuka', (
     assert.match(html, /id="drawer-fixture-title">Menu navigasi/);
     assert.match(html, /data-drawer-close="true"/);
     assert.doesNotMatch(html, /href="\/(?:admin|perawat|monitoring|notifications)/);
+});
+
+test('drawer Perawat memakai gaya staf, ikon, dan badge insiden tanpa menu Admin', () => {
+    const html = render('NavigationDrawer', {
+        id: 'drawer-perawat', open: true, user: userFor('perawat'), activeHref: '/monitoring/open-incidents',
+        onClose() {}, triggerRef: { current: null }, mainRef: { current: null }, counts: { pendingIncidents: 2 },
+    });
+    assert.match(html, /ui-drawer--staff ui-theme-silansia/);
+    assert.match(html, /ui-navigation__count[^>]*>2<\/span>/);
+    assert.doesNotMatch(html, /href="\/admin/);
 });
 
 function dialogFixture({ desktop = false, visibleTrigger = true } = {}) {

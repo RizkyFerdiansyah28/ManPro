@@ -110,6 +110,61 @@
 }
 .ui-monitoring-list-page .ui-monitoring-context-note { max-width: none; }
 
+.ui-monitoring-data .ui-table-scroll {
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-panel);
+    background: var(--color-ui-surface);
+}
+.ui-monitoring-data :is(.ui-monitoring-table, .ui-incident-table) { min-width: 43rem; color: var(--color-ui-text); }
+.ui-monitoring-data :is(.ui-monitoring-table, .ui-incident-table) th {
+    padding: .75rem 1rem;
+    background: color-mix(in srgb, var(--color-brand-cream) 65%, var(--color-ui-surface));
+    color: var(--color-ui-warning);
+}
+.ui-monitoring-data :is(.ui-monitoring-table, .ui-incident-table) td { padding: .875rem 1rem; }
+.ui-monitoring-data :is(.ui-monitoring-table, .ui-incident-table) tbody tr:hover { background: var(--color-ui-surface); }
+.ui-monitoring-data .ui-monitoring-table th:nth-child(1) { width: 24%; }
+.ui-monitoring-data .ui-monitoring-table th:nth-child(2) { width: 14%; }
+.ui-monitoring-data .ui-monitoring-table th:nth-child(3) { width: 20%; }
+.ui-monitoring-data .ui-monitoring-table th:nth-child(4) { width: 23%; }
+.ui-monitoring-data .ui-monitoring-table th:nth-child(5) { width: 19%; }
+.ui-monitoring-data .ui-incident-table th:nth-child(4), .ui-monitoring-data .ui-incident-table td:nth-child(4) { text-align: end; }
+.ui-monitoring-data .ui-monitoring-table__received { margin-top: .375rem; }
+.ui-monitoring-data .ui-monitoring-table__time { margin-top: 0; font-weight: 600; }
+.ui-monitoring-data .ui-monitoring-table__time--secondary { font-weight: 400; }
+.ui-monitoring-data .ui-monitoring-table .ui-status + .ui-monitoring-table__entity { margin-top: .25rem; }
+.ui-monitoring-data .ui-monitoring-table__note, .ui-monitoring-data .ui-incident-table__note { margin-top: .1875rem; }
+.ui-monitoring-data td .ui-monitoring-link { min-height: 1.875rem; padding: .125rem 0; font-size: var(--text-ui-caption); }
+.ui-monitoring-data td .ui-status { max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }
+:is(.ui-monitoring-data, .ui-cctv-event-list) [data-incident-status='resolved'] { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
+
+.ui-monitoring-data-pagination { --monitoring-pager-tint: color-mix(in srgb, var(--color-ui-success-subtle) 36%, var(--color-ui-surface)); }
+.ui-monitoring-pagination.ui-monitoring-data-pagination > nav {
+    align-items: center;
+    margin-top: .875rem;
+    padding-top: .625rem;
+    border-top: 1px solid var(--color-ui-divider);
+    gap: .625rem 1rem;
+    color: var(--color-ui-text-secondary);
+    font-weight: 500;
+}
+.ui-monitoring-data-pagination nav > div { flex-wrap: wrap; align-items: center; gap: .375rem; }
+.ui-monitoring-data-pagination nav > div > :is(a, button, [aria-disabled]) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    padding-inline: .625rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-control);
+    background: var(--monitoring-pager-tint);
+    color: var(--color-ui-primary-hover);
+    font-weight: 600;
+}
+.ui-monitoring-data-pagination nav > div > :is([aria-disabled], button:disabled) { color: var(--color-ui-text-secondary); cursor: default; font-weight: 400; }
+.ui-monitoring-data-pagination nav > div > :is(a, button:enabled):hover { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
+.ui-monitoring-page-size { display: inline-flex; align-items: center; gap: .375rem; margin-inline-end: .25rem; }
+.ui-monitoring-page-size select { width: auto; min-height: 2.25rem; padding: .25rem .375rem; border-color: var(--color-ui-divider); font-size: inherit; }
+
 @container (min-width: 27rem) {
     .ui-monitoring-list-page .ui-monitoring-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ui-incident-history-list .ui-monitoring-list-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -123,4 +178,14 @@
     .ui-monitoring-list-page .ui-open-incidents-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .ui-incident-history-list .ui-monitoring-list-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     .ui-monitoring-list-page .ui-incident-history-filter-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) max-content; }
+}
+@container (min-width: 47rem) {
+    .ui-monitoring-data .ui-table-hint {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 }

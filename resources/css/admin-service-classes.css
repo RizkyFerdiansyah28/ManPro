@@ -106,20 +106,20 @@
 .ui-service-class-metrics > div { padding: 1rem; }
 .ui-service-class-metrics dd { margin-top: .25rem; font-size: var(--text-ui-title); }
 
-.ui-service-classes .ui-service-benefits > :is(h2, p, dl) { min-width: 0; }
-.ui-service-classes .ui-service-benefits > p:not([role]) { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; }
-.ui-service-classes .ui-service-benefits dl { display: grid; gap: .75rem; margin-top: 1.125rem; }
-.ui-service-classes .ui-service-benefits dl > div {
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits > :is(h2, p, dl) { min-width: 0; }
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits > p:not([role]) { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; }
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits dl { display: grid; gap: .75rem; margin-top: 1.125rem; }
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits dl > div {
     min-width: 0;
     align-items: center;
     gap: .625rem;
     padding: .75rem .875rem;
     border: 1px solid var(--color-ui-divider);
     border-radius: var(--radius-ui-control);
-    background: var(--service-panel-tint);
+    background: var(--service-panel-tint, var(--billing-tint));
 }
-.ui-service-classes .ui-service-benefits dt { max-width: none; min-width: 0; color: var(--color-ui-text); overflow-wrap: anywhere; }
-.ui-service-classes .ui-service-benefits dd { flex: none; }
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits dt { max-width: none; min-width: 0; color: var(--color-ui-text); overflow-wrap: anywhere; }
+:is(.ui-service-classes, .ui-package-preview) .ui-service-benefits dd { flex: none; }
 .ui-service-class-note {
     display: flex;
     align-items: center;
@@ -150,7 +150,7 @@
     .ui-service-classes .ui-button--secondary:hover:not(:disabled) { border-color: var(--color-ui-primary); background: var(--color-ui-surface); }
 }
 @container (min-width: 32rem) {
-    .ui-service-classes__grid, .ui-service-classes__fields, .ui-service-classes .ui-service-benefits dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ui-service-classes__grid, .ui-service-classes__fields, :is(.ui-service-classes, .ui-package-preview) .ui-service-benefits dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (min-width: 45rem) {
     .ui-service-classes__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

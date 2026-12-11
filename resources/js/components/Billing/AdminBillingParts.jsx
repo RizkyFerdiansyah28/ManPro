@@ -41,7 +41,7 @@ export function BillingTabs({ label, tabs, active, onChange }) {
             {tabs.map(({ id, label: tabLabel, icon }, index) => <button key={id} id={prefix + '-tab-' + id} type="button" role="tab"
                 ref={element => { buttons.current[index] = element; }} aria-selected={active === id} aria-controls={prefix + '-panel-' + id}
                 tabIndex={active === id ? 0 : -1} onClick={() => onChange(id)} onKeyDown={event => navigate(event, index)}>
-                <NavigationIcon name={icon} />{tabLabel}
+                {icon && <NavigationIcon name={icon} />}{tabLabel}
             </button>)}
         </div>
         {tabs.map(({ id, content }) => <div key={id} id={prefix + '-panel-' + id} role="tabpanel" aria-labelledby={prefix + '-tab-' + id}

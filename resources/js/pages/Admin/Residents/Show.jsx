@@ -19,6 +19,8 @@ export default function Show({ resident, operations, initialPackage = null, init
         status.post(`/admin/residents/${resident.id}/${resident.is_active ? 'deactivate' : 'activate'}`);
     }
     const birthDate = birthDateFormat.format(new Date(`${resident.birth_date}T00:00:00Z`));
+    const packagePath = `/admin/residents/${resident.id}/initial-package`;
+    const canPreviewPackage = resident.is_active && !operations.enrollment && !operations.stay && (!initialPackage || canReplacePackage);
     return (
         <ManagementLayout brandTheme className="ui-resident-profile" headerMeta={(
             <span className="ui-resident-profile__status" data-active={resident.is_active}>{resident.is_active ? 'Aktif' : 'Nonaktif'}</span>
@@ -29,7 +31,13 @@ export default function Show({ resident, operations, initialPackage = null, init
                     <h1 className="ui-management-title">Detail lansia</h1>
                     <p>Ringkasan biodata, keluarga penanggung jawab, kamar, dan layanan aktif.</p>
                 </div>
-                <Link href="/admin/residents" className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Daftar lansia</Link>
+                <div className="ui-management-actions ui-resident-profile__header-actions">
+                    <Link href="/admin/residents" className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Daftar lansia</Link>
+                    {initialPackage && <Link href={packagePath + '?view=saved'}
+                        className={`ui-button ui-button--${canPreviewPackage ? 'secondary' : 'primary'}`}>Lihat paket awal</Link>}
+                    {canPreviewPackage && <Link href={packagePath} className="ui-button ui-button--primary">{initialPackage
+                        ? 'Pratinjau tagihan pengganti' : 'Pratinjau paket awal'}</Link>}
+                </div>
             </div></ManagementPageHeader>
 
             <section className="ui-resident-card ui-resident-profile__identity" aria-labelledby="resident-profile-name">
@@ -55,13 +63,6 @@ export default function Show({ resident, operations, initialPackage = null, init
             </div>
             {initialPackage && <InitialPackageSummary record={initialPackage} admin
                 serviceState={operations.enrollment ? (operations.stay ? 'staying' : 'enrollment_only') : 'none'} />}
-            {canReplacePackage && resident.is_active && !operations.enrollment && !operations.stay &&
-                <Link href={`/admin/residents/${resident.id}/initial-package`} className="ui-management-link">Pratinjau tagihan pengganti</Link>}
-            {!initialPackage && !initialPackageRequired && resident.is_active && !operations.enrollment && !operations.stay && <section className="ui-management-panel">
-                <h2 className="ui-management-section-title">Pendaftaran layanan</h2>
-                <p className="ui-field-hint">Tinjau paket dan rencana tanggal mulai yang disepakati bersama Keluarga.</p>
-                <Link href={`/admin/residents/${resident.id}/initial-package`} className="ui-management-link">Pratinjau paket awal</Link>
-            </section>}
             {resident.is_active && <p className="ui-resident-notice ui-resident-notice--warning"><NavigationIcon name="info" /><span>Penonaktifan ditolak bila masih ada masa tinggal atau enrollment aktif. Halaman ini tidak menutup relasi atau mengubah riwayat secara otomatis.</span></p>}
         </ManagementLayout>
     );

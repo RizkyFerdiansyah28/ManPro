@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import AppLayout from '../../../layouts/AppLayout';
-import OperationPagination from '../../../components/OperationPagination';
+import MonitoringPagination from '../../../components/Monitoring/MonitoringPagination';
 import IncidentStatus, { incidentStatuses } from '../../../components/Incidents/IncidentStatus';
 import IncidentContext from '../../../components/Incidents/IncidentContext';
 import MonitoringHeader from '../../../components/Monitoring/MonitoringHeader';
@@ -14,6 +14,7 @@ import Button from '../../../components/ui/Button';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import focusFormErrors from '../../../utils/focusFormErrors';
 import formatMonitoringTime from '../../../utils/formatMonitoringTime';
+import { monitoringPageSizes } from '../../../utils/monitoringFilters';
 
 export { incidentStatuses };
 const count = new Intl.NumberFormat('id-ID');
@@ -71,7 +72,7 @@ export default function Index({ records, summary, filters, as_of }) {
                         <label htmlFor={id + '-per-page'} className="ui-field-label">Per halaman</label>
                         <select id={id + '-per-page'} name="per_page" value={perPage} onChange={(event) => setPerPage(event.target.value)}
                             aria-invalid={Boolean(errors.per_page)} aria-describedby={errors.per_page ? id + '-per-page-error' : undefined} className="ui-field-control">
-                            {[15, 30, 50].map((n) => <option key={n}>{n}</option>)}
+                            {monitoringPageSizes.map((n) => <option key={n}>{n}</option>)}
                         </select>
                         {errors.per_page && <p id={id + '-per-page-error'} className="ui-field-error">{errors.per_page}</p>}
                     </div>
@@ -81,7 +82,7 @@ export default function Index({ records, summary, filters, as_of }) {
                 {Object.keys(errors).length > 0 && <div ref={errorRef} role="alert" tabIndex={-1} className="ui-incident-error">{Object.entries(errors).map(([key, message]) => <p key={key}>{message}</p>)}</div>}
             </form>
         </section>
-        <MonitoringSection title="Kejadian terbaru" description="Urutan kejadian terbaru, sesuai data tersimpan."
+        <MonitoringSection title="Kejadian terbaru" description="Urutan kejadian terbaru, sesuai data tersimpan." className="ui-monitoring-data"
             actions={<StatusBadge className="ui-monitoring-result-count">{count.format(records.total)} insiden tercatat</StatusBadge>}>
             {!records.data.length
                 ? <EmptyState title="Tidak ada insiden pada halaman dan filter ini."
@@ -98,7 +99,7 @@ export default function Index({ records, summary, filters, as_of }) {
                         </tr>)}</tbody>
                     </table>
                 </TableFrame>}
-            <div className="ui-monitoring-pagination"><OperationPagination page={records} label="insiden" /></div>
+            <MonitoringPagination page={records} label="insiden" url="/monitoring/incidents" filters={filters} />
         </MonitoringSection>
     </AppLayout>;
 }
