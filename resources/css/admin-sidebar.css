@@ -121,7 +121,7 @@
 }
 
 @media (forced-colors: none) {
-    html:has(.ui-shell, .ui-login) {
+    html:has(.ui-shell, .ui-login, .ui-landing) {
         --silansia-scroll-thumb: #527c70;
         --silansia-scroll-track: #edf4ef;
         scrollbar-color: var(--silansia-scroll-thumb) var(--silansia-scroll-track);

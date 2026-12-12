@@ -15,8 +15,8 @@ use App\Http\Controllers\Admin\ServiceClassController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\Family\CameraController as FamilyCameraController;
 use App\Http\Controllers\Family\DashboardController as FamilyDashboardController;
-use App\Http\Controllers\Family\ResidentController as FamilyResidentController;
 use App\Http\Controllers\Family\MonitoringController as FamilyMonitoringController;
+use App\Http\Controllers\Family\ResidentController as FamilyResidentController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Monitoring\CameraSimulationController;
 use App\Http\Controllers\Monitoring\CctvController;
@@ -29,7 +29,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Middleware\RequireInvoiceJson;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [HomeController::class, 'redirect'])->name('home');
+Route::get('/', [HomeController::class, 'landing'])->name('home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [SessionController::class, 'create'])->name('login');

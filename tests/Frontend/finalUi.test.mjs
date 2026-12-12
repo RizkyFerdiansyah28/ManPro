@@ -60,7 +60,7 @@ before(async () => {
     });
     for (const [name, path] of Object.entries({
         AppLayout: 'layouts/AppLayout', Drawer: 'components/navigation/NavigationDrawer',
-        Login: 'pages/Auth/Login', Error: 'pages/Error', Accounts: 'pages/Admin/Accounts/Index',
+        Login: 'pages/Auth/Login', Landing: 'pages/Landing', Error: 'pages/Error', Accounts: 'pages/Admin/Accounts/Index',
     })) components[name] = (await vite.ssrLoadModule('/resources/js/' + path + '.jsx')).default;
     components.LoginForm = (await vite.ssrLoadModule('/resources/js/pages/Auth/Login.jsx')).LoginForm;
 });
@@ -78,6 +78,64 @@ async function page(name, props, role = null, url = '/') {
         setup: ({ App, props: appProps }) => React.createElement(App, appProps),
     })).body.replace(/<script\b[^>]*data-page="app"[\s\S]*?<\/script>/g, '');
 }
+
+test('beranda publik mengenalkan tiga portal dan hanya menautkan halaman masuk serta bagian publik', async () => {
+    const baseBenefits = { instant_verified_emergency: true, verified_incident_summary: true, monthly_gait_report: true };
+    const html = await page('Landing', {
+        servicePackages: {
+            vip: { ...baseBenefits, room_type: 'private', family_live_cctv: true, daily_gait_report: true, weekly_gait_report: true },
+            class_2: { ...baseBenefits, room_type: 'shared', family_live_cctv: false, daily_gait_report: false, weekly_gait_report: true },
+            class_3: { ...baseBenefits, room_type: 'shared', family_live_cctv: false, daily_gait_report: false, weekly_gait_report: false },
+        },
+    });
+    referencesExist(html);
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+    assert.match(html, /Perawatan lansia, lebih terhubung/);
+    assert.deepEqual(
+        [...html.matchAll(/data-landing-hero="" style="--landing-motion-index:(\d+)"/g)].map(([, index]) => Number(index)),
+        [0, 1, 2, 3, 4, 5, 6, 7],
+    );
+    for (const [id, expected] of Object.entries({ fitur: 6, paket: 3, pendaftaran: 5, portal: 3 })) {
+        const section = html.match(new RegExp(`<section id="${id}"[^>]*data-landing-reveal-group=""[\\s\\S]*?</section>`));
+        assert.ok(section, `Grup reveal ${id} tidak ditemukan`);
+        assert.equal((section[0].match(/data-landing-reveal=""/g) ?? []).length, expected);
+    }
+    assert.doesNotMatch(html, /data-landing-reveal="(?:pending|entered)"/);
+    assert.match(html, />Admin<.*>Perawat<.*>Keluarga</);
+    assert.equal(links(html).filter(href => href === '/login').length, 3);
+    assert.deepEqual(new Set(links(html)), new Set(['/', '#konten', '#fitur', '#paket', '#pendaftaran', '#portal', '#faq', '/login']));
+    const landingNav = html.match(/<nav aria-label="Navigasi beranda"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+    assert.deepEqual(links(landingNav), ['#fitur', '#paket', '#pendaftaran', '#portal', '#faq']);
+    assert.match(landingNav, /<span class="ui-landing__nav-indicator" aria-hidden="true"><\/span>/);
+    assert.doesNotMatch(landingNav, /aria-current/);
+    for (const href of links(html).filter(href => href.startsWith('#'))) {
+        assert.ok(html.includes(`id="${href.slice(1)}"`));
+    }
+    const packageCard = (code) => {
+        const card = [...html.matchAll(/<article aria-labelledby="landing-package-([^"]+)"[^>]*>(.*?)<\/article>/g)]
+            .find(([, key]) => key === code)?.[2];
+        assert.ok(card, `Kartu paket tidak ditemukan: ${code}`);
+        const benefits = [...card.matchAll(/<li>.*?<span>([^<]+)<\/span><\/li>/g)].map(([, label]) => label);
+        return { card, benefits };
+    };
+    const commonBenefits = ['Pemantauan keselamatan dan notifikasi petugas', 'Notifikasi darurat dan riwayat insiden terverifikasi'];
+    const vip = packageCard('vip');
+    const classTwo = packageCard('class_2');
+    const classThree = packageCard('class_3');
+    assert.match(vip.card, />VIP \/ Kelas 1<.*>Terlengkap<.*Kamar privat · Tepat 1 penghuni/);
+    assert.match(classTwo.card, />Kelas 2<.*Kamar bersama · Sesuai kapasitas kamar/);
+    assert.match(classThree.card, />Kelas 3<.*Kamar bersama · Sesuai kapasitas kamar/);
+    assert.deepEqual(vip.benefits, [...commonBenefits, 'Rekap Gait bulanan dan mingguan', 'Laporan Gait harian', 'CCTV simulasi untuk Keluarga']);
+    assert.deepEqual(classTwo.benefits, [...commonBenefits, 'Rekap Gait bulanan dan mingguan', 'Laporan Gait harian tidak termasuk', 'CCTV simulasi untuk Keluarga tidak termasuk']);
+    assert.deepEqual(classThree.benefits, [...commonBenefits, 'Rekap Gait bulanan', 'Laporan Gait mingguan dan harian tidak termasuk', 'CCTV simulasi untuk Keluarga tidak termasuk']);
+    assert.match(html, /7 hari kalender .*3 hari kalender/);
+    assert.match(html, /setelah tagihan Lunas/i);
+    assert.match(html, /<summary>Berapa tarif tiap paket\?<span class="ui-landing__faq-toggle" aria-hidden="true"><\/span><\/summary>/);
+    assert.equal((html.match(/<details><summary>/g) ?? []).length, 7);
+    assert.doesNotMatch(html, /<details\b[^>]*\bopen\b/);
+    assert.doesNotMatch(html, /Rp\s*\d/);
+    assert.doesNotMatch(html, /<form\b|\/register|Integrasi AI aktif/);
+});
 
 for (const role of Object.keys(menus)) {
     test('UI-7 sidebar tunggal, identitas, menu dan Bell: ' + role, async () => {
