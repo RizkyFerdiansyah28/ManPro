@@ -87,11 +87,12 @@ for (const [status, verified, available] of [
         assert.deepEqual(choices, available);
         const notes = inputTags(html).find((tag) => tag.includes('name="notes"'));
         assert.match(notes, /maxLength="2000"/);
+        assert.match(notes, available[0] === 'acknowledge' ? /placeholder="Tulis ringkasan langkah awal penanganan…"/ : /placeholder="Tulis ringkasan tindakan penanganan…"/);
         assert.equal(notes.includes('required=""'), available[0] !== 'acknowledge');
         const names = inputTags(html).map((tag) => tag.match(/name="([^"]+)"/)?.[1]);
         assert.equal(names.includes('identity_mode'), available[0] === 'verify');
         assert.match(html, /name="confirm"/);
-        assert.match(html, /ui-incident-submit/);
+        assert.match(html, /class="ui-button ui-button--primary ui-incident-submit"/);
         assert.doesNotMatch(html, /Perubahan belum disimpan|disabled="" aria-busy="true"/);
     });
 }
@@ -125,14 +126,13 @@ test('error konflik tetap terbaca ketika server tidak lagi menyediakan action', 
     assert.doesNotMatch(html, /type="submit"/);
 });
 
-test('picker kandidat tidak memuat atau memilih lansia otomatis', async () => {
+test('daftar penghuni memulai pemuatan tanpa pilihan bawaan atau pencarian', async () => {
     const html = await render('IncidentResidentSelector', { incidentId: id, selectedId: '', onSelect() {}, disabled: false, error: 'Kandidat tidak sah.' });
-    assert.match(html, /Kandidat dari histori kamar/);
-    assert.match(html, /Tidak ada kandidat yang dipilih otomatis/);
-    assert.match(html, /name="candidate-search"/);
-    assert.match(html, /Cari \/ muat kandidat/);
+    assert.match(html, /Penghuni kamar saat kejadian/);
+    assert.match(html, /Memuat penghuni kamar…/);
+    assert.match(html, /Jika belum yakin, gunakan Identitas belum diketahui/);
     assert.match(html, /Kandidat tidak sah/);
-    assert.doesNotMatch(html, /name="elderly_id"|<option|Lansia fixture/);
+    assert.doesNotMatch(html, /name="elderly_id"|<option|Lansia fixture|candidate-search|Cari \/ muat kandidat/);
 });
 
 for (const role of ['admin', 'perawat']) {
@@ -150,8 +150,12 @@ for (const role of ['admin', 'perawat']) {
         assert.match(html, /Verifikator fixture/);
         assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
         assert.match(html, /Belum ada tindakan pada halaman jurnal ini/);
-        if (role === 'admin') assert.doesNotMatch(html, /<textarea|type="submit"/);
-        else assert.match(html, /Selesaikan penanganan/);
+        if (role === 'admin') assert.doesNotMatch(html, /<textarea|type="submit"|ui-incident-detail__caregiver-actions/);
+        else {
+            assert.match(html, /ui-incident-detail__caregiver-actions/);
+            assert.match(html, /Tindakan berikutnya untuk insiden yang sedang ditangani/);
+            assert.match(html, /Selesaikan penanganan/);
+        }
     });
 }
 

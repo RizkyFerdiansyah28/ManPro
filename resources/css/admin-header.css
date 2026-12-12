@@ -12,6 +12,7 @@
 
 .ui-shell__header--staff .ui-topbar__menu { grid-area: menu; justify-self: start; }
 .ui-shell__header--staff .ui-topbar__account { grid-area: account; }
+.ui-topbar__portal { grid-area: notifications; color: var(--color-ui-text); font-weight: 600; }
 .ui-shell__header--staff .ui-shell__notifications { grid-area: notifications; min-width: 0; }
 .ui-shell__header--staff .ui-notification-compact { padding: 0; }
 .ui-notification-compact .ui-notification-items { gap: 0 .875rem; }
@@ -57,8 +58,16 @@
 .ui-admin-page-banner h1 { font-size: clamp(1.5rem, 2.4vw, 2rem); line-height: 1.25; font-weight: 600; }
 .ui-admin-page-banner h1 + p { margin-top: .375rem; color: var(--color-ui-text-secondary); }
 .ui-admin-page-banner .ui-button--secondary { background: var(--color-ui-surface); }
+.ui-family-header .ui-admin-page-banner__row > div:first-child { flex: 1 1 19rem; min-width: 0; }
+.ui-family-header h1 + p { max-width: 70ch; }
+.ui-family-header__actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ui-family-header:has(.ui-family-header__details) .ui-admin-page-banner__row { align-items: flex-start; }
+.ui-family-header__details { margin-top: .5rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-family-header__details time { font-variant-numeric: tabular-nums; }
 
 @media (width < 48rem) {
+    .ui-shell--family .ui-topbar { grid-template-areas: 'menu account'; }
+    .ui-shell--family .ui-topbar__portal { display: none; }
     .ui-notification-compact .ui-notification-items {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

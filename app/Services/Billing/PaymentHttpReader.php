@@ -149,12 +149,12 @@ final class PaymentHttpReader
         }
         if ($admin) {
             $data['financial_owner'] = ['id' => $row->bill_to_family_id, 'name_current' => $row->owner_name_current];
-            if (isset($row->initial_service_package_id)) {
-                $data['service_package_name'] = DB::table('public.initial_service_packages as p')
-                    ->join('public.service_classes as s', 's.id', '=', 'p.service_class_id')
-                    ->where('p.id', $row->initial_service_package_id)->where('p.elderly_id', $row->elderly_id)
-                    ->where('p.family_id', $row->bill_to_family_id)->value('s.name');
-            }
+        }
+        if (isset($row->initial_service_package_id)) {
+            $data['service_package_name'] = DB::table('public.initial_service_packages as p')
+                ->join('public.service_classes as s', 's.id', '=', 'p.service_class_id')
+                ->where('p.id', $row->initial_service_package_id)->where('p.elderly_id', $row->elderly_id)
+                ->where('p.family_id', $row->bill_to_family_id)->value('s.name');
         }
 
         return $data;

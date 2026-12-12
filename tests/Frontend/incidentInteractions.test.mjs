@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { incidentActionsFor, incidentRequestId, initialIncidentActionData, changeIncidentActionData, hasUnsavedIncidentInput, switchIncidentAction, submitIncidentAction, incidentActionUrl, searchIncidentCandidatesOnEnter } from '../../resources/js/utils/incidentForm.js';
+import { incidentActionsFor, incidentRequestId, initialIncidentActionData, changeIncidentActionData, hasUnsavedIncidentInput, switchIncidentAction, submitIncidentAction, incidentActionUrl } from '../../resources/js/utils/incidentForm.js';
 import { protectUnsavedIncidentInput } from '../../resources/js/utils/unsavedIncidentInput.js';
 import { notificationReadContext, submitNotificationRead } from '../../resources/js/utils/notificationRead.js';
 import focusFormErrors from '../../resources/js/utils/focusFormErrors.js';
@@ -245,18 +245,6 @@ test('focus error tersembunyi/disabled jatuh ke summary; tidak mengambil fokus t
     assert.equal(focus, 1);
     assert.equal(focusFormErrors(form, { focus: () => { focus++; } }, {}), false);
     assert.equal(focus, 1);
-});
-
-test('Enter di pencarian kandidat memuat pilihan tanpa submit form insiden', () => {
-    let prevented = 0;
-    let loads = 0;
-    const event = { key: 'Enter', preventDefault: () => { prevented++; } };
-    assert.equal(searchIncidentCandidatesOnEnter(event, () => { loads++; }, false), true);
-    assert.equal(searchIncidentCandidatesOnEnter(event, () => { loads++; }, true), true);
-    assert.equal(searchIncidentCandidatesOnEnter({ ...event, key: 'a' }, () => { loads++; }, false), false);
-    assert.equal(searchIncidentCandidatesOnEnter({ ...event, isComposing: true }, () => { loads++; }, false), false);
-    assert.equal(prevented, 2);
-    assert.equal(loads, 1);
 });
 
 test('konteks baca notifikasi tidak menyertakan recipient/filter asing', () => {

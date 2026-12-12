@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-export default function OperationPagination({ page, label, sizes, size, onSizeChange, onPageChange, busy = false }) {
+export default function OperationPagination({ page, label, sizes, size, onSizeChange, onPageChange, busy = false, afterSummary }) {
     function pageLink(text, url, target) {
         if (onPageChange) {
             return <button type="button" disabled={target < 1 || target > page.last_page} onClick={() => onPageChange(target)}>{text}</button>;
@@ -8,8 +8,9 @@ export default function OperationPagination({ page, label, sizes, size, onSizeCh
         return url && !busy ? <Link href={url} preserveScroll className="font-semibold text-emerald-800">{text}</Link> : <span aria-disabled="true">{text}</span>;
     }
 
+    const summary = <span>{page.total} data · Halaman {page.current_page} dari {page.last_page}</span>;
     return <nav aria-label={`Halaman ${label}`} className="mt-5 flex flex-wrap justify-between gap-4 text-xs text-slate-500">
-        <span>{page.total} data · Halaman {page.current_page} dari {page.last_page}</span>
+        {afterSummary ? <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1">{summary}{afterSummary}</span> : summary}
         <div className="flex gap-5">
             {sizes && <label className="ui-monitoring-page-size">
                 <span>Data per halaman</span>

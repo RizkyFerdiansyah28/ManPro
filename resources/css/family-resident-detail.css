@@ -1,0 +1,63 @@
+.ui-family-detail { container-type: inline-size; }
+.ui-family-detail-header .ui-admin-page-banner__row { flex-direction: column; align-items: flex-start; gap: .875rem; }
+.ui-family-detail-header .ui-admin-page-banner__row > div:first-child { flex-basis: auto; }
+.ui-family-detail__overview, .ui-family-detail__row { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.ui-family-detail .ui-family-section { border-radius: var(--radius-ui-overlay); }
+.ui-family-detail .ui-family-detail__metric { min-width: 0; padding: 1rem; }
+.ui-family-detail__metric-heading, .ui-cctv-clip__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .375rem .625rem;
+}
+.ui-family-detail .ui-family-detail__metric h2 { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); font-weight: 500; }
+.ui-family-detail__metric-value { margin-top: .375rem; font: 600 1.0625rem / 1.4 var(--font-ui-heading); }
+.ui-family-detail__metric-note, .ui-family-detail__note { margin-top: .25rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-family-detail .ui-status { min-height: 0; padding: .125rem .5rem; font-size: var(--text-ui-caption); }
+.ui-family-detail__metric .ui-invoice-badges { gap: .25rem; }
+
+.ui-family-detail :is(.ui-family-detail__service, .ui-family-detail__package) .ui-family-section__header {
+    display: grid;
+    justify-items: start;
+    gap: .5rem;
+    padding-bottom: .875rem;
+    border-bottom: 1px solid var(--color-ui-divider);
+}
+.ui-family-detail .ui-family-service-grid { margin-top: 1rem; gap: 1rem; }
+.ui-family-detail .ui-family-service-group { border: 0; padding: 0; }
+.ui-family-detail .ui-family-service-group h3 { font-size: var(--text-ui-body); }
+.ui-family-detail .ui-family-facts { gap: .75rem 1rem; margin-top: .75rem; }
+.ui-family-detail .ui-family-service-group .ui-family-facts { grid-template-columns: minmax(0, 1fr); }
+.ui-family-detail .ui-family-facts dd { margin-top: .125rem; font-size: var(--text-ui-body); line-height: 1.45; }
+.ui-family-detail .ui-family-facts .ui-family-price { font-size: 1.125rem; }
+.ui-family-detail .ui-family-context-note { margin-top: 1rem; padding: .75rem 0 0; border: 0; border-top: 1px solid var(--color-ui-divider); }
+.ui-family-detail__package { display: flex; flex-direction: column; }
+.ui-family-detail__package .ui-family-facts { margin-bottom: .75rem; }
+.ui-family-detail__package > p { margin-top: .75rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
+.ui-family-detail__package-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem 1rem; padding-top: .75rem; }
+.ui-family-detail__package .ui-family-detail__package-actions { margin-top: auto; border-top: 1px solid var(--color-ui-divider); }
+.ui-family-detail__package-actions .ui-family-link { display: inline-flex; gap: .375rem; }
+
+.ui-family-detail .ui-family-benefits { margin-top: .875rem; border-top: 1px solid var(--color-ui-divider); }
+.ui-family-detail .ui-family-benefits > div { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; padding-block: .625rem; }
+.ui-family-detail .ui-family-benefits dt { line-height: 1.4; }
+.ui-family-detail .ui-family-benefits dd { justify-items: end; max-width: 10.5rem; }
+.ui-family-detail .ui-family-benefits dd.ui-family-muted { grid-column: 1 / -1; display: block; max-width: none; }
+.ui-family-detail .ui-family-benefit--unavailable .ui-status { background: var(--color-ui-warning-subtle); color: var(--color-ui-warning); }
+
+@container (min-width: 25rem) {
+    .ui-family-detail__overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 33rem) {
+    .ui-family-detail :is(.ui-family-service-grid, .ui-family-detail__package .ui-family-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 49rem) {
+    .ui-family-detail__overview { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .ui-family-detail__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ui-family-detail__row[data-camera='false'] { grid-template-columns: minmax(0, 1fr); }
+    .ui-family-detail .ui-family-camera-player { display: grid; }
+    .ui-family-detail .ui-family-camera-player > div { display: flex; flex-direction: column; }
+    .ui-family-detail .ui-family-camera-player :is(.ui-cctv-placeholder, .ui-cctv-clip) { flex: auto; }
+    .ui-family-detail .ui-family-camera-player .ui-cctv-clip > div:first-child { align-self: stretch; }
+}

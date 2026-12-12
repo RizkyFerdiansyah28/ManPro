@@ -21,6 +21,7 @@
 .ui-incident-detail [data-incident-status="resolved"] { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
 
 .ui-incident-detail-grid { display: grid; min-width: 0; gap: 1.25rem; }
+.ui-incident-detail__facts-group { display: contents; }
 .ui-incident-detail .ui-monitoring-section { border-radius: var(--radius-ui-overlay); }
 .ui-incident-detail .ui-monitoring-section__header { padding: var(--incident-padding) var(--incident-padding) 0; border: 0; }
 .ui-incident-detail .ui-monitoring-section__body { padding: .875rem var(--incident-padding) var(--incident-padding); }
@@ -36,6 +37,77 @@
     background: var(--incident-tint);
 }
 .ui-incident-detail .ui-incident-context-note { margin-top: .875rem; padding-top: .75rem; }
+
+.ui-incident-detail__caregiver-actions .ui-monitoring-section__header {
+    margin-inline: var(--incident-padding);
+    padding: var(--incident-padding) 0 .75rem;
+    border-bottom: 1px solid var(--color-ui-divider);
+}
+.ui-incident-detail__caregiver-actions .ui-monitoring-section__header h2 > svg { color: var(--color-ui-primary); }
+.ui-incident-detail__caregiver-actions .ui-monitoring-section__header p { margin-top: .125rem; }
+.ui-incident-detail__caregiver-actions .ui-incident-action-form { margin-top: .875rem; }
+.ui-incident-action-form > fieldset { gap: .875rem; }
+.ui-incident-action-description {
+    padding: .875rem;
+    border: 1px solid var(--color-ui-divider);
+    border-radius: var(--radius-ui-panel);
+    background: var(--incident-tint);
+}
+.ui-incident-action-description h3 { font: 600 var(--text-ui-body) / 1.5 var(--font-ui-heading); }
+.ui-incident-action-description p { margin-top: .25rem; }
+.ui-incident-action-form .ui-incident-notes-input { min-height: 6rem; resize: vertical; }
+.ui-incident-action-form .ui-incident-confirm {
+    align-items: center;
+    padding: .625rem .75rem;
+    border-radius: var(--radius-ui-panel);
+    background: color-mix(in srgb, var(--incident-tint) 58%, var(--color-ui-surface));
+    font-size: var(--text-ui-caption);
+}
+.ui-incident-action-form .ui-incident-confirm input { margin-top: 0; accent-color: var(--color-ui-primary); }
+.ui-incident-resident-list { display: grid; gap: .5rem; min-width: 0; }
+.ui-incident-resident-list .ui-management-choice { align-items: center; padding: .625rem .75rem; border-color: var(--color-ui-divider); }
+.ui-incident-resident-list .ui-management-choice:has(input:checked) { border-color: var(--color-ui-primary); }
+.ui-incident-resident-list .ui-management-choice-control { margin-top: 0; }
+.ui-incident-resident-retry { margin-top: .5rem; }
+.ui-incident-unsaved {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    min-width: 0;
+    padding: .625rem .75rem;
+    border: 1px solid color-mix(in srgb, var(--color-brand-accent) 45%, var(--color-ui-divider));
+    border-radius: var(--radius-ui-control);
+    background: color-mix(in srgb, var(--color-brand-cream) 70%, var(--color-ui-surface));
+    color: var(--color-ui-warning);
+    font-size: var(--text-ui-caption);
+    line-height: 1.5;
+}
+.ui-incident-unsaved svg { flex: none; width: 1rem; height: 1rem; margin-top: .125rem; }
+.ui-incident-unsaved p { min-width: 0; overflow-wrap: anywhere; }
+.ui-incident-unsaved strong { font-weight: 600; }
+.ui-incident-unsaved span { display: block; }
+.ui-incident-action-form .ui-incident-submit { width: 100%; }
+.ui-incident-submit svg { flex: none; width: 1rem; height: 1rem; }
+
+@media (forced-colors: none) {
+    .ui-incident-action-form .ui-incident-confirm input {
+        display: grid;
+        place-items: center;
+        appearance: none;
+        border: 1px solid var(--color-ui-control-border);
+        border-radius: 50%;
+        background: var(--color-ui-surface);
+    }
+    .ui-incident-action-form .ui-incident-confirm input:checked { border-color: var(--color-ui-primary); background: var(--color-ui-primary); }
+    .ui-incident-action-form .ui-incident-confirm input:checked::before {
+        content: '';
+        width: .3rem;
+        height: .5rem;
+        border: solid var(--color-ui-surface);
+        border-width: 0 .125rem .125rem 0;
+        transform: translateY(-.0625rem) rotate(45deg);
+    }
+}
 
 .ui-incident-readonly--admin { gap: .75rem; font-size: var(--text-ui-body); }
 .ui-incident-readonly--admin > .ui-status, .ui-incident-readonly__note {
@@ -87,8 +159,36 @@
 .ui-incident-detail__journal .ui-monitoring-pagination nav > div > * { border: 1px solid var(--color-ui-divider); background: var(--incident-tint); }
 
 @container (min-width: 42rem) {
-    .ui-incident-detail-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .ui-incident-detail__event { grid-column: span 4; }
-    .ui-incident-detail__access { grid-column: span 2; }
-    .ui-incident-detail__verification, .ui-incident-detail__handling { grid-column: span 3; }
+    .ui-incident-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .ui-incident-detail-grid--stacked-facts { grid-template-rows: min-content 1fr; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__event { grid-column: 1; grid-row: 1; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__access { grid-column: 2; grid-row: 1 / 3; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group {
+        display: grid;
+        grid-column: 1;
+        grid-row: 2;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: auto 1fr;
+        column-gap: 1.25rem;
+        min-width: 0;
+    }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group > section {
+        display: grid;
+        grid-column: auto;
+        grid-row: 1 / 3;
+        grid-template-rows: subgrid;
+    }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group .ui-incident-facts { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group .ui-incident-facts > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: baseline;
+        gap: .5rem;
+        padding-block: .5rem;
+        border-top: 1px solid var(--color-ui-divider);
+    }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group dt { margin: 0; overflow-wrap: anywhere; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group dd { font-size: var(--text-ui-caption); text-align: end; }
+    .ui-incident-detail-grid--stacked-facts .ui-incident-detail__facts-group dd .ui-status { max-width: 100%; }
 }

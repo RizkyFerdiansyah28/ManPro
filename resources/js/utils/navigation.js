@@ -14,12 +14,19 @@ const management = [
 ];
 
 export function navigationForRole(role) {
-    if (role === 'keluarga') return [{ label: 'Portal keluarga', items: [
-        { href: '/keluarga', label: 'Beranda' },
-        { href: '/keluarga/residents', label: 'Lansia keluarga' },
-        { href: '/keluarga/monitoring/cctv', label: 'Monitoring CCTV' },
-        { href: '/keluarga/tagihan', label: 'Tagihan' },
-    ] }];
+    if (role === 'keluarga') return [
+        { label: 'Utama', items: [
+            { href: '/keluarga', label: 'Beranda', icon: 'dashboard' },
+            { href: '/keluarga/residents', label: 'Lansia keluarga', icon: 'resident' },
+        ] },
+        { label: 'Pemantauan', items: [
+            { href: '/keluarga/monitoring/cctv', label: 'Monitoring CCTV', icon: 'video' },
+            { href: '/keluarga/insiden', label: 'Riwayat insiden', icon: 'records' },
+            { href: '/keluarga/laporan-gait', label: 'Laporan Gait', icon: 'resident' },
+        ] },
+        { label: 'Notifikasi', items: [{ href: '/keluarga/notifikasi', label: 'Notifikasi darurat', icon: 'bell' }] },
+        { label: 'Billing', items: [{ href: '/keluarga/tagihan', label: 'Tagihan', icon: 'invoice' }] },
+    ];
     if (!['admin', 'perawat'].includes(role)) return [];
     return [
         { label: 'Utama', items: [{ href: '/' + role, label: 'Beranda', icon: 'dashboard' }] },

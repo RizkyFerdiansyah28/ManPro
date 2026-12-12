@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-export default function useMonitoringPages(rows) {
-    const [size, setSize] = useState(5);
+export default function useMonitoringPages(rows, initialSize = 5) {
+    const [size, setSize] = useState(initialSize);
     const [requested, changePage] = useState(1);
     const last = Math.max(1, Math.ceil(rows.length / size));
     const current = Math.min(requested, last);

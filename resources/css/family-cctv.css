@@ -1,0 +1,27 @@
+.ui-family-cctv .ui-family-section { border-radius: var(--radius-ui-overlay); }
+.ui-family-cctv__selector { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 1rem; }
+.ui-family-cctv__selector .ui-field-group { flex: 0 1 18rem; min-width: 0; }
+.ui-family-cctv__selector .ui-button { background: var(--cctv-tint); }
+.ui-family-cctv__identity { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; }
+.ui-family-cctv .ui-family-camera-player > .ui-empty-state { margin-top: .875rem; }
+.ui-family-cctv .ui-family-camera-player .ui-cctv-clip { padding-top: .875rem; border-top: 1px solid var(--color-ui-divider); }
+.ui-family-camera-player :is(.ui-cctv-clip > div:first-child, .ui-cctv-placeholder) { border-radius: var(--radius-ui-panel); background-color: var(--cctv-display); }
+.ui-family-cctv__overlay {
+    position: absolute;
+    inset: .875rem .875rem auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .25rem .5rem;
+    pointer-events: none;
+    color: var(--color-brand-white);
+    font-size: var(--text-ui-caption);
+}
+.ui-family-cctv__overlay > * { max-width: 100%; border-radius: var(--radius-ui-control); background: var(--cctv-display); padding: .125rem .5rem; overflow-wrap: anywhere; }
+.ui-family-cctv__overlay time { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+
+.ui-family-camera-player > div { min-width: 0; }
+.ui-family-camera-player .ui-cctv-clip { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+.ui-family-camera-player .ui-cctv-clip > * { width: 100%; margin-block: 0; }
+.ui-family-camera-player .ui-cctv-clip > .ui-cctv-clip__status { width: auto; }
+.ui-family-camera-player .ui-cctv-clip > .ui-cctv-clip__controls { width: auto; margin-inline-start: auto; }

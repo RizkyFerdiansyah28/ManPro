@@ -101,8 +101,8 @@
     .ui-initial-package__pricing, .ui-initial-package__dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container (min-width: 49rem) {
-    .ui-initial-package__summary { grid-template-columns: minmax(0, 2.05fr) minmax(0, 1fr); }
-    .ui-initial-package__pricing { grid-template-columns: minmax(0, .65fr) repeat(2, minmax(0, 1fr)); }
+    .ui-initial-package__summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .ui-initial-package__pricing { grid-column: span 3; grid-template-columns: subgrid; }
 }
 
 .ui-resident-notice { display: flex; align-items: start; gap: .75rem; min-width: 0; padding: .875rem 1rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-overlay); font-size: var(--text-ui-caption); line-height: 1.65; }
@@ -350,7 +350,7 @@
 .ui-resident-enrollment__action-row .ui-button svg { flex: none; width: 1rem; height: 1rem; }
 
 @container (width >= 36rem) {
-    .ui-resident-enrollment__summary { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+    .ui-resident-enrollment__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ui-resident-enrollment__summary--package { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
@@ -364,8 +364,21 @@
 }
 
 @media (min-width: 56rem) {
-    .ui-resident-profile__grid { grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); }
-    .ui-resident-create__grid, .ui-resident-edit__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.43fr); }
+    :is(.ui-resident-profile__grid, .ui-resident-create__grid, .ui-resident-edit__grid) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: stretch;
+    }
+    .ui-resident-profile__operations, .ui-resident-create__biodata { grid-template-rows: minmax(min-content, 1fr) auto; }
+    .ui-resident-profile__history { align-self: end; }
+    .ui-resident-create__biodata .ui-resident-card, .ui-resident-create__family { align-content: start; }
+    .ui-resident-edit__biodata { grid-template-rows: auto minmax(min-content, 1fr); }
+    .ui-resident-edit__grid .ui-management-form { align-self: stretch; }
+    .ui-resident-edit__biodata > .ui-management-form { display: flex; flex-direction: column; }
+    .ui-resident-edit__biodata .ui-management-form__fields {
+        flex: 1;
+        grid-template-rows: auto auto auto 1fr;
+    }
+    .ui-resident-edit__save { align-self: end; }
     .ui-resident-operation-summary--actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ui-resident-operation-summary--actions .ui-management-panel + .ui-management-panel { border-top: 0; border-inline-start: 1px solid var(--color-ui-divider); }
 }

@@ -174,8 +174,13 @@
     .ui-camera-source-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
 @container (min-width: 48rem) {
-    .ui-camera-layout { grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); }
-    .ui-camera-preview__layout { grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); grid-template-areas: 'media upload'; }
+    .ui-camera-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .ui-camera-layout > .ui-management-form { align-self: stretch; }
+    .ui-camera-aside { align-items: stretch; }
+    .ui-camera-aside:has(> .ui-camera-access) { grid-template-rows: auto minmax(min-content, 1fr); }
+    .ui-camera-edit-summary { align-content: start; grid-template-rows: auto auto 1fr auto; }
+    .ui-camera-preview__layout { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'media upload'; }
     .ui-camera-preview__layout[data-playable='true'] { grid-template-areas: 'media controls' 'media upload'; grid-template-rows: auto 1fr; }
     .ui-camera-preview__media, .ui-camera-preview__placeholder { margin-bottom: 0; }
+    .ui-camera-preview__side { align-self: stretch; }
 }

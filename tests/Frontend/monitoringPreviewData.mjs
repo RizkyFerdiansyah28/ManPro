@@ -7,6 +7,7 @@ export const asOf = at(0);
 const caregiver = 'Perawat Demo';
 const identity = 'Penghuni Demo A';
 export const auth = { user: { id: uuid(1), role: 'admin', name: 'Admin Demo', home_url: '/admin' } };
+const caregiverAuth = { user: { id: uuid(40), role: 'perawat', name: caregiver, home_url: '/perawat' } };
 
 export const classes = [
     { id: uuid(11), code: 'vip', name: 'VIP / Kelas 1' },
@@ -66,15 +67,18 @@ function monitoringRow(event) {
     };
 }
 
-function incident(event) {
+function incident(event, showCaregiverActions = false) {
     const { camera, status, minute } = event;
     const verified = status === 'resolved';
+    const actions = { pending: ['acknowledge'], acknowledged: ['verify', 'false_alarm'] };
     return { id: incidentId(event), detail_url: incidentUrl(event), camera_name: camera.name, status,
         occurred_at: at(minute), received_at: at(minute + 1), is_verified: verified, identity_name: verified ? identity : null,
         acknowledged_at: status === 'pending' ? null : at(minute + 4), responder_name: status === 'pending' ? null : caregiver,
         verified_at: verified ? at(minute + 7) : null, verifier_name: verified ? caregiver : null,
         resolved_at: verified || status === 'false_alarm' ? at(minute + 12) : null,
-        allowed_actions: [], context: { state: 'tracked', room_code: camera.room.code, room_name: camera.room.name, class_name: camera.serviceClass.name },
+        allowed_actions: showCaregiverActions ? actions[status] ?? [] : [],
+        ...(showCaregiverActions ? { version: event.key.toString(16).padStart(64, '0') } : {}),
+        context: { state: 'tracked', room_code: camera.room.code, room_name: camera.room.name, class_name: camera.serviceClass.name },
     };
 }
 
@@ -123,12 +127,21 @@ function filteredEvents(filters) {
 const countCameras = { registered: cameras.length, active: cameras.filter(({ active }) => active).length,
     inactive: cameras.filter(({ active }) => !active).length };
 
-export function previewPage(path, params, version) {
-    const cctv = '/admin/monitoring/cctv';
+export function previewIncidentCandidates(path, params) {
+    const event = events.find((row) => row.status === 'acknowledged' && path === incidentUrl(row) + '/resident-options');
+    if (!event) return null;
+    const term = (params.get('search') ?? '').trim().toLowerCase();
+    const data = event.camera.id === cameras[0].id && identity.toLowerCase().includes(term) ? [{ id: uuid(51), name: identity }] : [];
+    return { data: pagination(data, path, params).data, has_more: false };
+}
+
+export function previewPage(path, params, version, role = 'admin') {
+    const caregiverMode = role === 'perawat';
+    const cctv = '/' + role + '/monitoring/cctv';
     const requestedSize = Number(params.get('per_page'));
     const perPage = monitoringPageSizes.includes(requestedSize) ? requestedSize : 15;
-    const filters = Object.fromEntries([...params].filter(([key, value]) => key !== 'page' && value));
-    const page = (component, props) => ({ component, props: { auth, flash: {}, errors: {}, as_of: asOf, ...props },
+    const filters = Object.fromEntries([...params].filter(([key, value]) => key !== 'page' && key !== 'tampilan' && value));
+    const page = (component, props) => ({ component, props: { auth: caregiverMode ? caregiverAuth : auth, flash: {}, errors: {}, as_of: asOf, ...props },
         url: path + (params.size ? '?' + params : ''), version });
     switch (path) {
     case '/admin':
@@ -137,12 +150,13 @@ export function previewPage(path, params, version) {
             rooms: { active: 3, capacity: 9, occupied: 5, remaining: 4 },
             cameras: { active: countCameras.active, inactive: countCameras.inactive, awaiting_review: 1 },
         } });
-    case '/admin/monitoring': {
+    case '/admin/monitoring':
+    case '/perawat': {
         filters.range ??= '24h';
         const recent = filteredEvents(filters);
         const counts = countByType(recent);
         const { pending, acknowledged } = statuses(events);
-        return page('Admin/Monitoring/Dashboard', { filters, cameras: countCameras, open_incidents: { pending, acknowledged },
+        return page(caregiverMode ? 'Caregiver/Monitoring/Dashboard' : 'Admin/Monitoring/Dashboard', { filters, cameras: countCameras, open_incidents: { pending, acknowledged },
             stats: { ...statuses(recent), fall_detections: counts.fall, gait_observations: counts.gait, verified: statuses(recent).resolved },
             preview_limit: 30, recent: recent.map(monitoringRow), pending_preview: events.filter(({ status }) => status === 'pending').reverse().map(monitoringRow) });
     }
@@ -202,7 +216,7 @@ export function previewPage(path, params, version) {
             { action: 'resolve', from_status: 'acknowledged', to_status: 'resolved', minute: 12, notes: 'Skenario penanganan demo selesai.' },
         ].map(({ minute, ...entry }, index) => ({ ...entry, id: uuid(400 + index), sequence: index + 1,
             actor_name: caregiver, acted_at: at(event.minute + minute), identity_name: identity })) : [];
-        return page('Monitoring/Incidents/Show', { incident: incident(event), actions: pagination(journal, path, params) });
+        return page('Monitoring/Incidents/Show', { incident: incident(event, caregiverMode), actions: pagination(journal, path, params) });
     }
     }
 }

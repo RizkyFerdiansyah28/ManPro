@@ -21,6 +21,7 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
     const saved = useRef(false);
     const [failure, setFailure] = useState('');
     const dirty = !saved.current && hasUnsavedIncidentInput(form.data);
+    const needsResident = action === 'verify' && form.data.identity_mode === 'known' && !form.data.elderly_id;
     const current = useRef(null);
     current.current = { dirty, data: form.data, url: incidentActionUrl(incident, action) };
     const errorSignature = JSON.stringify(errors);
@@ -42,7 +43,7 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
     }
     function submit(event) {
         event.preventDefault();
-        if (form.processing || lock.current) return;
+        if (form.processing || lock.current || needsResident) return;
         setFailure('');
         submitIncidentAction({
             form, incident, action, lock,
@@ -60,7 +61,7 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
     return (
         <form ref={formRef} onSubmit={submit} aria-busy={form.processing} className="ui-incident-action-form">
             <fieldset disabled={form.processing}>
-                <legend className="ui-incident-action-form__legend">Tindakan berikutnya</legend>
+            <legend className="sr-only">Tindakan berikutnya</legend>
                 <div className="ui-field-group">
                     <label htmlFor={id + '-action'} className="ui-field-label">Pilih tindakan</label>
                     <select id={id + '-action'} name="action-choice" value={action} onChange={(event) => changeAction(event.target.value)} className="ui-field-control">
@@ -76,12 +77,14 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
                         </select>
                         {errors.identity_mode && <p id={id + '-identity-error'} className="ui-field-error">{errors.identity_mode}</p>}
                     </div>
-                    {form.data.identity_mode === 'known' && <IncidentResidentSelector incidentId={incident.id} selectedId={form.data.elderly_id} onSelect={(value) => change('elderly_id', value)} disabled={form.processing} inputId={id + '-resident'} error={errors.elderly_id} />}
+                    {form.data.identity_mode === 'known' && <IncidentResidentSelector incidentId={incident.id} selectedId={form.data.elderly_id} onSelect={(value) => change('elderly_id', value)} disabled={form.processing} error={errors.elderly_id} />}
                 </>}
                 <div className="ui-field-group">
                     <label htmlFor={id + '-notes'} className="ui-field-label">Catatan penanganan {action === 'acknowledge' ? '(opsional)' : '(wajib)'}</label>
-                    <textarea id={id + '-notes'} name="notes" value={form.data.notes} onChange={(event) => change('notes', event.target.value)} required={action !== 'acknowledge'} maxLength={2000} rows={5} aria-invalid={Boolean(errors.notes)} aria-describedby={[id + '-notes-help', errors.notes ? id + '-notes-error' : ''].filter(Boolean).join(' ')} className={'ui-field-control ui-incident-notes-input ' + (errors.notes ? 'ui-field-control--invalid' : '')} />
-                    <p id={id + '-notes-help'} className="ui-field-hint">Maksimal 2.000 karakter. Catat penanganan seperlunya; hindari credential dan informasi pribadi yang tidak diperlukan. Catatan tindakan tidak dapat diedit setelah tersimpan.</p>
+                    <textarea id={id + '-notes'} name="notes" value={form.data.notes} onChange={(event) => change('notes', event.target.value)} required={action !== 'acknowledge'} maxLength={2000} rows={4}
+                        placeholder={action === 'acknowledge' ? 'Tulis ringkasan langkah awal penanganan…' : 'Tulis ringkasan tindakan penanganan…'}
+                        aria-invalid={Boolean(errors.notes)} aria-describedby={[id + '-notes-help', errors.notes ? id + '-notes-error' : ''].filter(Boolean).join(' ')} className={'ui-field-control ui-incident-notes-input ' + (errors.notes ? 'ui-field-control--invalid' : '')} />
+                    <p id={id + '-notes-help'} className="ui-field-hint">Maksimal 2.000 karakter. Hindari kredensial dan informasi pribadi yang tidak diperlukan. Catatan tidak dapat diedit setelah tersimpan.</p>
                     {errors.notes && <p id={id + '-notes-error'} className="ui-field-error">{errors.notes}</p>}
                 </div>
                 <div>
@@ -91,10 +94,15 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
                     </label>
                     {errors.confirm && <p id={id + '-confirm-error'} className="ui-field-error">{errors.confirm}</p>}
                 </div>
-                {dirty && <p className="ui-incident-unsaved" role="status">Perubahan belum disimpan. Periksa catatan sebelum berpindah. Tombol Kembali/Maju browser dapat membuang isian.</p>}
+                {dirty && <div className="ui-incident-unsaved" role="status">
+                    <NavigationIcon name="alert" />
+                    <p><strong>Perubahan belum disimpan</strong><span>Simpan tindakan sebelum meninggalkan halaman.</span></p>
+                </div>}
                 {Object.keys(errors).length > 0 && <div ref={summaryRef} role="alert" tabIndex={-1} className="ui-incident-error"><p className="ui-incident-error__title">Tindakan belum dapat disimpan.</p>{Object.entries(errors).map(([key, error]) => <p key={key}>{error}</p>)}</div>}
                 {failure && <p ref={failureRef} role="alert" tabIndex={-1} className="ui-incident-error">{failure}</p>}
-                <Button type="submit" variant="secondary" processing={form.processing} className="ui-incident-submit">{form.processing ? 'Menyimpan…' : incidentActionTitles[action]}</Button>
+                <Button type="submit" processing={form.processing} disabled={needsResident} className="ui-incident-submit">
+                    {!form.processing && <NavigationIcon name="checkCircle" />}{form.processing ? 'Menyimpan…' : incidentActionTitles[action]}
+                </Button>
             </fieldset>
         </form>
     );

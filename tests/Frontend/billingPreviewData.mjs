@@ -58,6 +58,41 @@ export function packageFor(resident) {
         activation_today: false, activation_status: row.base.status === 'paid' ? 'activated' : 'awaiting_payment' };
 }
 
+export function familyBillingPreview(path, params, familyResidents, context) {
+    const [paid, unpaid] = [invoices[0], invoices[2]];
+    const cleanPng = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108000000003a7e9b550000000d494441547801010200fdff00400042004120b099cb0000000049454e44ae426082', 'hex').toString('base64');
+    const rows = [
+        { source: unpaid, resident: familyResidents[1], serviceClass: serviceClasses[1], attempt: payments[2].payment },
+        { source: paid, resident: familyResidents[0], serviceClass: serviceClasses[0], attempt: payments[0].payment },
+    ].map(({ source, resident, serviceClass, attempt }) => ({
+        invoice: {
+            id: source.base.id, elderly_id: resident.id, resident: label(resident),
+            number: source === unpaid ? 'DEMO-202612-002' : source.base.number, amount: serviceClass.monthly_price,
+            billing_month: source.base.billing_month, status: source.base.status,
+            due_date: source.base.due_date, grace_period_ends_on: source.base.grace_period_ends_on,
+        },
+        details: { charge_kind: 'initial_package', service_package_name: serviceClass.name,
+            service_period: { started_at: midnight(source.from), ended_at: midnight(source.until) },
+            ...(source === unpaid ? { simulation_proof_png: cleanPng } : {}),
+        },
+        payment: { id: attempt.id, status: attempt.status, submitted_at: attempt.submitted_at, public_rejection_reason: attempt.public_rejection_reason },
+    }));
+    const pages = '/keluarga/tagihan';
+    const api = '/keluarga/billing/invoices';
+    if (path === pages) return { component: 'Family/Payments/Index', props: { payment_ui_context: context } };
+    if (path === api) {
+        const selected = rows.filter(({ invoice }) => !params.get('status') || invoice.status === params.get('status'));
+        const result = pagination(selected, path, params, 20);
+        return { json: { data: result.data.map(({ invoice }) => invoice), page: result.current_page, has_more: Boolean(result.next_page_url) } };
+    }
+    for (const { invoice, details, payment } of rows) {
+        if (path === `${pages}/${invoice.id}`) return { component: 'Family/Payments/Show', props: { invoice_id: invoice.id, payment_ui_context: context } };
+        if (path === `${api}/${invoice.id}`) return { json: { invoice: { ...invoice, ...details }, payments: [payment] } };
+        if (path === `/billing/invoices/${invoice.id}/payments/${payment.id}/proof`) return { png: receiptPng };
+    }
+    return null;
+}
+
 const sum = (rows) => rows.reduce((amount, row) => amount + Number(row.amount), 0).toFixed(2);
 const list = (items, path, params, perPage = 15) => ({ ...pagination(items, path, params, perPage), per_page: perPage });
 const financeCollections = payments.filter(({ payment }) => payment.status === 'verified');

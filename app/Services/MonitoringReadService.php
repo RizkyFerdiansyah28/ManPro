@@ -22,7 +22,7 @@ class MonitoringReadService
         $filters = $this->filters($request, true);
         $filtered = $this->filtered($filters, true);
         $previewLimit = self::DASHBOARD_PREVIEW_LIMIT;
-        $sql = $this->context().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
+        $sql = self::recordContextSql().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
             stats AS (
                 SELECT count(*) FILTER (WHERE event_type='fall')::int AS fall_detections,
                 count(*) FILTER (WHERE has_gait)::int AS gait_observations,
@@ -93,7 +93,7 @@ class MonitoringReadService
                 count(*) FILTER (WHERE fall_status = 'acknowledged') AS acknowledged"
             : "count(*) FILTER (WHERE event_type = 'fall') AS fall,
                 count(*) FILTER (WHERE event_type = 'gait') AS gait";
-        $sql = $this->context().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
+        $sql = self::recordContextSql().', filtered AS NOT MATERIALIZED ('.$filtered->toSql()."),
             totals AS (
                 SELECT count(*) AS total, $summaryCounts FROM filtered
             ),
@@ -177,7 +177,7 @@ class MonitoringReadService
         return $query;
     }
 
-    private function context(): string
+    public static function recordContextSql(): string
     {
         $valid = '(p.id IS NOT NULL AND d.occurred_at>=p.opened_at AND (p.closed_at IS NULL OR d.occurred_at<p.closed_at))';
         $gaitIdentity = "(d.event_type='gait' AND g.identity_basis='vip_room_single_resident' AND g.elderly_id IS NOT NULL

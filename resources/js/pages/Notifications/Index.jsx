@@ -114,10 +114,9 @@ export default function Index({ records, filters, as_of, errors = {} }) {
                             <span className="ui-notification-item__verification">{record.incident.is_verified ? 'Terverifikasi manusia' : 'Belum/tidak terverifikasi'}</span>
                         </div>}
                     </div>
-                    <div className="ui-notification-item__actions">
-                        <NotificationReadAction key={record.id + ':' + (record.read_at || 'unread')} record={record} context={context} />
+                    <NotificationReadAction key={record.id + ':' + (record.read_at || 'unread')} record={record} context={context}>
                         {record.incident && <Link href={record.incident.detail_url} className="ui-monitoring-link">Buka detail insiden <span aria-hidden="true">→</span></Link>}
-                    </div>
+                    </NotificationReadAction>
                 </li>)}</ul>}
                 <div className="ui-notifications__pager"><OperationPagination page={records} label="notifikasi" /></div>
             </MonitoringSection>

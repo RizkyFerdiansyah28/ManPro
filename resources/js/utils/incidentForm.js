@@ -52,13 +52,6 @@ export function incidentActionUrl(incident, action) {
     return incident.detail_url + '/' + action.replace('_', '-');
 }
 
-export function searchIncidentCandidatesOnEnter(event, load, blocked) {
-    if (event.key !== 'Enter' || event.isComposing) return false;
-    event.preventDefault();
-    if (!blocked) load();
-    return true;
-}
-
 export function submitIncidentAction({ form, incident, action, lock, onFailure, onError, onSuccess, onFinish }) {
     if (lock.current || form.processing || !incident.allowed_actions.includes(action) || !Object.hasOwn(incidentActionTitles, action)) return false;
     lock.current = true;

@@ -1,6 +1,8 @@
-.ui-cctv {
+.ui-cctv, .ui-family-cctv, .ui-family-camera-player {
     --cctv-tint: color-mix(in srgb, var(--color-ui-success-subtle) 34%, var(--color-ui-surface));
     --cctv-display: #19342d;
+}
+.ui-cctv {
     container-type: inline-size;
     gap: 1.25rem;
 }

@@ -57,6 +57,24 @@ test('empty, loading and errors remain distinct and accessible', async () => {
     assert.match(error, /role="alert"/); assert.match(error, /Layanan pembayaran belum tersedia saat ini/); assert.match(error, /SYNTHETIC-ID/);
     assert.doesNotMatch(error, /Belum ada|proof_boundary_unavailable|SYNTHETIC-INTERNAL/);
 });
+test('ringkasan Keluarga terbatas pada halaman dan memakai status WIB serta penjumlahan rupiah presisi', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-08T17:00:00Z') });
+    const invoice = (suffix, status, due_date, grace_period_ends_on, amount = row.amount) => ({
+        ...row, id: row.id.slice(0, -1) + suffix, status, due_date, grace_period_ends_on, amount,
+    });
+    const data = [
+        invoice(1, 'unpaid', '2026-11-09', '2026-11-12'),
+        invoice(2, 'unpaid', '2026-11-10', '2026-11-13'),
+        invoice(3, 'unpaid', '2026-11-08', '2026-11-11'),
+        invoice(4, 'paid', '2026-11-01', '2026-11-04', '0.01'),
+        invoice(5, 'cancelled', '2026-11-22', '2026-11-25'),
+    ];
+    const html = await list({ role: 'keluarga', status: '', page: { data, page: 2, has_more: true } });
+    assert.match(html, /Total tagihan di halaman ini<\/dt><dd>5 invoice/);
+    assert.match(html, /Belum jatuh tempo .*2 invoice<\/span><\/dt><dd>Rp 1\.999\.999\.999\.999,98/);
+    assert.match(html, /Sudah lunas .*1 invoice<\/span><\/dt><dd>Rp 0,01/);
+    assert.match(html, /Halaman 2/);
+});
 for (const status of ['pending','verified','rejected']) test('payment badge ' + status + ' preserves explicit status', async () => {
     const html = await render('PaymentStatus', { status }); assert.match(html, new RegExp({ pending: 'Menunggu keputusan Admin', verified: 'Terverifikasi', rejected: 'Ditolak' }[status]));
     if (status === 'pending') assert.doesNotMatch(html, /Lunas/);
@@ -174,12 +192,18 @@ const familyDetail = props => render('FamilyPaymentDetails', {
 
 test('tagihan pertama menampilkan QR lokal, VA dummy, dan unduhan sampel tanpa mengubah form bukti', async () => {
     const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAADUlEQVR4AQECAP3/AEAAQgBBILCZywAAAABJRU5ErkJggg==';
-    const invoice = { ...familyInvoice, charge_kind: 'initial_package', simulation_proof_png: png };
+    const invoice = { ...familyInvoice, charge_kind: 'initial_package', service_package_name: 'Kelas 2', simulation_proof_png: png };
     const references = simulationReferences(invoice);
     assert.deepEqual(references, { qr: 'SILANSIA DEMO REF ' + invoice.id.toUpperCase(), va: 'DEMO-VA-' + invoice.id.toUpperCase() });
     assert.doesNotMatch(references.qr, /https?:|bank|qris/i);
     assert.equal(simulationReferences(familyInvoice), null);
-    const html = await familyDetail({ invoice });
+    const html = await familyDetail({ invoice, payments: [rejectedAttempt] });
+    assert.match(html, /aria-label="Ringkasan tagihan"/);
+    for (const label of ['Nomor invoice', 'Nominal final', 'Jatuh tempo', 'Lansia', 'Kelas 2', 'Akhir masa tenggang']) {
+        assert.ok(html.includes(label), label);
+    }
+    assert.ok(html.indexOf('Metode pembayaran simulasi') < html.indexOf('Pengajuan pembayaran simulasi'));
+    assert.ok(html.indexOf('Pengajuan pembayaran simulasi') < html.indexOf('Riwayat pengajuan simulasi'));
     assert.match(html, /QR pembayaran simulasi/);
     assert.match(html, /Virtual Account simulasi/);
     assert.match(html, /src="data:image\/gif;base64,R0lGOD/);
@@ -249,9 +273,18 @@ test('family history keeps attempt statuses separate and only offers explicit, n
 });
 test('server-paid and verified render separately; zero charge never offers proof submission', async () => {
     const verified = { ...pendingAttempt, status: 'verified' };
-    const paid = await familyDetail({ invoice: { ...familyInvoice, status: 'paid' }, payments: [verified] });
+    const paid = await familyDetail({ invoice: { ...familyInvoice, status: 'paid', charge_kind: 'initial_package', service_package_name: 'VIP / Kelas 1',
+        service_period: { started_at: '2026-11-17T17:00:00Z', ended_at: '2026-12-17T17:00:00Z' } }, payments: [verified] });
     assert.match(paid, />Lunas</);
     assert.match(paid, />Terverifikasi</);
+    const details = paid.match(/<section[^>]*class="[^"]*ui-family-payment__details[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(details);
+    assert.match(details, /Rincian tagihan/);
+    assert.match(details, /18 Nov 2026.*17 Des 2026/);
+    assert.match(details, /VIP \/ Kelas 1/);
+    assert.ok(details.includes(familyInvoice.elderly_id));
+    assert.ok(paid.indexOf('Rincian tagihan') < paid.indexOf('Riwayat pengajuan simulasi'));
+    assert.doesNotMatch(await familyDetail(), /Rincian tagihan/);
     assert.doesNotMatch(paid, /id="payment-proof"|Bukti perlu diperiksa/);
 
     const zero = await familyDetail({ invoice: { ...familyInvoice, amount: '0.00', status: 'paid' } });

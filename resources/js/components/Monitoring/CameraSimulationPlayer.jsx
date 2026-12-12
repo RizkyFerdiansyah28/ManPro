@@ -19,7 +19,7 @@ const playbackLabels = {
     unsupported: 'Format video tidak didukung atau file tidak dapat dibaca.',
 };
 
-export default function CameraSimulationPlayer({ simulation, refreshPath, mediaPath, family = false, placeholder = false, previewPanel, detail = false, onRefresh }) {
+export default function CameraSimulationPlayer({ simulation, refreshPath, mediaPath, placeholder = false, previewPanel, detail = false, onRefresh, heading, overlay }) {
     const [refreshed, setRefreshed] = useState(null);
     const current = refreshPath ? (refreshed ?? simulation) : simulation;
 
@@ -35,8 +35,7 @@ export default function CameraSimulationPlayer({ simulation, refreshPath, mediaP
                     signal: request.signal, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
                     headers: { Accept: 'application/json' },
                 });
-                const payload = response.ok ? await response.json() : null;
-                const updated = family ? payload?.camera : payload;
+                const updated = response.ok ? await response.json() : null;
                 if (!request.signal.aborted) {
                     setRefreshed(updated?.kind === 'simulation_mp4' && (!updated.media_path || updated.media_path === mediaPath)
                         ? updated : { status: 'unavailable' });
@@ -55,7 +54,7 @@ export default function CameraSimulationPlayer({ simulation, refreshPath, mediaP
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', refresh);
         };
-    }, [family, mediaPath, refreshPath]);
+    }, [mediaPath, refreshPath]);
 
     const { name, room, status, media_path: source, started_at: startedAt } = current ?? {};
     const playable = typeof source === 'string' && source === mediaPath;
@@ -87,26 +86,24 @@ export default function CameraSimulationPlayer({ simulation, refreshPath, mediaP
         </>;
     }
     return <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-            <strong>Simulasi CCTV</strong>
-            <StatusBadge tone={tone}>{label}</StatusBadge>
+        <div className={heading ? 'ui-cctv-clip__heading' : 'flex flex-wrap items-center gap-2'}>
+            {heading || <strong>Simulasi CCTV</strong>}
+            <StatusBadge tone={tone}>{heading ? `Simulasi CCTV · ${label}` : label}</StatusBadge>
         </div>
         {name && <p className="text-sm text-ui-text-secondary">{name}{room ? ` · ${room.code} · ${room.name}` : ''}</p>}
-        {playable ? <Clip key={`${source}:${startedAt}`} source={source} startedAt={startedAt} asOf={current.as_of} />
-            : placeholder && <div className="grid aspect-video place-items-center rounded-lg bg-slate-950 p-4 text-center text-sm text-white">
-                {status === 'inactive' ? 'Kamera nonaktif' : label}
-            </div>}
+        {playable ? <Clip key={`${source}:${startedAt}`} source={source} startedAt={startedAt} asOf={current.as_of} overlay={overlay} />
+            : placeholder && <CctvPlaceholder status={status} />}
     </div>;
 }
 
-function Clip({ source, startedAt, asOf, preview, location, detailHeader }) {
+function Clip({ source, startedAt, asOf, preview, location, detailHeader, overlay }) {
     const [attempt, setAttempt] = useState(0);
 
-    return <VideoPlayback key={attempt} source={source} startedAt={startedAt} asOf={asOf} preview={preview} location={location} detailHeader={detailHeader}
+    return <VideoPlayback key={attempt} source={source} startedAt={startedAt} asOf={asOf} preview={preview} location={location} detailHeader={detailHeader} overlay={overlay}
         onRetry={() => setAttempt(previous => previous + 1)} />;
 }
 
-function VideoPlayback({ source, startedAt, asOf, onRetry, preview, location, detailHeader }) {
+function VideoPlayback({ source, startedAt, asOf, onRetry, preview, location, detailHeader, overlay }) {
     const video = useRef(null);
     const frame = useRef(null);
     const clock = useRef(null);
@@ -191,10 +188,11 @@ function VideoPlayback({ source, startedAt, asOf, onRetry, preview, location, de
                 onRateChange={(event) => { if (event.currentTarget.playbackRate !== 1) event.currentTarget.playbackRate = 1; }}
                 onError={event => setPlayback(event.currentTarget.error?.code === 4 ? 'unsupported' : 'failed')} />
             {preview && <div className="ui-camera-preview__overlay" aria-hidden="true"><span>Simulasi klip</span><span>{location}</span></div>}
+            {overlay}
             {playback !== 'playing' && <p className="absolute max-w-[90%] rounded bg-slate-950/90 px-3 py-2 text-center text-sm text-white"
                 role="status">{playbackLabels[playback]}</p>}
         </div>;
-    const controls = <div className="flex flex-wrap gap-2">
+    const controls = <div className="ui-cctv-clip__controls flex flex-wrap gap-2">
             {detailHeader && <Button type="button" variant="secondary" onClick={onRetry}>Muat ulang video</Button>}
             <Button type="button" variant="secondary" onClick={fullscreen} disabled={mediaError}>Layar penuh</Button>
             {playback === 'paused' && <Button type="button" variant="secondary"
@@ -203,7 +201,7 @@ function VideoPlayback({ source, startedAt, asOf, onRetry, preview, location, de
                 })}>Mulai video</Button>}
             {!detailHeader && (mediaError || playback === 'buffering') && <Button type="button" variant="secondary" onClick={onRetry}>Coba lagi</Button>}
         </div>;
-    const status = playback === 'playing' && <p className="text-sm text-ui-text-secondary" role="status">{playbackLabels.playing}</p>;
+    const status = playback === 'playing' && <p className="ui-cctv-clip__status text-sm text-ui-text-secondary" role="status">{playbackLabels.playing}</p>;
     const fullscreenNotice = fullscreenError && <p role="status" className="text-sm text-ui-text-secondary">Layar penuh tidak tersedia di browser ini.</p>;
     if (detailHeader) return <>
         <div className="ui-cctv-video__toolbar">{detailHeader}{controls}</div>
@@ -218,5 +216,5 @@ function VideoPlayback({ source, startedAt, asOf, onRetry, preview, location, de
             <div className="ui-camera-preview__controls">{controls}{fullscreenNotice}</div>
         </>;
     }
-    return <div className="space-y-2">{display}{status}{controls}{fullscreenNotice}</div>;
+    return <div className="ui-cctv-clip space-y-2">{display}{status}{controls}{fullscreenNotice}</div>;
 }

@@ -65,7 +65,7 @@ class FamilyCameraAccessTest extends FamilyPortalFeatureTestCase
             'class 3' => ['class_3', null, 'not_in_class', 403],
             'stay ended' => ['vip', 'stay', 'unavailable', 404],
             'enrollment ended' => ['vip', 'enrollment', 'needs_review', 403],
-            'camera inactive' => ['vip', 'camera', 'unavailable', 404],
+            'class 2 with inactive camera' => ['class_2', 'camera', 'not_in_class', 404],
             'room not private capacity' => ['vip', 'capacity', 'needs_review', 403],
             'browser webcam' => ['vip', 'webcam', 'unavailable', 403],
             'rtsp' => ['vip', 'rtsp', 'unavailable', 403],
@@ -106,6 +106,22 @@ class FamilyCameraAccessTest extends FamilyPortalFeatureTestCase
         $this->getJson('/keluarga/monitoring/cctv?resident_id='.$unowned->id)->assertNotFound();
         $this->signIn($this->admin);
         $this->get('/keluarga/monitoring/cctv')->assertForbidden();
+    }
+
+    public function test_inactive_camera_remains_visible_in_metadata_without_serving_media(): void
+    {
+        [$resident, $camera, , , $info, $media] = $this->cameraFixture();
+        $camera->update(['is_active' => false]);
+
+        foreach ([$info, '/keluarga/monitoring/cctv?resident_id='.$resident->id] as $url) {
+            $this->getJson($url)->assertOk()->assertJsonPath('access.status', 'allowed')->assertJsonPath('camera.status', 'inactive')
+                ->assertJsonPath('camera.name', 'Kamera Uji')->assertJsonPath('camera.media_path', null)->assertDontSee(self::REFERENCE);
+        }
+        $this->assertSame('inactive', $this->detail($resident)['resident']['camera']['status']);
+        $this->head($media)->assertNotFound();
+        $this->get($media, ['Range' => 'bytes=0-9'])->assertNotFound();
+        $this->signIn($this->account('keluarga'));
+        $this->getJson($info)->assertNotFound();
     }
 
     public function test_authentication_guards_camera_without_changing_staff_monitoring(): void

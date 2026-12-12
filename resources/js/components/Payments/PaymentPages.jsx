@@ -12,13 +12,14 @@ import NavigationIcon from '../navigation/NavigationIcon';
 import { BillingNote, BillingRecordHeader, BillingStats, BillingTabs } from '../Billing/AdminBillingParts';
 import { Fact, InvoiceStatus, dateLabel, servicePeriodLabel, useInvoiceDay } from '../Billing/InvoiceParts';
 import formatPrice from '../../utils/formatPrice';
+import { invoiceDisplayStatus } from '../../utils/billing/invoiceStatus';
 import { createPaymentApi, validateProofFile } from '../../utils/payments/api';
 import { createPaymentWorkflow, uiContext, sameUiContext } from '../../utils/payments/workflow';
 import { watchPaymentHold } from '../../utils/payments/sessionBoundary';
 import SimulatedPaymentMethods from './SimulatedPaymentMethods';
+import FamilyPaymentList from './FamilyPaymentList';
 
 const pageBase = role => role === 'admin' ? '/admin/pembayaran' : '/keluarga/tagihan';
-const detailPath = (role, row) => role === 'admin' ? pageBase(role) + '/' + row.invoice_id + '/' + row.id : pageBase(role) + '/' + row.id;
 const name = label => label?.name_current || 'Nama tidak tersedia';
 const busyNames = ['checking','preparing','submitting','reconciling','inspecting_hold'];
 const adminSimulationDescription = 'Pemeriksaan ini menggunakan bukti pembayaran sintetis untuk pengujian sistem. Tidak ada transaksi bank nyata yang dilakukan.';
@@ -48,9 +49,10 @@ function useApi() {
     if (!ref.current) ref.current = createPaymentApi({ version: () => page.version ?? '' });
     return ref.current;
 }
-function Frame({ role, title, headingRef, headerActions, children }) {
+function Frame({ role, title, headingRef, headerActions, familyDetail = false, children }) {
     const family = role === 'keluarga';
-    const header = family ? <FamilyPageHeader title={title} description="Tagihan dan bukti pembayaran di halaman ini menggunakan data sintetis untuk simulasi akademik." />
+    const familyHeader = <FamilyPageHeader title={title} description="Tagihan dan bukti pembayaran di halaman ini menggunakan data sintetis untuk simulasi akademik." actions={headerActions} />;
+    const header = family ? (familyDetail ? <div className="ui-family-billing-detail-header">{familyHeader}</div> : familyHeader)
         : <ManagementPageHeader>
             <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="ui-management-title">{title}</h1>
             <p>{adminSimulationDescription}</p>
@@ -73,45 +75,44 @@ export function ErrorBox({ error, proofPreview = false }) {
         : errorText(error);
     return <div role="alert" tabIndex={-1} ref={ref} className="ui-management-error-summary"><p>{message}</p>{error.correlation && <p>ID bantuan: {error.correlation}</p>}</div>;
 }
-export function PaymentListContent({ role, page, loading, error, onPage, status, onStatus, onReload }) {
-    const today = useInvoiceDay();
+export function PaymentListContent(props) {
+    if (props.role === 'keluarga') {
+        return <FamilyPaymentList {...props}><ErrorBox error={props.error} /></FamilyPaymentList>;
+    }
+    return <AdminPaymentList {...props} />;
+}
+
+function AdminPaymentList({ page, loading, error, onPage, status, onStatus, onReload }) {
     const statusId = useId();
-    const admin = role === 'admin';
-    const listName = admin ? 'pembayaran' : 'tagihan';
-    const filters = admin ? Object.entries(paymentStatuses).map(([value, [, label]]) => [value, label])
-        : [['unpaid', 'Belum lunas'], ['paid', 'Lunas'], ['cancelled', 'Dibatalkan']];
+    const filters = Object.entries(paymentStatuses).map(([value, [, label]]) => [value, label]);
     const previous = page && <Button variant="secondary" disabled={loading || page.page <= 1} onClick={() => onPage(page.page - 1)}>Sebelumnya</Button>;
     const next = page && <Button variant="secondary" disabled={loading || !page.has_more} onClick={() => onPage(page.page + 1)}>Berikutnya</Button>;
-    const pager = page && (page.data.length > 0 || page.page > 1) && (admin
-        ? <div className="ui-management-pagination ui-directory-pagination"><p>Halaman {page.page}</p><nav aria-label="Halaman daftar pembayaran">{previous}{next}</nav></div>
-        : <nav aria-label={`Halaman daftar ${listName}`} className="ui-management-actions">{previous}<span>Halaman {page.page}</span>{next}</nav>);
-    const toolbar = <div className={`ui-management-actions${admin ? ' ui-billing-list__toolbar' : ''}`}>
+    const pager = page && (page.data.length > 0 || page.page > 1) && <div className="ui-management-pagination ui-directory-pagination"><p>Halaman {page.page}</p><nav aria-label="Halaman daftar pembayaran">{previous}{next}</nav></div>;
+    const toolbar = <div className="ui-management-actions ui-billing-list__toolbar">
         <div className="ui-field-group">
-            <label htmlFor={statusId} className="ui-field-label">Status {listName}</label>
+            <label htmlFor={statusId} className="ui-field-label">Status pembayaran</label>
             <select id={statusId} className="ui-field-control" value={status} onChange={e => onStatus(e.target.value)} disabled={loading}>
                 <option value="">Semua status</option>
                 {filters.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
         </div>
-        <Button variant="secondary" onClick={onReload} disabled={loading}>{admin && <span aria-hidden="true">↻</span>} Muat ulang daftar</Button>
+        <Button variant="secondary" onClick={onReload} disabled={loading}><span aria-hidden="true">↻</span> Muat ulang daftar</Button>
     </div>;
-    const results = loading ? <p role="status" className="ui-management-panel">Memuat daftar {listName}…</p> : !error && page && (page.data.length === 0 ? <>
+    const results = loading ? <p role="status" className="ui-management-panel">Memuat daftar pembayaran…</p> : !error && page && (page.data.length === 0 ? <>
             <EmptyState
-                title={page.page > 1 ? 'Halaman ini tidak memuat data' : admin ? (status ? 'Belum ada pengajuan pembayaran pada status ini' : 'Belum ada pengajuan pembayaran') : status ? 'Belum ada tagihan dengan status ini' : 'Belum ada tagihan untuk ditampilkan'}
-                description={page.page > 1 ? 'Kembali ke halaman sebelumnya untuk melihat data lain.' : status ? 'Ubah filter status untuk melihat data lain.' : admin ? 'Pengajuan yang berhasil disimpan akan muncul di sini, termasuk bukti yang masih diperiksa.' : 'Tagihan yang dapat diakses oleh akun Anda akan tampil di sini setelah diterbitkan.'}
+                title={page.page > 1 ? 'Halaman ini tidak memuat data' : status ? 'Belum ada pengajuan pembayaran pada status ini' : 'Belum ada pengajuan pembayaran'}
+                description={page.page > 1 ? 'Kembali ke halaman sebelumnya untuk melihat data lain.' : status ? 'Ubah filter status untuk melihat data lain.' : 'Pengajuan yang berhasil disimpan akan muncul di sini, termasuk bukti yang masih diperiksa.'}
             />
             {pager}
-        </> : <div className={admin ? undefined : 'ui-management-panel'}>
-            <TableFrame label={admin ? 'Antrean pembayaran' : 'Tagihan keluarga'}><table className={admin ? 'ui-management-table ui-directory-table ui-billing-payment-table' : 'ui-management-table'}><thead><tr><th scope="col">Invoice dan lansia</th>{admin && <th scope="col">Penanggung finansial snapshot</th>}<th scope="col">Nominal</th><th scope="col">{admin ? 'Diajukan' : 'Jatuh tempo'}</th><th scope="col">Status {listName}</th><th scope="col">Aksi</th></tr></thead>
-                <tbody>{page.data.map(row => <tr key={row.id}><td><p className={admin ? 'font-semibold' : undefined}>{admin ? row.invoice_number || row.invoice_id : row.number}</p><p>{name(row.resident)}</p><small>{row.billing_month?.slice(0,7)}</small></td>
-                    {role === 'admin' && <td>{name(row.financial_owner)}<small className="block">Nama direktori saat ini; penanggung mengikuti snapshot tagihan.</small></td>}
-                    <td>{formatPrice(row.amount)}</td><td>{dateLabel(admin ? row.submitted_at : row.due_date, admin)}
-                        {!admin && row.grace_period_ends_on && <small className="block">Masa tenggang sampai {dateLabel(row.grace_period_ends_on)}</small>}</td>
-                    <td>{admin ? <PaymentStatus status={row.status} /> : <InvoiceStatus invoice={row} today={today} />}</td>
-                    <td><Link className={admin ? 'ui-button ui-button--secondary' : 'ui-management-link'} href={detailPath(role, row)}>Lihat detail</Link></td></tr>)}</tbody></table></TableFrame>
+        </> : <div>
+            <TableFrame label="Antrean pembayaran"><table className="ui-management-table ui-directory-table ui-billing-payment-table"><thead><tr><th scope="col">Invoice dan lansia</th><th scope="col">Penanggung finansial snapshot</th><th scope="col">Nominal</th><th scope="col">Diajukan</th><th scope="col">Status pembayaran</th><th scope="col">Aksi</th></tr></thead>
+                <tbody>{page.data.map(row => <tr key={row.id}><td><p className="font-semibold">{row.invoice_number || row.invoice_id}</p><p>{name(row.resident)}</p><small>{row.billing_month?.slice(0,7)}</small></td>
+                    <td>{name(row.financial_owner)}<small className="block">Nama direktori saat ini; penanggung mengikuti snapshot tagihan.</small></td>
+                    <td>{formatPrice(row.amount)}</td><td>{dateLabel(row.submitted_at, true)}</td>
+                    <td><PaymentStatus status={row.status} /></td>
+                    <td><Link className="ui-button ui-button--secondary" href={`${pageBase('admin')}/${row.invoice_id}/${row.id}`}>Lihat detail</Link></td></tr>)}</tbody></table></TableFrame>
             {pager}
         </div>);
-    if (!admin) return <><section className="ui-management-panel">{toolbar}</section><ErrorBox error={error} />{results}</>;
     const summary = !loading && !error ? page?.summary : null;
     return <>
         {summary && <BillingStats label="Ringkasan seluruh antrean pembayaran" items={[
@@ -153,7 +154,11 @@ function PaymentListScreen({ role, payment_ui_context }) {
         window.addEventListener('silansia:payment-access-lost', hide); window.addEventListener('pagehide', hide);
         return () => { current = false; reads.abort(); window.removeEventListener('silansia:payment-access-lost', hide); window.removeEventListener('pagehide', hide); };
     }, [api, role, number, status, version, payment_ui_context]);
-    return <Frame role={role} title={role === 'admin' ? 'Pemeriksaan Pembayaran Simulasi' : 'Simulasi Pembayaran'}><PaymentListContent role={role} page={data} loading={loading} error={error} status={status} onStatus={v => { setStatus(v); setNumber(1); }} onPage={setNumber} onReload={() => setVersion(v => v + 1)} /></Frame>;
+    const reload = () => setVersion(v => v + 1);
+    const headerActions = role === 'keluarga' && <Button variant="secondary" onClick={reload} disabled={loading}><NavigationIcon name="refresh" /> Muat ulang daftar</Button>;
+    return <Frame role={role} title={role === 'admin' ? 'Pemeriksaan Pembayaran Simulasi' : 'Simulasi Pembayaran'} headerActions={headerActions}>
+        <PaymentListContent role={role} page={data} loading={loading} error={error} status={status} onStatus={v => { setStatus(v); setNumber(1); }} onPage={setNumber} onReload={reload} />
+    </Frame>;
 }
 export function PaymentFlowNotice({ state, onReconcile, onCheck, onInspectHold, simulation = false }) {
     const ref = useRef(null);
@@ -184,14 +189,27 @@ export function PaymentFlowNotice({ state, onReconcile, onCheck, onInspectHold, 
         {state.name === 'unavailable' && <Button variant="secondary" onClick={onCheck}>Periksa akses kembali</Button>}
     </section>;
 }
-function InvoiceFacts({ invoice, simulation = false }) {
+function FamilyInvoiceSummary({ invoice, period }) {
     const today = useInvoiceDay();
-    return <section className="ui-management-panel"><div className="ui-management-actions"><h2 className={'ui-management-section-title' + (simulation ? ' break-all' : '')}>{invoice.number}</h2><InvoiceStatus invoice={invoice} today={today} /></div><dl className="ui-management-facts">
-        <Fact label="Lansia · nama saat ini"><span>{name(invoice.resident)}</span><small className="block break-all">{invoice.elderly_id}</small></Fact><Fact label="Periode layanan (WIB)">{invoice.service_period ? servicePeriodLabel(invoice.service_period.started_at, invoice.service_period.ended_at) : invoice.billing_month.slice(0,7)}</Fact><Fact label="Nominal final"><strong className="ui-invoice-amount">{formatPrice(invoice.amount)}</strong></Fact><Fact label="Jatuh tempo">{dateLabel(invoice.due_date)}</Fact><Fact label="Akhir masa tenggang">{dateLabel(invoice.grace_period_ends_on)}</Fact>
-        {invoice.charge_kind === 'initial_package' && <Fact label="Jenis tagihan">Paket awal prabayar</Fact>}
-        {invoice.service_package_name !== undefined && <Fact label="Paket layanan">{invoice.service_package_name}</Fact>}
-        {invoice.financial_owner && <Fact label="Penanggung finansial snapshot">{name(invoice.financial_owner)}<small className="block break-all">{invoice.financial_owner.id}</small><small className="block">Nama direktori saat ini; UUID penanggung berasal dari snapshot.</small></Fact>}
-    </dl>{!simulation && <p className="ui-field-hint">Nominal mengikuti tagihan. Untuk rekening tujuan resmi atau rincian periode layanan, hubungi Admin panti.</p>}</section>;
+    return <dl className="ui-family-payment__summary" aria-label="Ringkasan tagihan">
+        <div data-invoice-status={invoiceDisplayStatus(invoice, today)}>
+            <dt>Nomor invoice <InvoiceStatus invoice={invoice} today={today} /></dt>
+            <dd>{invoice.number}</dd>
+            {invoice.charge_kind === 'initial_package' && <dd className="ui-family-payment__note">Paket awal prabayar</dd>}
+        </div>
+        <div>
+            <dt>Nominal final</dt><dd>{formatPrice(invoice.amount)}</dd>
+            {invoice.service_package_name && <dd className="ui-family-payment__note">{invoice.service_package_name}</dd>}
+        </div>
+        <div>
+            <dt>Jatuh tempo</dt><dd>{dateLabel(invoice.due_date)}</dd>
+            <dd className="ui-family-payment__note">Akhir masa tenggang {dateLabel(invoice.grace_period_ends_on)}</dd>
+        </div>
+        <div>
+            <dt>Lansia</dt><dd>{name(invoice.resident)}</dd>
+            <dd className="ui-family-payment__note">{period ?? invoice.billing_month.slice(0, 7)}</dd>
+        </div>
+    </dl>;
 }
 export function loadProofPreview(api, invoiceId, paymentId, { onLoad, onError, onAccessLost }, events = window) {
     const request = new AbortController();
@@ -282,16 +300,21 @@ export function ProofSubmissionForm({ disabled, onSubmit, developmentFixture = f
         setFile(null);
         setConfirm(false);
     }
-    return <section className="ui-management-panel"><h2 className="ui-management-section-title">Pengajuan pembayaran simulasi</h2><p>Gunakan bukti sintetis untuk pengujian sistem. Setelah bukti diajukan, status tagihan mengikuti hasil pemeriksaan Admin.</p><form onSubmit={submit}>
-        <FormField id="payment-proof" label="Bukti pembayaran simulasi" type="file" accept={developmentFixture ? '.png,image/png' : '.jpg,.jpeg,.png,image/jpeg,image/png'} required disabled={disabled} onChange={e => { const selected = e.target.files?.[0]; setFile(selected ?? null); setError(validateProofFile(selected)); }} error={error} hint={developmentFixture ? 'Unggah PNG sampel yang diunduh dari tagihan ini agar bukti dikenali scanner akademik.' : 'JPEG/PNG maksimal 2 MiB; lebar dan tinggi maksimal 2.048 px, total maksimal 4 juta piksel. Isi berkas tetap divalidasi server.'} />
-        <label className="ui-management-choice"><input type="checkbox" className="ui-management-choice-control" checked={confirm} disabled={disabled} onChange={e => setConfirm(e.target.checked)} /><span>Saya mengonfirmasi bukti transfer simulasi ini untuk tagihan yang ditampilkan.</span></label>
-        <Button type="submit" disabled={disabled || !confirm || !file || Boolean(error)}>Kirim bukti pembayaran</Button>
-    </form></section>;
+    return <section className="ui-management-panel ui-family-payment__submission">
+        <div className="ui-family-payment__panel-heading"><h2 className="ui-management-section-title">Pengajuan pembayaran simulasi</h2><p>Gunakan bukti sintetis untuk pengujian sistem. Setelah bukti diajukan, status tagihan mengikuti hasil pemeriksaan Admin.</p></div>
+        <form onSubmit={submit}>
+            <FormField id="payment-proof" label="Bukti pembayaran simulasi" type="file" accept={developmentFixture ? '.png,image/png' : '.jpg,.jpeg,.png,image/jpeg,image/png'} required disabled={disabled} onChange={e => { const selected = e.target.files?.[0]; setFile(selected ?? null); setError(validateProofFile(selected)); }} error={error} hint={developmentFixture ? 'Unggah PNG sampel yang diunduh dari tagihan ini agar bukti dikenali scanner akademik.' : 'JPEG/PNG maksimal 2 MiB dengan lebar dan tinggi maksimal 2.048 px dan total maksimal 4 juta piksel. Isi berkas tetap divalidasi server.'} />
+            <label className="ui-management-choice"><input type="checkbox" className="ui-management-choice-control" checked={confirm} disabled={disabled} onChange={e => setConfirm(e.target.checked)} /><span>Saya mengonfirmasi bukti transfer simulasi ini untuk tagihan yang ditampilkan.</span></label>
+            <Button type="submit" disabled={disabled || !confirm || !file || Boolean(error)}>Kirim bukti pembayaran</Button>
+        </form>
+    </section>;
 }
 export function FamilyPaymentDetails({ invoice, payments, api, stateName, locked, generation, onNewAttempt, onSubmit }) {
     const [selectedAttempt, setSelectedAttempt] = useState(null);
     const trigger = useRef(null);
     const dialogId = useId();
+    const historyTitleId = useId();
+    const invoiceDetailsTitleId = useId();
     const closePreview = useCallback(returnFocus => {
         setSelectedAttempt(null);
         if (returnFocus && trigger.current?.isConnected) trigger.current.focus();
@@ -301,23 +324,46 @@ export function FamilyPaymentDetails({ invoice, payments, api, stateName, locked
     const canSubmit = invoice.status === 'unpaid' && invoice.amount !== '0.00'
         && !pending && !payments.some(attempt => attempt.status === 'verified');
     const developmentFixture = invoice.proof_profile === 'development_fixture_png';
+    const period = invoice.service_period && servicePeriodLabel(invoice.service_period.started_at, invoice.service_period.ended_at);
 
-    return <>
-        <InvoiceFacts invoice={invoice} simulation />
-        {canSubmit && !locked && invoice.charge_kind === 'initial_package' && <SimulatedPaymentMethods key={invoice.id} invoice={invoice} />}
-        {canSubmit && !locked && developmentFixture && invoice.charge_kind !== 'initial_package' &&
-            <a href={`data:image/png;base64,${invoice.simulation_proof_png}`} download="silansia-bukti-simulasi.png" className="ui-management-link">Unduh bukti simulasi (PNG)</a>}
-        <section className="ui-management-panel">
-            <h2 className="ui-management-section-title">Riwayat pengajuan simulasi</h2>
+    return <div className="ui-family-payment">
+        <FamilyInvoiceSummary invoice={invoice} period={period} />
+        {invoice.status === 'paid' && <section className="ui-management-panel ui-family-payment__details" aria-labelledby={invoiceDetailsTitleId}>
+            <div className="ui-family-payment__panel-heading"><h2 id={invoiceDetailsTitleId} className="ui-management-section-title">Rincian tagihan</h2></div>
+            <dl className="ui-family-payment__facts">
+                <div>
+                    <dt>Lansia · nama saat ini</dt>
+                    <dd><strong>{name(invoice.resident)}</strong></dd>
+                    <dd className="ui-family-payment__note">{invoice.elderly_id}</dd>
+                </div>
+                <div><dt>Periode layanan (WIB)</dt><dd>{period ?? 'Belum tersedia'}</dd></div>
+                <div><dt>Paket layanan</dt><dd>{invoice.service_package_name || 'Belum tersedia'}</dd></div>
+            </dl>
+        </section>}
+        {canSubmit && ['committed','resolved'].includes(stateName) && <Button className="ui-family-payment__new-attempt" variant="secondary" onClick={onNewAttempt}>Siapkan pengajuan bukti baru</Button>}
+        {canSubmit && <div className="ui-family-payment__panels">
+            {!locked && invoice.charge_kind === 'initial_package' && <SimulatedPaymentMethods key={invoice.id} invoice={invoice} />}
+            {!locked && developmentFixture && invoice.charge_kind !== 'initial_package' && <section className="ui-management-panel ui-family-payment__methods">
+                <h2 className="ui-management-section-title">Bukti pembayaran simulasi</h2>
+                <a href={`data:image/png;base64,${invoice.simulation_proof_png}`} download="silansia-bukti-simulasi.png" className="ui-button ui-button--secondary">Unduh bukti simulasi (PNG)</a>
+            </section>}
+            <ProofSubmissionForm key={generation} disabled={locked} onSubmit={onSubmit} developmentFixture={developmentFixture} />
+        </div>}
+        <section className="ui-management-panel ui-family-payment__history" aria-labelledby={historyTitleId}>
+            <div className="ui-family-payment__panel-heading"><h2 id={historyTitleId} className="ui-management-section-title">Riwayat pengajuan simulasi</h2></div>
             {payments.length === 0
                 ? <p>{invoice.amount === '0.00' ? 'Tagihan tanpa biaya. Bukti pembayaran tidak diperlukan.' : 'Belum ada pengajuan bukti simulasi.'}</p>
-                : <ol className="ui-invoice-history">{payments.map((attempt, index) => {
+                : <ol className="ui-family-payment__attempts">{payments.map((attempt, index) => {
                     const open = selectedAttempt === attempt.id;
-                    return <li key={attempt.id} className="space-y-2">
-                        <PaymentStatus status={attempt.status} />
-                        <p>{dateLabel(attempt.submitted_at, true)}</p>
-                        {attempt.public_rejection_reason && <p>Alasan untuk keluarga: {attempt.public_rejection_reason}</p>}
-                        <small className="block break-all">ID pengajuan {attempt.id}</small>
+                    return <li key={attempt.id}>
+                        <div className="ui-family-payment__attempt-main">
+                            <div className="ui-family-payment__attempt-meta">
+                                <span aria-hidden="true">{index + 1}.</span><PaymentStatus status={attempt.status} />
+                                <time dateTime={attempt.submitted_at}>{dateLabel(attempt.submitted_at, true)}</time>
+                            </div>
+                            {attempt.public_rejection_reason && <p>Alasan untuk keluarga: {attempt.public_rejection_reason}</p>}
+                            <small className="block break-all">ID pengajuan {attempt.id}</small>
+                        </div>
                         <Button variant="secondary" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? dialogId : undefined}
                             aria-label={(open ? 'Tutup' : 'Buka') + ' bukti pembayaran simulasi pengajuan ' + (index + 1)}
                             onClick={event => {
@@ -336,9 +382,7 @@ export function FamilyPaymentDetails({ invoice, payments, api, stateName, locked
                 <p className="ui-field-hint">{pendingProofNotice} Jika pratinjau belum tersedia, periksa kembali nanti.</p>
             </div>}
         </section>
-        {canSubmit && ['committed','resolved'].includes(stateName) && <Button variant="secondary" onClick={onNewAttempt}>Siapkan pengajuan bukti baru</Button>}
-        {canSubmit && <ProofSubmissionForm key={generation} disabled={locked} onSubmit={onSubmit} developmentFixture={developmentFixture} />}
-    </>;
+    </div>;
 }
 export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
     const dialog = useRef(null);
@@ -564,15 +608,13 @@ function PaymentDetailScreen({ role, invoice_id, payment_id, payment_ui_context,
     const i = data?.invoice;
     const reloadDisabled = loading || busyNames.includes(state.name);
     const reload = () => setVersion(v => v + 1);
-    const headerActions = !family && <>
-        <Link className="ui-button ui-button--secondary" href={pageBase(role)}><span aria-hidden="true">←</span> Daftar pembayaran</Link>
-        <Button variant="secondary" disabled={reloadDisabled} onClick={reload}><span aria-hidden="true">↻</span> Muat ulang informasi</Button>
+    const headerActions = <>
+        <Link className="ui-button ui-button--secondary" href={pageBase(role)}><span aria-hidden="true">←</span> {family ? 'Daftar tagihan' : 'Daftar pembayaran'}</Link>
+        <Button variant="secondary" disabled={reloadDisabled} onClick={reload}>{family ? <NavigationIcon name="refresh" /> : <span aria-hidden="true">↻</span>} Muat ulang informasi</Button>
     </>;
-    return <Frame role={role} headingRef={family ? undefined : heading} headerActions={headerActions} title={role === 'admin' ? 'Detail Pemeriksaan Pembayaran Simulasi' : 'Detail Tagihan Simulasi'}>
-        {family && <Link className="ui-management-link" href={pageBase(role)}>← Daftar tagihan</Link>}
+    return <Frame role={role} headingRef={family ? undefined : heading} headerActions={headerActions} familyDetail={family} title={role === 'admin' ? 'Detail Pemeriksaan Pembayaran Simulasi' : 'Detail Tagihan Simulasi'}>
         <PaymentFlowNotice state={state} simulation={family} onReconcile={() => flow.current?.reconcile()} onCheck={() => flow.current?.initialize()}
             onInspectHold={family && hold_inspection_available ? () => flow.current?.inspectManualHold() : undefined} /><ErrorBox error={error} />
-        {family && <div className="ui-management-actions"><Button variant="secondary" disabled={reloadDisabled} onClick={reload}>Muat ulang informasi</Button></div>}
         {loading && <p role="status">Memuat informasi pembayaran…</p>}
         {i && <>{family
             ? <FamilyPaymentDetails key={familyScope} invoice={i} payments={data.payments} api={api} stateName={state.name} locked={locked} generation={generation}

@@ -19,12 +19,12 @@ class FamilyPortalAccessTest extends FamilyPortalFeatureTestCase
     }
 
     #[DataProvider('roles')]
-    public function test_all_three_routes_require_an_active_family(?string $role, bool $active, int $status): void
+    public function test_portal_routes_require_an_active_family(?string $role, bool $active, int $status): void
     {
         $actor = $role ? $this->account($role, $active) : null;
         $e = $this->resident($role === 'keluarga' ? $actor : null);
         $before = $this->snapshot();
-        foreach (['/keluarga', '/keluarga/residents', '/keluarga/residents/'.$e->id] as $url) {
+        foreach (['/keluarga', '/keluarga/residents', '/keluarga/residents/'.$e->id, '/keluarga/notifikasi', '/keluarga/insiden', '/keluarga/laporan-gait'] as $url) {
             $this->signIn($actor);
             $this->get($url)->assertStatus($status);
         }
@@ -38,7 +38,7 @@ class FamilyPortalAccessTest extends FamilyPortalFeatureTestCase
         $this->assertSame($before, $after);
     }
 
-    public function test_dashboard_scopes_counts_previews_and_empty_state_and_uses_one_projection(): void
+    public function test_dashboard_paginates_owned_residents_and_uses_one_projection_for_counts(): void
     {
         $room = $this->room();
         $one = $this->resident();
@@ -55,13 +55,31 @@ class FamilyPortalAccessTest extends FamilyPortalFeatureTestCase
         DB::disableQueryLog();
         $this->assertCount(1, $queries);
         $this->assertSame(['staying' => 1, 'enrolled' => 1, 'residents' => 8, 'needs_review' => 0, 'without_service' => 7, 'active_residents' => 7], $page['props']['summary']);
-        $this->assertCount(6, $page['props']['residents']);
-        $this->assertStringNotContainsString($foreign->name, json_encode($page));
+        $first = $page['props']['residents'];
+        $this->assertCount(3, $first['data']);
+        $this->assertSame(8, $first['total']);
+        $this->assertSame(3, $first['last_page']);
+        $this->assertNull($first['prev_page_url']);
+        $this->assertSame('/keluarga?page=2', $first['next_page_url']);
+        $second = $this->get($first['next_page_url'])->assertOk()->viewData('page')['props'];
+        $third = $this->get($second['residents']['next_page_url'])->assertOk()->viewData('page')['props'];
+        $this->assertSame($page['props']['summary'], $third['summary']);
+        $this->assertCount(3, $second['residents']['data']);
+        $this->assertCount(2, $third['residents']['data']);
+        $this->assertSame('/keluarga?page=2', $third['residents']['prev_page_url']);
+        $this->assertNull($third['residents']['next_page_url']);
+        $records = [...$first['data'], ...$second['residents']['data'], ...$third['residents']['data']];
+        $this->assertCount(8, array_unique(array_column($records, 'id')));
+        $this->assertNotContains($foreign->id, array_column($records, 'id'));
+        $this->get('/keluarga?page=90')->assertRedirect('/keluarga?page=3');
+        $this->getJson('/keluarga?page=0')->assertUnprocessable();
+        $this->getJson('/keluarga?page=2&per_page=50')->assertUnprocessable();
         $this->assertSame($before, $this->snapshot());
         $this->signIn($this->account('keluarga'));
         $empty = $this->get('/keluarga')->assertOk()->viewData('page')['props'];
         $this->assertSame(0, $empty['summary']['residents']);
-        $this->assertSame([], $empty['residents']);
+        $this->assertSame([], $empty['residents']['data']);
+        $this->assertSame(1, $empty['residents']['last_page']);
     }
 
     public function test_transfer_revokes_old_urls_and_gives_current_service_to_new_family_without_history(): void
@@ -90,7 +108,7 @@ class FamilyPortalAccessTest extends FamilyPortalFeatureTestCase
     {
         return [['family_id', 'PRIVATE'], ['user_id', 'PRIVATE'], ['room_id', 'PRIVATE'], ['service_class_id', 'PRIVATE'],
             ['sort', 'PRIVATE'], ['notes', 'PRIVATE'], ['monthly_price', '123'], ['benefits', 'PRIVATE'],
-            ['page', '10001'], ['page', '0'], ['per_page', '1000'], ['status', 'PRIVATE'], ['search', ['PRIVATE']], ['search', null]];
+            ['page', '10001'], ['page', '0'], ['per_page', '6'], ['per_page', '30'], ['per_page', '50'], ['per_page', '1000'], ['status', 'PRIVATE'], ['search', ['PRIVATE']], ['search', null]];
     }
 
     #[DataProvider('invalidFilters')]
@@ -141,17 +159,30 @@ class FamilyPortalAccessTest extends FamilyPortalFeatureTestCase
         }
         $special = $this->resident(changes: ['name' => 'Nama %_ literal', 'is_active' => false]);
         $room = $this->room();
+        $placed = $this->resident(changes: ['name' => 'Nama dengan kamar']);
+        $this->enrollment($placed, $room);
+        $this->stay($placed, $room);
         $this->enrollment($special, $room, ['monthly_price' => '0.00']);
         $room->serviceClass->update(['monthly_price' => '999.99']);
         $before = $this->snapshot();
-        $page = $this->get('/keluarga/residents?per_page=15')->assertOk()->viewData('page')['props']['residents'];
-        $this->assertSame(17, $page['total']);
+        $default = $this->get('/keluarga/residents')->assertOk()->viewData('page')['props'];
+        $this->assertSame(5, $default['filters']['per_page']);
+        $this->assertCount(5, $default['residents']['data']);
+        $this->assertSame(4, $default['residents']['last_page']);
+        $props = $this->get('/keluarga/residents?per_page=15')->assertOk()->viewData('page')['props'];
+        $page = $props['residents'];
+        $this->assertSame(['residents' => 18, 'active_residents' => 17, 'staying' => 1], $props['summary']);
+        $this->assertSame(18, $page['total']);
         $this->assertCount(15, $page['data']);
         $this->assertStringNotContainsString('family_id', $page['next_page_url']);
-        $next = $this->get($page['next_page_url'])->assertOk()->viewData('page')['props']['residents'];
-        $this->assertCount(2, $next['data']);
+        $nextProps = $this->get($page['next_page_url'])->assertOk()->viewData('page')['props'];
+        $next = $nextProps['residents'];
+        $this->assertSame($props['summary'], $nextProps['summary']);
+        $this->assertCount(3, $next['data']);
         $this->assertSame([], array_intersect(array_column($page['data'], 'id'), array_column($next['data'], 'id')));
-        $one = $this->get('/keluarga/residents?'.http_build_query(['search' => '%_', 'status' => 'inactive']))->assertOk()->viewData('page')['props']['residents'];
+        $filtered = $this->get('/keluarga/residents?'.http_build_query(['search' => '%_', 'status' => 'inactive']))->assertOk()->viewData('page')['props'];
+        $one = $filtered['residents'];
+        $this->assertSame(['residents' => 1, 'active_residents' => 0, 'staying' => 0], $filtered['summary']);
         $this->assertSame(1, $one['total']);
         $this->assertSame('0.00', $one['data'][0]['service']['enrollment']['monthly_price']);
         $this->assertSame($before, $this->snapshot());

@@ -127,7 +127,7 @@ final class FamilyServiceEntitlementTest extends TestCase
 
     public function test_cctv_requires_active_stay_room_camera_and_verified_source(): void
     {
-        foreach ([['service_state' => 'enrollment_only'], ['room_is_active' => false], ['has_active_camera' => false]] as $missing) {
+        foreach ([['service_state' => 'enrollment_only'], ['room_is_active' => false], ['has_camera' => false]] as $missing) {
             $result = $this->evaluate($missing)['benefits'];
             $this->assertSame('unavailable', $result['family_live_cctv']['status']);
             $this->assertSame('allowed', $result['monthly_gait_report']['status']);
@@ -193,7 +193,7 @@ final class FamilyServiceEntitlementTest extends TestCase
         return (object) [
             'id' => 'resident', 'family_id' => self::FAMILY, 'as_of' => self::CLOCK, 'is_active' => true,
             'service_state' => 'staying', 'class_code' => 'vip', 'class_is_active' => true, 'room_is_active' => true,
-            'has_active_camera' => true, 'billing_unavailable' => false,
+            'has_camera' => true, 'billing_unavailable' => false,
             'entitlement_ownership' => (object) ['known' => true, 'current' => [
                 (object) ['id' => 'current-period', 'family_id' => self::FAMILY, 'effective_from' => '2026-11-01T00:00:00+07:00'],
             ]],

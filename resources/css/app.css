@@ -3,6 +3,12 @@
 @import './admin-dashboard.css';
 @import './admin-header.css';
 @import './admin-sidebar.css';
+@import './family-dashboard.css';
+@import './family-directory.css';
+@import './family-resident-detail.css';
+@import './family-cctv.css';
+@import './family-billing.css';
+@import './family-monitoring.css';
 @import './admin-accounts.css';
 @import './admin-residents.css';
 @import './admin-service-classes.css';
@@ -430,9 +436,6 @@
     .ui-topbar__identity { text-align: end; min-width: 0; }
     .ui-topbar__name { display: none; max-width: 18rem; overflow-wrap: anywhere; font-weight: 500; }
     .ui-topbar__role { color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
-    .ui-shell--family .ui-topbar { flex-wrap: wrap; }
-    .ui-shell--family .ui-topbar__identity, .ui-shell--family .ui-topbar__name { display: block; }
-    .ui-shell--family .ui-topbar__account { flex: 1 1 100%; justify-content: space-between; }
     .ui-shell__notifications > section { max-width: none; padding-inline: 1rem; }
     .ui-shell__notifications a, .ui-shell__notifications button { display: inline-flex; align-items: center; min-height: var(--spacing-ui-control); }
     .ui-breadcrumbs { margin-bottom: 1.25rem; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); }
@@ -458,7 +461,6 @@
         .ui-shell--staff { --staff-layout-gutter: 1.5rem; }
         .ui-topbar { gap: 1.5rem; padding-inline: 1.5rem; }
         .ui-topbar__name { display: block; }
-        .ui-shell--family .ui-topbar__account { flex: 0 1 auto; }
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 1.5rem; }
     }
     @media (min-width: 80rem) {
@@ -467,7 +469,6 @@
         .ui-sidebar { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0; align-self: start; height: 100dvh; overflow-y: auto; border-right: 1px solid var(--color-ui-divider); background: var(--color-ui-surface); padding: 1.5rem 1.25rem; }
         .ui-topbar__menu { display: none; }
         .ui-topbar { min-height: 5rem; padding-inline: 2rem; }
-        .ui-shell--family .ui-topbar__account { margin-left: auto; }
         .ui-shell__main, .ui-shell__footer, .ui-shell__notifications > section { padding-inline: 2rem; }
     }
     @media (min-width: 100rem) {
@@ -607,7 +608,6 @@
     .ui-incident-readonly { display: grid; gap: 1rem; color: var(--color-ui-neutral); line-height: 1.75; }
     .ui-incident-action-form { margin-top: 1.25rem; min-width: 0; }
     .ui-incident-action-form > fieldset { display: grid; min-width: 0; gap: 1.25rem; }
-    .ui-incident-action-form__legend { margin-bottom: 1rem; font-size: var(--text-ui-title); font-weight: 600; }
     .ui-incident-action-description { border-inline-start: 3px solid var(--color-ui-divider); padding-inline-start: 1rem; }
     .ui-incident-action-description h3 { font-size: var(--text-ui-title); font-weight: 600; }
     .ui-incident-action-description p { margin-top: .5rem; color: var(--color-ui-neutral); font-size: var(--text-ui-caption); line-height: 1.65; }
@@ -615,16 +615,11 @@
     .ui-incident-confirm { display: flex; align-items: flex-start; min-height: var(--spacing-ui-control); gap: .75rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); padding: .875rem; line-height: 1.65; }
     .ui-incident-confirm input { flex: 0 0 auto; width: 1.125rem; height: 1.125rem; margin-top: .2rem; accent-color: var(--color-ui-neutral); }
     .ui-incident-confirm span { min-width: 0; overflow-wrap: anywhere; }
-    .ui-incident-unsaved { border-inline-start: 3px solid var(--color-ui-warning); padding-inline-start: .75rem; color: var(--color-ui-warning); font-size: var(--text-ui-caption); line-height: 1.65; }
     .ui-incident-error { min-width: 0; border: 1px solid var(--color-ui-danger); border-radius: var(--radius-ui-control); background: var(--color-ui-danger-subtle); padding: 1rem; color: var(--color-ui-danger); font-size: var(--text-ui-body); line-height: 1.65; overflow-wrap: anywhere; }
     .ui-incident-error__title { margin-bottom: .5rem; font-weight: 600; }
     .ui-incident-error:focus-visible { outline: 2px solid var(--color-ui-focus); outline-offset: 2px; }
-    .ui-incident-submit { background: var(--color-ui-text); border-color: var(--color-ui-text); color: var(--color-ui-surface); }
-    .ui-incident-submit:hover { background: var(--color-ui-neutral); color: var(--color-ui-surface); }
     .ui-incident-resident-selector { display: grid; min-width: 0; gap: 1rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-control); padding: 1rem; }
     .ui-incident-resident-selector legend { padding-inline: .25rem; font-weight: 600; }
-    .ui-incident-resident-search { display: flex; flex-wrap: wrap; align-items: end; min-width: 0; gap: .75rem; }
-    .ui-incident-resident-search > .ui-field-group { flex: 1 1 12rem; min-width: 0; }
     .ui-incident-resident-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; font-size: var(--text-ui-caption); }
     .ui-incident-time { display: block; color: var(--color-ui-text-secondary); font-size: var(--text-ui-caption); line-height: 1.65; font-variant-numeric: tabular-nums; }
     .ui-incident-filter-bar { display: flex; flex-wrap: wrap; align-items: end; min-width: 0; gap: 1rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-panel); background: var(--color-ui-surface); padding: 1rem; }
@@ -656,8 +651,6 @@
     .ui-family-page { display: grid; min-width: 0; gap: 1.5rem; }
     .ui-family-page > *, .ui-family-page section, .ui-family-page form, .ui-family-page fieldset { min-width: 0; }
     .ui-family-header h1 { margin: 0; font-size: var(--text-ui-page-mobile); line-height: var(--text-ui-page-mobile--line-height); font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; text-wrap: balance; }
-    .ui-family-header > p { max-width: 76ch; margin-top: .75rem; color: var(--color-ui-neutral); font-size: var(--text-ui-title); line-height: 1.75; }
-    .ui-family-header > .ui-family-link { margin-bottom: .75rem; }
     .ui-family-section { min-width: 0; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-panel); background: var(--color-ui-surface); padding: 1.25rem; }
     .ui-family-section--list { padding: 0; }
     .ui-family-section h2 { font-size: var(--text-ui-section); line-height: var(--text-ui-section--line-height); font-weight: 600; overflow-wrap: anywhere; }
@@ -679,7 +672,6 @@
     .ui-family-resident__content { flex: 1 1 24rem; min-width: 0; }
     .ui-family-resident .ui-family-resident__name { font-size: 1.125rem; line-height: 1.65; font-weight: 600; overflow-wrap: anywhere; }
     .ui-family-resident__status { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-top: .75rem; }
-    .ui-family-resident__service { margin-top: .75rem; }
     .ui-family-page .ui-status { max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.65; }
     .ui-family-muted { color: var(--color-ui-neutral); font-size: var(--text-ui-caption); line-height: 1.75; }
     .ui-family-list-note { padding: 1rem 1.25rem; border-top: 1px solid var(--color-ui-divider); color: var(--color-ui-neutral); font-size: var(--text-ui-caption); line-height: 1.75; }

@@ -24,10 +24,14 @@ class FamilyPortalRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['family_id' => ['missing'], ...($this->routeIs('keluarga.residents.index') ? [
+        return ['family_id' => ['missing'], ...($this->routeIs('keluarga.home', 'keluarga.residents.index') ? [
+            'page' => ['nullable', 'integer', 'between:1,10000'],
+        ] : []), ...($this->routeIs('keluarga.residents.index') ? [
             'search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', Rule::in(['active', 'inactive'])],
-            'page' => ['nullable', 'integer', 'between:1,10000'], 'per_page' => ['nullable', 'integer', Rule::in([15, 30, 50])],
-        ] : []), ...($this->routeIs('keluarga.cctv') ? ['resident_id' => ['nullable', 'uuid']] : [])];
+            'per_page' => ['nullable', 'integer', Rule::in([5, 10, 15, 20, 25])],
+        ] : []), ...($this->routeIs('keluarga.cctv', 'keluarga.notifications', 'keluarga.incidents', 'keluarga.gait') ? ['resident_id' => ['nullable', 'uuid']] : []),
+            ...($this->routeIs('keluarga.notifications', 'keluarga.incidents') ? ['page' => ['nullable', 'integer', 'between:1,10000']] : []),
+            ...($this->routeIs('keluarga.gait') ? ['period' => ['nullable', Rule::in(['daily', 'weekly', 'monthly'])], 'date' => ['nullable', 'date_format:Y-m-d']] : [])];
     }
 
     public function withValidator($validator): void

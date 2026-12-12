@@ -125,18 +125,30 @@ test('Detail CCTV memasang video kamera yang dipilih dan membedakan Fall dan Gai
     assert.doesNotMatch(invalid, /<video\b|sumber-lain/);
 });
 
-test('Monitoring CCTV Keluarga tidak memasang media setelah akses ditolak', async () => {
+test('Monitoring CCTV Keluarga menampilkan header, pilihan lansia dan pemutar hanya untuk akses sah', async () => {
     const resident = { id, name: 'Lansia uji', class_name: 'VIP' };
     const url = '/keluarga/monitoring/cctv';
     const camera = { kind: 'simulation_mp4', status: 'active', media_path: `/keluarga/residents/${id}/camera/${id}/media` };
-    const renderStatus = (status) => render('FamilyCctv', {
-        residents: [resident], snapshot: { resident, access: { status, reason: 'Akses ditinjau oleh server.' }, camera },
+    const renderStatus = (status, source = camera, choices = [resident]) => render('FamilyCctv', {
+        residents: choices, snapshot: { resident, access: { status, reason: 'Akses ditinjau oleh server.' }, camera: { ...source, name: 'Kamera uji', as_of: asOf } },
     }, { role: 'keluarga', url });
 
-    assert.match(await renderStatus('allowed'), /<video\b/);
+    const allowed = await renderStatus('allowed');
+    assert.match(allowed, /<video\b/);
+    assert.match(allowed, /ui-family-header.*Muat ulang data.*<\/header>/);
+    assert.match(text(allowed), /Pilih lansia Lansia uji Lihat detail lansia/);
+    assert.match(allowed, new RegExp('href="/keluarga/residents/' + id + '"'));
+    assert.match(text(allowed), /VIP Simulasi CCTV · Aktif.*Kamera uji.*WIB.*Layar penuh/);
+    const inactive = await renderStatus('allowed', { ...camera, status: 'inactive', media_path: null });
+    assert.match(text(inactive), /VIP Simulasi CCTV · Nonaktif Kamera uji Kamera nonaktif/);
+    assert.doesNotMatch(inactive, /<video\b|Layar penuh|\/camera\/[^" ]+\/media/);
+    assert.doesNotMatch(await renderStatus('allowed', { ...camera, status: 'inactive' }), /<video\b|\/camera\/[^" ]+\/media/);
     const denied = await renderStatus('payment_restricted');
     assert.doesNotMatch(denied, /<video\b|\/camera\/[^" ]+\/media/);
     assert.match(text(denied), /Akses CCTV ditolak/);
+    assert.match(denied, /href="\/keluarga\/tagihan"[^>]*>Lihat tagihan<\/a>/);
+    assert.doesNotMatch(await renderStatus('allowed', { ...camera, media_path: 'https://example.test/private.mp4' }), /<video\b|example\.test/);
+    assert.doesNotMatch(await renderStatus('allowed', camera, [{ id: 'pilihan-lain', name: 'Lansia lain' }]), /<video\b|Lihat detail lansia/);
 });
 
 test('dashboard operasional Admin memisahkan kegagalan keuangan dari angka fasilitas', async () => {
@@ -195,41 +207,34 @@ test('dashboard operasional menampilkan nominal presisi, enam bulan dan kelompok
     assert.doesNotMatch(html, /href="\/admin\/pembayaran\?status=/);
 });
 
-for (const [role, component] of [['admin', 'AdminDashboard'], ['perawat', 'CaregiverDashboard']]) {
-    test('dashboard ' + role + ' memprioritaskan antrean dan mempertahankan props/urutan server', async () => {
-        const props = freeze(dashboard());
-        const before = JSON.stringify(props);
-        const html = await render(component, props, { role, url: role === 'admin' ? '/admin/monitoring' : '/perawat' });
-        assert.equal(JSON.stringify(props), before);
-        assert.ok(html.indexOf('Antrean insiden terbuka</button>') < html.indexOf('Aktivitas periode terpilih</h2>'));
-        assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Antrean insiden terbuka<\/button>/);
-        assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>Aktivitas terbaru \(maks\. 30\)<\/button>/);
-        assert.ok(html.indexOf('Pending urutan pertama') < html.indexOf('Pending urutan kedua'));
-        assert.match(html, /href="\/monitoring\/open-incidents\?status=pending"/);
-        assert.match(html, /href="\/monitoring\/open-incidents\?status=acknowledged"/);
-        assert.match(html, /Menunggu tindak lanjut<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>23<\/strong>/);
-        assert.match(html, /Diakui · belum selesai<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>19<\/strong>/);
-        assert.match(html, /Deteksi fall \(7 hari terakhir\)<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>17<\/strong>/);
-        assert.match(html, /aria-label="Halaman antrean insiden terbuka"/);
-        assert.match(html, /aria-label="Halaman aktivitas terbaru"/);
-        assert.match(html, /href="\/monitoring\/records\?range=7d"/);
-        assert.match(html, /href="\/monitoring\/incidents\/12345678/);
-        assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
-        assert.match(html, /ui-admin-page-banner__inner/);
-        assert.doesNotMatch(html, /kondisi aman|kondisi stabil|kamera online|sistem sinkron/i);
-        const buttons = [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/g)].map((match) => text(match[1]));
-        assert.ok(buttons.every((label) => !/acknowledge|verifikasi|resolve|selesaikan|darurat/i.test(label)));
-        if (role === 'admin') {
-            assert.match(html, /Pengawasan Admin · baca saja/);
-            assert.ok(html.indexOf('Aktivitas periode terpilih</h2>') < html.indexOf('>Kamera</h2>'));
-            assert.match(html, /href="\/admin\/cameras"[^>]*>Kelola kamera/);
-            assert.match(html, /Keaktifan administrasi tidak menunjukkan konektivitas kamera/);
-        } else {
-            assert.match(html, /Penanganan oleh Perawat melalui detail insiden/);
-            assert.doesNotMatch(html, />Kamera<\/h2>|Aktif administrasi|Kelola kamera/);
-        }
-    });
-}
+test('dashboard Admin memprioritaskan antrean dan mempertahankan props/urutan server', async () => {
+    const props = freeze(dashboard());
+    const before = JSON.stringify(props);
+    const html = await render('AdminDashboard', props, { role: 'admin', url: '/admin/monitoring' });
+    assert.equal(JSON.stringify(props), before);
+    assert.ok(html.indexOf('Antrean insiden terbuka</button>') < html.indexOf('Aktivitas periode terpilih</h2>'));
+    assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Antrean insiden terbuka<\/button>/);
+    assert.match(html, /role="tab"[^>]*aria-selected="false"[^>]*>Aktivitas terbaru \(maks\. 30\)<\/button>/);
+    assert.ok(html.indexOf('Pending urutan pertama') < html.indexOf('Pending urutan kedua'));
+    assert.match(html, /href="\/monitoring\/open-incidents\?status=pending"/);
+    assert.match(html, /href="\/monitoring\/open-incidents\?status=acknowledged"/);
+    assert.match(html, /Menunggu tindak lanjut<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>23<\/strong>/);
+    assert.match(html, /Diakui · belum selesai<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>19<\/strong>/);
+    assert.match(html, /Deteksi fall \(7 hari terakhir\)<span class="ui-safety-overview__icon".*?<\/dt><dd><strong>17<\/strong>/);
+    assert.match(html, /aria-label="Halaman antrean insiden terbuka"/);
+    assert.match(html, /aria-label="Halaman aktivitas terbaru"/);
+    assert.match(html, /href="\/monitoring\/records\?range=7d"/);
+    assert.match(html, /href="\/monitoring\/incidents\/12345678/);
+    assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, 1);
+    assert.match(html, /ui-admin-page-banner__inner/);
+    assert.doesNotMatch(html, /kondisi aman|kondisi stabil|kamera online|sistem sinkron/i);
+    const buttons = [...html.matchAll(/<button\b[^>]*>(.*?)<\/button>/g)].map((match) => text(match[1]));
+    assert.ok(buttons.every((label) => !/acknowledge|verifikasi|resolve|selesaikan|darurat/i.test(label)));
+    assert.match(html, /Pengawasan Admin · baca saja/);
+    assert.ok(html.indexOf('Aktivitas periode terpilih</h2>') < html.indexOf('>Kamera</h2>'));
+    assert.match(html, /href="\/admin\/cameras"[^>]*>Kelola kamera/);
+    assert.match(html, /Keaktifan administrasi tidak menunjukkan konektivitas kamera/);
+});
 
 for (const [role, component] of [['admin', 'AdminDashboard'], ['perawat', 'CaregiverDashboard']]) {
     test('dashboard ' + role + ' memakai halaman CCTV terpisah untuk tayangan', async () => {
@@ -241,9 +246,44 @@ for (const [role, component] of [['admin', 'AdminDashboard'], ['perawat', 'Careg
 
 test('dashboard tanpa insiden pending menjelaskan antrean kosong dan masih memberi akses ke insiden diakui', async () => {
     const html = await render('CaregiverDashboard', { ...dashboard(), pending_preview: [], open_incidents: { pending: 0, acknowledged: 19 } }, { role: 'perawat', url: '/perawat' });
-    assert.match(html, /Tidak ada insiden pending tercatat/);
+    assert.match(html, /Tidak ada insiden yang belum diakui/);
+    const pagination = html.match(/<nav aria-label="Halaman antrean prioritas"[^>]*>(.*?)<\/nav>/)?.[1] ?? '';
+    assert.match(text(pagination), /0 data · Halaman 1 dari 1/);
+    assert.match(pagination, /<button type="button" disabled="">Sebelumnya<\/button>/);
+    assert.match(pagination, /<button type="button" disabled="">Berikutnya<\/button>/);
     assert.match(html, /href="\/monitoring\/open-incidents\?status=acknowledged"/);
     assert.doesNotMatch(html, /Kamera dan kamar|<video\b|>Start<\/button>|href="\/admin\/cameras/);
+});
+
+test('antrean prioritas Perawat menampilkan maksimal dua insiden sesuai urutan server', async () => {
+    const snapshot = dashboard();
+    snapshot.pending_preview.push(...[3, 4, 5].map((number) => record({
+        id: `pending-${number}`, camera: { name: `Pending lanjutan ${number}` },
+    })));
+    const props = freeze(snapshot);
+    const before = JSON.stringify(props);
+    const html = await render('CaregiverDashboard', props, { role: 'perawat', url: '/perawat?range=7d' });
+    assert.equal(JSON.stringify(props), before);
+    assert.match(html, /<h1>Beranda Perawat<\/h1>/);
+    assert.match(text(html), /seluruh kelas layanan\. Status pembayaran tidak membatasi akses pemantauan petugas/);
+    assert.match(html, /ui-safety-header--with-toolbar/);
+    assert.match(html, /href="\/perawat\/monitoring\/cctv"[^>]*><svg[^>]*>.*?<\/svg>Monitoring CCTV/);
+    assert.match(html, /Muat ulang data/);
+    assert.ok(html.indexOf('Antrean prioritas</h2>') < html.indexOf('Aktivitas terbaru</h2>'));
+    assert.ok(html.indexOf('Pending urutan pertama') < html.indexOf('Pending urutan kedua'));
+    assert.doesNotMatch(html, /Pending lanjutan [345]/);
+    assert.match(html, /href="\/monitoring\/open-incidents\?status=acknowledged"/);
+    assert.match(html, /aria-label="Halaman antrean prioritas"/);
+    assert.match(text(html), /5 data · Halaman 1 dari 3/);
+    assert.match(html, /href="\/monitoring\/records\?range=7d"/);
+    assert.match(text(html), /17 Deteksi Fall 13 Observasi Gait/);
+    assert.doesNotMatch(html, /Bandingkan desain Beranda|Kelola kamera|<video\b/);
+});
+
+test('desain Beranda Perawat tidak mengubah dashboard Admin', async () => {
+    const admin = await render('AdminDashboard', dashboard(), { role: 'admin', url: '/admin/monitoring' });
+    assert.doesNotMatch(admin, /ui-safety-header--with-toolbar|Antrean prioritas/);
+    assert.match(admin, /Ringkasan monitoring keselamatan/);
 });
 
 test('statistik periode menampilkan tujuh nilai server tanpa digabung dengan antrean', async () => {

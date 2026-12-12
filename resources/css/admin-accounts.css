@@ -151,7 +151,9 @@
 @media (min-width: 54rem) {
     .ui-directory-list .ui-table-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; padding: 0; clip-path: inset(50%); white-space: nowrap; }
     .ui-residents-page .ui-table-scroll { border-radius: var(--radius-ui-overlay) var(--radius-ui-overlay) 0 0; }
-    .ui-account-create__grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-    .ui-account-reset__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+    :is(.ui-account-create__grid, .ui-account-reset__grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    :is(.ui-account-create__grid, .ui-account-reset__grid) > .ui-management-form { align-self: stretch; }
+    :is(.ui-account-create__aside, .ui-account-reset__aside) { grid-template-rows: minmax(min-content, 1fr) auto; }
+    :is(.ui-account-create__preview, .ui-account-reset__target) { align-content: start; }
     .ui-account-reset__fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

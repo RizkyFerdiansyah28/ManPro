@@ -20,28 +20,46 @@ class FamilyPortalReadService
     public function __construct(
         private readonly FamilyServiceEntitlement $entitlement,
         private readonly FamilyCameraMedia $cameraMedia,
+        private readonly FamilyMonitoringRead $monitoringRead,
     ) {}
 
     public function dashboard(FamilyPortalRequest $request): array
     {
-        $result = $this->read($request, null, 6, 0);
+        $page = (int) ($request->validated('page') ?? 1);
+        $perPage = 3;
+        $result = $this->read($request, null, $perPage, ($page - 1) * $perPage);
+        $last = max(1, (int) ceil($result->total / $perPage));
+        $url = fn (int $number) => route('keluarga.home', ['page' => $number], absolute: false);
 
-        return ['summary' => json_decode($result->summary, true, flags: JSON_THROW_ON_ERROR),
-            'residents' => $this->resources($result->records, $request), 'as_of' => $this->instant($result->as_of)];
+        return [
+            'summary' => json_decode($result->summary, true, flags: JSON_THROW_ON_ERROR),
+            'residents' => [
+                'data' => $this->resources($result->records, $request),
+                'total' => $result->total,
+                'current_page' => $page,
+                'last_page' => $last,
+                'prev_page_url' => $page > 1 ? $url($page - 1) : null,
+                'next_page_url' => $page < $last ? $url($page + 1) : null,
+            ],
+            'as_of' => $this->instant($result->as_of),
+        ];
     }
 
     public function index(FamilyPortalRequest $request): array
     {
         $page = (int) ($request->validated('page') ?? 1);
-        $perPage = (int) ($request->validated('per_page') ?? 15);
+        $perPage = (int) ($request->validated('per_page') ?? 5);
         $filters = ['search' => $request->validated('search') ?? '', 'status' => $request->validated('status') ?? '', 'per_page' => $perPage];
         $result = $this->read($request, null, $perPage, ($page - 1) * $perPage);
         $last = max(1, (int) ceil($result->total / $perPage));
         $url = fn ($n) => '/keluarga/residents?'.http_build_query([...$filters, 'page' => $n]);
+        $summary = json_decode($result->summary, true, flags: JSON_THROW_ON_ERROR);
 
         return ['residents' => ['data' => $this->resources($result->records, $request), 'total' => $result->total,
             'current_page' => $page, 'last_page' => $last, 'prev_page_url' => $page > 1 ? $url($page - 1) : null,
-            'next_page_url' => $page < $last ? $url($page + 1) : null], 'filters' => $filters, 'as_of' => $this->instant($result->as_of)];
+            'next_page_url' => $page < $last ? $url($page + 1) : null],
+            'summary' => ['residents' => $result->total, 'active_residents' => $summary['active_residents'], 'staying' => $summary['staying']],
+            'filters' => $filters, 'as_of' => $this->instant($result->as_of)];
     }
 
     public function show(FamilyPortalRequest $request, string $id): array
@@ -51,6 +69,47 @@ class FamilyPortalReadService
         $resident->camera = $this->cameraMetadata($resident, $resident->entitlement);
 
         return ['resident' => (new FamilyResidentResource($resident))->resolve($request), 'as_of' => $this->instant($resident->as_of)];
+    }
+
+    public function monitoring(FamilyPortalRequest $request, string $mode): array
+    {
+        Gate::forUser($request->user())->authorize('viewFamilyPortal');
+        try {
+            return DB::transaction(function () use ($request, $mode) {
+                if (DB::transactionLevel() === 1) {
+                    DB::statement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
+                }
+                $residents = $request->user()->elderlies()->orderByDesc('is_active')->orderBy('name')->orderBy('id')->get(['id', 'name']);
+                $id = $request->validated('resident_id') ?? $residents->first()?->id;
+                if ($id === null) {
+                    return ['residents' => $residents, 'selected' => null];
+                }
+                $resident = $this->residentSnapshot($request, $id);
+                $ownershipStart = FamilyMonitoringRead::ownershipStart($resident);
+                $entitlement = $this->entitlement->evaluate($request->user(), $resident, FamilyMonitoringRead::sources($resident));
+                $props = ['residents' => $residents, 'selected' => ['id' => $resident->id, 'name' => $resident->name, 'class_name' => $resident->class_name],
+                    'as_of' => $entitlement['as_of']];
+
+                if ($mode === 'gait') {
+                    $available = array_filter(FamilyMonitoringRead::GAIT_BENEFITS, fn ($key) => $entitlement['benefits'][$key]['status'] === 'allowed');
+                    $period = $request->validated('period') ?? (array_key_first($available) ?? 'monthly');
+                    [$start, $end, $date, $today] = FamilyMonitoringRead::gaitWindow($resident->as_of, $request->validated('date'), $period);
+                    $access = $entitlement['benefits'][FamilyMonitoringRead::GAIT_BENEFITS[$period]];
+
+                    return [...$props, 'access' => $access, 'period' => $period, 'date' => $date, 'today' => $today,
+                        'from' => $start->toDateString(), 'until' => $end->subDay()->toDateString(),
+                        'counts' => $access['status'] === 'allowed' && $ownershipStart !== null
+                            ? $this->monitoringRead->gait($resident, $ownershipStart, $start, $end) : []];
+                }
+
+                $access = $entitlement['benefits'][FamilyMonitoringRead::INCIDENT_BENEFITS[$mode]];
+
+                return [...$props, 'access' => $access, 'records' => $access['status'] === 'allowed' && $ownershipStart !== null
+                    ? $this->monitoringRead->incidents($resident, $ownershipStart, $mode, (int) ($request->validated('page') ?? 1), $request->getPathInfo()) : null];
+            });
+        } catch (QueryException) {
+            throw new HttpException(503, 'Informasi pemantauan keluarga belum dapat dimuat. Silakan coba kembali.');
+        }
     }
 
     public function cameraInformation(FamilyPortalRequest $request, string $id): array
@@ -84,7 +143,7 @@ class FamilyPortalReadService
     public function cameraMedia(FamilyPortalRequest $request, string $id, string $camera): Response
     {
         $resident = $this->residentSnapshot($request, $id);
-        abort_unless($resident->camera_id === $camera, 404);
+        abort_unless($resident->camera_id === $camera && $resident->camera_is_active, 404);
         [, $media] = $this->cameraEntitlement($request, $resident, keepMedia: true);
         abort_unless($media !== null, 403);
 
@@ -103,8 +162,14 @@ class FamilyPortalReadService
     private function cameraEntitlement(FamilyPortalRequest $request, object $resident, bool $keepMedia = false): array
     {
         // Evaluate domain eligibility first. Only then inspect the server-side source.
-        $entitlement = $this->entitlement->evaluate($request->user(), $resident, ['family_live_cctv' => true]);
+        $sources = FamilyMonitoringRead::sources($resident);
+        $entitlement = $this->entitlement->evaluate($request->user(), $resident, [...$sources, 'family_live_cctv' => true]);
         if ($entitlement['benefits']['family_live_cctv']['status'] !== 'allowed') {
+            return [$entitlement, null];
+        }
+        if (! $resident->camera_is_active) {
+            $entitlement['benefits']['family_live_cctv']['reason'] = 'Kamera dinonaktifkan oleh Admin.';
+
             return [$entitlement, null];
         }
         $camera = (new Camera)->setRawAttributes([
@@ -113,7 +178,7 @@ class FamilyPortalReadService
         ]);
         $media = $this->cameraMedia->open($camera);
         if ($media === null) {
-            return [$this->entitlement->evaluate($request->user(), $resident), null];
+            return [$this->entitlement->evaluate($request->user(), $resident, $sources), null];
         }
         if (! $keepMedia) {
             fclose($media['stream']);
@@ -133,10 +198,11 @@ class FamilyPortalReadService
             'kind' => 'simulation_mp4',
             'name' => $resident->camera_name,
             'room' => ['code' => $resident->room_code, 'name' => $resident->room_name],
-            'status' => 'active',
+            'status' => $resident->camera_is_active ? 'active' : 'inactive',
             'as_of' => $entitlement['as_of'],
-            'started_at' => $resident->camera_started_at === null ? null : $this->instant($resident->camera_started_at),
-            'media_path' => route('keluarga.residents.camera.media', ['elderly' => $resident->id, 'camera' => $resident->camera_id], absolute: false),
+            'started_at' => $resident->camera_is_active && $resident->camera_started_at !== null ? $this->instant($resident->camera_started_at) : null,
+            'media_path' => $resident->camera_is_active
+                ? route('keluarga.residents.camera.media', ['elderly' => $resident->id, 'camera' => $resident->camera_id], absolute: false) : null,
         ];
     }
 
@@ -193,7 +259,7 @@ class FamilyPortalReadService
             $withBilling => $this->detailProjection(),
             default => $this->unavailableBillingProjection(),
         };
-        $cameraJoin = $id !== null && $withBilling ? 'LEFT JOIN public.cameras fc ON fc.room_id=r.id AND fc.is_active AND fc.archived_at IS NULL' : '';
+        $cameraJoin = $id !== null && $withBilling ? 'LEFT JOIN public.cameras fc ON fc.room_id=r.id AND fc.archived_at IS NULL' : '';
         $sql = "WITH clock AS MATERIALIZED (SELECT statement_timestamp() AS as_of),
             canonical AS (SELECT * FROM jsonb_to_recordset(?::jsonb) AS d(code text,$shape)),
             eligible AS MATERIALIZED (SELECT id FROM users WHERE id=? AND role='keluarga' AND is_active),
@@ -298,8 +364,9 @@ class FamilyPortalReadService
         }
 
         return "$package sc.is_active AS class_is_active, r.is_active AS room_is_active,
-            fc.id IS NOT NULL AS has_active_camera, fc.id AS camera_id, fc.name AS camera_name, fc.source_type AS camera_source_type,
-            CASE WHEN fc.source_type='uploaded_video' THEN fc.source_reference END AS camera_source_reference,
+            fc.id IS NOT NULL AS has_camera, COALESCE(fc.is_active,false) AS camera_is_active,
+            fc.id AS camera_id, fc.name AS camera_name, fc.source_type AS camera_source_type,
+            CASE WHEN fc.is_active AND fc.source_type='uploaded_video' THEN fc.source_reference END AS camera_source_reference,
             (SELECT cp.opened_at FROM public.camera_operating_periods cp WHERE cp.camera_id=fc.id
                 AND cp.room_id=r.id AND cp.source_type='uploaded_video' AND cp.closed_at IS NULL
                 AND cp.opened_at<=clock.as_of ORDER BY cp.opened_at DESC LIMIT 1) AS camera_started_at,
@@ -316,7 +383,7 @@ class FamilyPortalReadService
 
     private function unavailableBillingProjection(): string
     {
-        return "sc.is_active AS class_is_active, r.is_active AS room_is_active, false AS has_active_camera,
+        return "sc.is_active AS class_is_active, r.is_active AS room_is_active, false AS has_camera, false AS camera_is_active,
             NULL AS camera_id,
             true AS billing_unavailable, '{\"known\":false,\"current\":[]}'::jsonb AS entitlement_ownership,
             '[]'::jsonb AS entitlement_invoices,";

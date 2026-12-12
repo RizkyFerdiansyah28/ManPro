@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
-import formatPrice from '../../utils/formatPrice';
+import NavigationIcon from '../navigation/NavigationIcon';
 import { simulationQrImage, simulationReferences } from '../../utils/payments/simulation';
-import { Fact } from '../Billing/InvoiceParts';
 
 export default function SimulatedPaymentMethods({ invoice }) {
     const id = useId();
@@ -9,31 +8,31 @@ export default function SimulatedPaymentMethods({ invoice }) {
     const reference = simulationReferences(invoice);
     if (!reference) return null;
 
-    return <section className="ui-management-panel space-y-4" aria-labelledby={id + '-title'}>
-        <h2 id={id + '-title'} className="ui-management-section-title">Metode pembayaran simulasi</h2>
-        <p>Pilih metode untuk latihan. Tidak ada tagihan yang dibayar dengan memindai QR atau menyalin kode VA ini.</p>
-        <dl className="ui-management-facts">
-            <Fact label="Referensi tagihan"><span className="break-all">{invoice.number}</span></Fact>
-            <Fact label="Nominal simulasi">{formatPrice(invoice.amount)}</Fact>
-        </dl>
-        <fieldset className="space-y-2">
-            <legend className="ui-field-label">Pilihan metode</legend>
+    return <section className="ui-management-panel ui-family-payment__methods" aria-labelledby={id + '-title'}>
+        <div className="ui-family-payment__panel-heading">
+            <h2 id={id + '-title'} className="ui-management-section-title">Metode pembayaran simulasi</h2>
+            <p>Pilih metode untuk latihan. Tidak ada tagihan yang dibayar dengan memindai QR atau menyalin kode VA ini.</p>
+        </div>
+        <fieldset className="ui-family-payment__choices">
+            <legend className="sr-only">Pilihan metode</legend>
             <label className="ui-management-choice"><input type="radio" className="ui-management-choice-control" name={id}
                 checked={method === 'qr'} onChange={() => setMethod('qr')} /> <span>QR pembayaran simulasi</span></label>
             <label className="ui-management-choice"><input type="radio" className="ui-management-choice-control" name={id}
                 checked={method === 'va'} onChange={() => setMethod('va')} /> <span>Virtual Account simulasi</span></label>
         </fieldset>
-        {method === 'qr' ? <div className="space-y-2">
-            <img src={simulationQrImage(reference.qr)} alt="QR yang berisi teks referensi simulasi tagihan" className="block h-40 w-40 max-w-full" />
-            <p>Pindai dengan pembaca QR biasa untuk melihat referensi demo.</p>
-            <code className="break-all">{reference.qr}</code>
-        </div> : <div className="space-y-2">
+        {method === 'qr' ? <div className="ui-family-payment__reference ui-family-payment__reference--qr">
+            <img src={simulationQrImage(reference.qr)} alt="QR yang berisi teks referensi simulasi tagihan" />
+            <div>
+                <p>Pindai dengan pembaca QR biasa untuk melihat referensi demo.</p>
+                <code>{reference.qr}</code>
+            </div>
+        </div> : <div className="ui-family-payment__reference">
             <p>Salin identifier berikut untuk simulasi pencatatan. Kode ini hanya berlaku sebagai referensi demo SILANSIA.</p>
-            <code className="break-all">{reference.va}</code>
+            <code>{reference.va}</code>
         </div>}
-        {invoice.simulation_proof_png && <div className="space-y-2">
-            <p>Untuk demo, unduh PNG sampel yang dikenali scanner akademik. Pilih berkas tersebut di formulir bukti dan kirim untuk diperiksa Admin.</p>
-            <a href={`data:image/png;base64,${invoice.simulation_proof_png}`} download="silansia-bukti-simulasi.png" className="ui-management-link">Unduh bukti simulasi (PNG)</a>
+        {invoice.simulation_proof_png && <div className="ui-family-payment__download">
+            <p>Unduh sampel PNG untuk scanner akademik.</p>
+            <a href={`data:image/png;base64,${invoice.simulation_proof_png}`} download="silansia-bukti-simulasi.png" className="ui-button ui-button--secondary" aria-label="Unduh bukti simulasi (PNG)"><NavigationIcon name="download" /> Unduh PNG</a>
         </div>}
     </section>;
 }

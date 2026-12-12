@@ -13,7 +13,7 @@ const id = '12345678-1234-4234-8234-123456789abc';
 const expected = {
     admin: ['/admin', '/admin/monitoring', '/admin/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
     perawat: ['/perawat', '/perawat/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
-    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/tagihan'],
+    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/insiden', '/keluarga/laporan-gait', '/keluarga/notifikasi', '/keluarga/tagihan'],
 };
 const userFor = (role) => ({ id, role, home_url: '/' + role, name: 'Akun uji dengan nama sangat panjang '.repeat(6) });
 let vite;
@@ -31,6 +31,15 @@ before(async () => {
 });
 after(async () => { await vite?.close(); });
 const render = (name, props) => renderToStaticMarkup(React.createElement(components[name], props));
+test('sidebar Keluarga mengelompokkan menu sesuai kegiatan', () => {
+    const groups = navigationForRole('keluarga');
+    assert.deepEqual(groups.map(({ label, items }) => [label, items.map(item => item.label)]), [
+        ['Utama', ['Beranda', 'Lansia keluarga']],
+        ['Pemantauan', ['Monitoring CCTV', 'Riwayat insiden', 'Laporan Gait']],
+        ['Notifikasi', ['Notifikasi darurat']],
+        ['Billing', ['Tagihan']],
+    ]);
+});
 async function shell(role, url, layout = {}) {
     const Page = () => React.createElement(components.AppLayout, layout, React.createElement('h1', null, 'Konten halaman existing'));
     return (await createInertiaApp({
@@ -48,7 +57,7 @@ for (const role of Object.keys(expected)) {
         assert.equal((html.match(/aria-current="page"/g) ?? []).length, 1);
         const activeLink = [...html.matchAll(/<a\b[^>]*>/g)].find((match) => match[0].includes('aria-current="page"'))[0];
         assert.ok(activeLink.includes('href="' + expected[role][1] + '"'));
-        assert.equal((html.match(/ui-navigation__icon/g) ?? []).length, role === 'keluarga' ? 0 : expected[role].length);
+        assert.equal((html.match(/ui-navigation__icon/g) ?? []).length, expected[role].length);
     });
 
     test('shell mempertahankan children, flash, logout, dan jumlah Bell ' + role, async () => {
@@ -61,11 +70,13 @@ for (const role of Object.keys(expected)) {
         assert.equal((html.match(/>Keluar<\/button>/g) ?? []).length, 1);
         assert.equal((html.match(/<dialog/g) ?? []).length, 1);
         assert.doesNotMatch(html, /<dialog[^>]*\sopen(?:=|>)/);
-        if (role === 'keluarga') assert.doesNotMatch(html, /href="\/(?:admin|perawat|monitoring|notifications)/);
-        else {
-            assert.match(html, /ui-sidebar--staff/);
+        assert.match(html, /ui-sidebar--staff/);
+        assert.match(html, /aria-label="Ringkaskan sidebar"/);
+        if (role === 'keluarga') {
+            assert.match(html, /ui-shell__header--staff[^>]*>.*ui-topbar__portal">Portal Keluarga/);
+            assert.doesNotMatch(html, /href="\/(?:admin|perawat|monitoring|notifications)|ui-shell__notifications/);
+        } else {
             assert.match(html, /ui-shell__header--staff[^>]*>.*ui-topbar.*ui-notification-compact/);
-            assert.match(html, /aria-label="Ringkaskan sidebar"/);
             assert.match(html, /href="\/monitoring\/open-incidents\?status=pending"/);
             assert.match(html, /Pembaruan 15 detik/);
         }
@@ -88,7 +99,7 @@ const childRoutes = [
     ['/admin/service-classes', id], ['/admin/service-classes', id + '/edit'],
     ['/admin/rooms', 'create'], ['/admin/rooms', id], ['/admin/rooms', id + '/edit'],
     ['/admin/cameras', 'create'], ['/admin/cameras', id], ['/admin/cameras', id + '/edit'],
-    ['/monitoring/incidents', id], ['/keluarga/residents', id],
+    ['/monitoring/incidents', id], ['/keluarga/residents', id], ['/keluarga/tagihan', id],
 ];
 for (const [parent, suffix] of childRoutes) {
     test('halaman turunan mengaktifkan satu menu induk: ' + parent + '/' + suffix, () => {
@@ -180,6 +191,7 @@ test('drawer mempunyai nama, tombol tutup dan menu sesuai role ketika dibuka', (
     assert.match(html, /aria-labelledby="drawer-fixture-title"/);
     assert.match(html, /id="drawer-fixture-title">Menu navigasi/);
     assert.match(html, /data-drawer-close="true"/);
+    assert.match(html, /ui-drawer--staff/);
     assert.doesNotMatch(html, /href="\/(?:admin|perawat|monitoring|notifications)/);
 });
 

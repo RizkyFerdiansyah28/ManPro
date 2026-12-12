@@ -83,7 +83,7 @@ class FamilyPortalConsistencyTest extends FamilyPortalFeatureTestCase
         $this->assertSame(200, $result['status']);
         $props = $result['page']['props'];
         $records = match ($page) {
-            'dashboard' => $props['residents'], 'index' => $props['residents']['data'], default => [$props['resident']]
+            'dashboard', 'index' => $props['residents']['data'], default => [$props['resident']]
         };
         $row = collect($records)->firstWhere('id', $e->id);
         $this->assertNotNull($row);

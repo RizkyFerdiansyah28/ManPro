@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { asOf, auth, notificationSummary, previewMediaPaths, previewPage } from './monitoringPreviewData.mjs';
+import { asOf, auth, notificationSummary, previewIncidentCandidates, previewMediaPaths, previewPage } from './monitoringPreviewData.mjs';
 import { adminCameraMediaPaths, managementPreview, residentOperations, residents, roomSummary } from './managementPreviewData.mjs';
 import { billingPreview, packageFor, previewFinance } from './billingPreviewData.mjs';
+import { familyAuth, familyMediaPaths, familyPreview } from './familyPreviewData.mjs';
 
 const origin = 'http://127.0.0.1:4177';
+const previewRoleCookie = 'silansia_preview_role_4177';
 const build = new URL('../../public/build/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('manifest.json', build), 'utf8'));
 const files = Object.values(manifest).map(({ file }) => file).filter((file) => /^assets\/[\w.-]+$/.test(file));
@@ -39,9 +41,12 @@ function serveMedia(req, res) {
 
 function html(page) {
     const data = JSON.stringify(page).replaceAll('<', '\\u003c');
+    const previews = [['admin', 'Admin'], ['perawat', 'Perawat'], ['keluarga', 'Keluarga']];
+    const switchPreview = previews.filter(([role]) => role !== page.props.auth.user.role)
+        .map(([role, label]) => `<a href="/${role}">${label}</a>`).join(' · ');
     return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
         ${cssFiles.map((file) => `<link rel="stylesheet" href="/build/${file}">`).join('')}
-        </head><body><div style="padding:.35rem 1rem;background:#405b53;color:white;font:600 .75rem system-ui;text-align:center">Pratinjau SILANSIA · Data sintetis</div>
+        </head><body><div style="padding:.35rem 1rem;background:#405b53;color:white;font:600 .75rem system-ui;text-align:center">Pratinjau SILANSIA · Data sintetis · ${switchPreview}</div>
         <script data-page="app" type="application/json">${data}</script><div id="app"></div>
         <script type="module" src="/build/${version}"></script></body></html>`;
 }
@@ -56,21 +61,33 @@ const server = createServer(async (req, res) => {
     try {
         const { pathname, searchParams } = new URL(req.url, origin);
         if (pathname === '/') return send(req, res, 302, 'text/plain', '', { Location: '/admin' });
-        if (pathname === '/notifications/summary') return send(req, res, 200, 'application/json', JSON.stringify(notificationSummary));
-        if (previewMediaPaths.has(pathname) || adminCameraMediaPaths.has(pathname)) return serveMedia(req, res);
+        const entryRole = /^\/(admin|perawat|keluarga)(?:\/|$)/u.exec(pathname)?.[1];
+        const savedRole = (req.headers.cookie ?? '').split(';').map((cookie) => cookie.trim())
+            .find((cookie) => cookie.startsWith(`${previewRoleCookie}=`))?.slice(previewRoleCookie.length + 1);
+        const role = entryRole ?? (['admin', 'perawat', 'keluarga'].includes(savedRole) ? savedRole : 'admin');
+        if (role !== 'keluarga' && pathname === '/notifications/summary') return send(req, res, 200, 'application/json', JSON.stringify(notificationSummary));
+        if (role === 'perawat') {
+            const candidates = previewIncidentCandidates(pathname, searchParams);
+            if (candidates) return send(req, res, 200, 'application/json', JSON.stringify(candidates));
+        }
+        const mediaAllowed = role === 'keluarga' ? familyMediaPaths.has(pathname)
+            : previewMediaPaths.has(pathname) || adminCameraMediaPaths.has(pathname);
+        if (mediaAllowed) return serveMedia(req, res);
         if (assets.has(pathname)) {
             const type = mediaTypes[extname(pathname)];
             if (type) return send(req, res, 200, type, await readFile(new URL(pathname.slice('/build/'.length), build)));
         }
 
-        const admin = managementPreview(pathname, searchParams, packageFor) ?? billingPreview(pathname, searchParams);
-        if (admin?.json) return send(req, res, 200, 'application/json', JSON.stringify(admin.json));
-        if (admin?.png) return send(req, res, 200, 'image/png', admin.png);
-        const page = admin ? {
-            component: admin.component, props: { auth, flash: {}, errors: {}, as_of: asOf, ...admin.props },
+        const preview = role === 'keluarga' ? familyPreview(pathname, searchParams)
+            : role === 'admin' ? managementPreview(pathname, searchParams, packageFor) ?? billingPreview(pathname, searchParams) : null;
+        if (preview?.json) return send(req, res, 200, 'application/json', JSON.stringify(preview.json));
+        if (preview?.png) return send(req, res, 200, 'image/png', preview.png);
+        const page = preview ? {
+            component: preview.component, props: { auth: role === 'keluarga' ? familyAuth : auth, flash: {}, errors: {}, as_of: asOf, ...preview.props },
             version, url: pathname + (searchParams.size ? '?' + searchParams : ''),
-        } : previewPage(pathname, searchParams, version);
-        if (!page) return send(req, res, 404, 'text/plain; charset=utf-8', 'Halaman ini di luar cakupan pratinjau Admin.');
+        } : role === 'keluarga' ? null : previewPage(pathname, searchParams, version, role);
+        if (!page) return send(req, res, 404, 'text/plain; charset=utf-8', 'Halaman ini di luar cakupan pratinjau SILANSIA.');
+        if (entryRole) res.setHeader('Set-Cookie', `${previewRoleCookie}=${role}; Path=/; HttpOnly; SameSite=Strict`);
         if (pathname === '/admin') {
             const active = residents.filter(({ is_active }) => is_active);
             const noEnrollment = active.filter((resident) => !residentOperations(resident).enrollment).length;
@@ -91,4 +108,4 @@ const server = createServer(async (req, res) => {
     }
 });
 
-server.listen(4177, '127.0.0.1', () => console.log(`Pratinjau Admin sintetis · ${origin}/admin`));
+server.listen(4177, '127.0.0.1', () => console.log(`Pratinjau sintetis · ${origin}/admin · ${origin}/perawat · ${origin}/keluarga`));

@@ -237,6 +237,14 @@
 }
 .ui-billing-issue-mode legend { margin-bottom: .375rem; }
 .ui-billing-issue-mode .ui-management-choice { flex: 1 1 9rem; }
+.ui-billing-resident-options {
+    display: grid;
+    gap: .5rem;
+    max-block-size: 20rem;
+    overflow-y: auto;
+    padding: .25rem;
+    scrollbar-gutter: stable;
+}
 .ui-billing-resident-selector {
     gap: .5rem;
     padding: .75rem 0 1rem;
@@ -319,5 +327,8 @@
     .ui-billing-record__facts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @container (min-width: 44rem) {
-    .ui-billing-issue-grid { grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); }
+    .ui-billing-issue-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .ui-billing-issue-grid > .ui-billing-issue-form { align-self: stretch; }
+    .ui-billing-issue-side { grid-template-rows: minmax(min-content, 1fr) auto; }
+    .ui-billing-issue-side:has(> :only-child) { grid-template-rows: minmax(min-content, 1fr); }
 }

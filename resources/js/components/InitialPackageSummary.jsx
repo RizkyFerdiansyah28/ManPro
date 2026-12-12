@@ -39,12 +39,18 @@ export default function InitialPackageSummary({ record, serviceState, admin = fa
         </section>;
     }
 
-    return <section className="ui-family-section" aria-labelledby="initial-package-summary">
-        <h2 id="initial-package-summary">Paket awal dan tagihan pertama</h2>
-        <dl className="ui-management-facts">
-            {serviceClass}{monthlyPrice}{period}{amount}{invoiceStatus}{due}{grace}{progressStatus}
+    return <section className="ui-family-section ui-family-detail__package" aria-labelledby="initial-package-summary">
+        <div className="ui-family-section__header">
+            <h2 id="initial-package-summary">Paket awal dan tagihan pertama</h2>
+            <StatusBadge tone={tone}><span className="sr-only">Progres layanan </span>{progress}</StatusBadge>
+        </div>
+        <dl className="ui-family-facts">
+            {serviceClass}{monthlyPrice}{period}{amount}{due}{grace}
         </dl>
         {feedback}
-        <Link href={`/keluarga/tagihan/${invoice.id}`} className="ui-family-link">Buka detail tagihan pertama</Link>
+        <div className="ui-family-detail__package-actions">
+            <Link href={`/keluarga/tagihan/${invoice.id}`} className="ui-family-link">Buka detail tagihan pertama <span aria-hidden="true">→</span></Link>
+            <Link href="/keluarga/tagihan" className="ui-button ui-button--secondary">Lihat tagihan</Link>
+        </div>
     </section>;
 }

@@ -179,7 +179,7 @@ test('pratinjau menampilkan paket, tarif server, tipe kamar, manfaat, dan tangga
     assert.match(text(html), /VIP fixture.*Tarif bulanan Rp 1\.234\.567,89.*Tipe kamar: Kamar privat.*26 Nov 2026/);
     assert.match(html, /role="tablist"[^>]*aria-label="Informasi paket awal"/);
     assert.match(html, /role="tab"[^>]*aria-selected="true"[^>]*>Manfaat kelas \(8\)/);
-    assert.match(text(html), /CCTV live untuk keluarga/);
+    assert.match(text(html), /CCTV keluarga \(simulasi\)/);
     assert.match(html, /type="date" min="2026-11-24"/);
     assert.match(text(html), /Paket belum disimpan untuk Keluarga/);
     assert.doesNotMatch(html.slice(html.indexOf('class="ui-management-page"')), /Bayar sekarang|Simpan paket|\/checkout|\/billing\/invoices|name="monthly_price"|name="room_id"/);
@@ -314,7 +314,8 @@ for (const [code, yes, no] of [['vip', 8, 0], ['class_2', 5, 3], ['class_3', 4, 
         assert.equal((html.match(/>Ya<\/span>/g) ?? []).length, yes);
         assert.equal((html.match(/>Tidak<\/span>/g) ?? []).length, no);
         assert.match(text(html), /Rp 1\.234\.567,89/);
-        assert.match(text(html), /belum dijalankan oleh halaman ini/);
+        assert.match(text(html), /simulasi CCTV untuk lansia VIP yang memenuhi syarat/);
+        assert.match(text(html), /insiden setelah identitas terverifikasi, laporan Gait dari observasi yang dapat diatribusikan/);
         assert.match(text(html), /terlepas dari status pembayaran/);
         assert.equal(inputs(html).length, 0);
     });

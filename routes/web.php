@@ -16,6 +16,7 @@ use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\Family\CameraController as FamilyCameraController;
 use App\Http\Controllers\Family\DashboardController as FamilyDashboardController;
 use App\Http\Controllers\Family\ResidentController as FamilyResidentController;
+use App\Http\Controllers\Family\MonitoringController as FamilyMonitoringController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Monitoring\CameraSimulationController;
 use App\Http\Controllers\Monitoring\CctvController;
@@ -136,6 +137,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/perawat/monitoring/cctv/{camera}', [CctvController::class, 'show'])->middleware(['role:perawat', 'can:viewMonitoring'])->whereUuid('camera')->name('perawat.cctv.show');
     Route::get('/keluarga', FamilyDashboardController::class)->middleware('role:keluarga')->name('keluarga.home');
     Route::get('/keluarga/monitoring/cctv', [FamilyCameraController::class, 'index'])->middleware('role:keluarga')->name('keluarga.cctv');
+    Route::prefix('keluarga')->name('keluarga.')->middleware('role:keluarga')->group(function () {
+        Route::get('/notifikasi', [FamilyMonitoringController::class, 'notifications'])->name('notifications');
+        Route::get('/insiden', [FamilyMonitoringController::class, 'incidents'])->name('incidents');
+        Route::get('/laporan-gait', [FamilyMonitoringController::class, 'gait'])->name('gait');
+    });
     Route::prefix('keluarga/residents')->name('keluarga.residents.')->middleware('role:keluarga')->group(function () {
         Route::get('/', [FamilyResidentController::class, 'index'])->name('index');
         Route::get('/{elderly}', [FamilyResidentController::class, 'show'])->name('show');

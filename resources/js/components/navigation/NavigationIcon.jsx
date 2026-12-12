@@ -29,6 +29,7 @@ const paths = {
     filter: 'M4 7h16M4 12h16M4 17h16M9 5v4m6 1v4m-5 1v4',
     clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-10-5v5l3 2',
     save: 'M4 4h13l3 3v13H4V4Zm4 0v5h8V4M8 20v-7h8v7',
+    download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
     lock: 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3',
 };
 

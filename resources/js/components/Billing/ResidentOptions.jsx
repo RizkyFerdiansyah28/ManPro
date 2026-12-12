@@ -36,10 +36,10 @@ export default function ResidentOptions({ api, value, onChange, disabled }) {
         {loading && <p className="ui-field-hint" role="status">Memuat pilihan lansia…</p>}
         {error && <p className="ui-field-error" role="alert">{error}</p>}
         {!loading && !error && result?.data.length === 0 && <p className="ui-field-hint">Tidak ada lansia yang sesuai.</p>}
-        {result?.data.map((resident) => <label key={resident.id} className="ui-management-choice">
+        {result?.data.length > 0 && <div className="ui-billing-resident-options">{result.data.map((resident) => <label key={resident.id} className="ui-management-choice">
             <input type="radio" name="invoice-resident" className="ui-management-choice-control" checked={value === resident.id} onChange={() => onChange(resident)} />
             <span>{resident.name_current}{!resident.is_active && ' (nonaktif)'}<small>{resident.id}</small></span>
-        </label>)}
+        </label>)}</div>}
         {result && <div className="ui-billing-resident-page">
             <span>Halaman {result.current_page} dari {result.last_page}</span>
             <nav aria-label="Halaman pilihan lansia">

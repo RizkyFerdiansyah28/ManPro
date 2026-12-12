@@ -9,7 +9,7 @@ export default function Topbar({ user, context, notifications, menuOpen, drawerI
             {knownRole && <Button ref={triggerRef} variant="secondary" className="ui-topbar__menu" aria-label="Buka menu navigasi" aria-expanded={menuOpen} aria-controls={drawerId} aria-haspopup="dialog" onClick={onMenu}>
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" /></svg><span>Menu</span>
             </Button>}
-            {notifications || <div className="ui-topbar__context">
+            {user.role === 'keluarga' ? <p className="ui-topbar__portal">Portal Keluarga</p> : notifications || <div className="ui-topbar__context">
                 <p className="ui-topbar__eyebrow">Ruang kerja {roleLabel}</p><p className="ui-topbar__title">{context.title}</p>
             </div>}
             <div className="ui-topbar__account">

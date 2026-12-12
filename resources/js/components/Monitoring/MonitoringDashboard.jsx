@@ -9,43 +9,102 @@ import MonitoringActivityTable from './MonitoringActivityTable';
 import MonitoringSection from './MonitoringSection';
 import MonitoringContextNote from './MonitoringContextNote';
 import { MonitoringSnapshotPagination } from './MonitoringPagination';
+import OperationPagination from '../OperationPagination';
 import NavigationIcon from '../navigation/NavigationIcon';
+import IncidentStatus from '../Incidents/IncidentStatus';
+import EmptyState from '../ui/EmptyState';
 import useMonitoringPages from '../../hooks/useMonitoringPages';
+import formatMonitoringTime from '../../utils/formatMonitoringTime';
 import { monitoringRangeLabel } from '../../utils/monitoringFilters';
 
 export default function MonitoringDashboard({ filters, as_of, stats, cameras, open_incidents, recent, pending_preview, preview_limit = 30 }) {
-    const admin = usePage().props.auth.user.role === 'admin';
+    const role = usePage().props.auth.user.role;
+    const admin = role === 'admin';
+    const caregiver = role === 'perawat';
     const range = monitoringRangeLabel(filters);
-    const header = <MonitoringHeader compact title={admin ? 'Ringkasan monitoring keselamatan' : 'Monitoring keselamatan lansia'} description="Pantau rekaman kejadian dan insiden yang tersimpan untuk seluruh kelas layanan. Status pembayaran tidak membatasi monitoring petugas." asOf={as_of}>
-        <StatusBadge tone={admin ? 'warning' : 'info'}>{admin ? 'Pengawasan Admin · baca saja' : 'Penanganan oleh Perawat melalui detail insiden'}</StatusBadge>
-    </MonitoringHeader>;
+    const header = caregiver
+        ? <MonitoringHeader compact title="Beranda Perawat" description="Pantau aktivitas penghuni dan tangani insiden untuk seluruh kelas layanan. Status pembayaran tidak membatasi akses pemantauan petugas." asOf={as_of}
+            toolbar={<Link className="ui-button ui-button--secondary" href="/perawat/monitoring/cctv"><NavigationIcon name="video" />Monitoring CCTV</Link>} />
+        : <MonitoringHeader compact title={admin ? 'Ringkasan monitoring keselamatan' : 'Monitoring keselamatan lansia'}
+            description="Pantau rekaman kejadian dan insiden yang tersimpan untuk seluruh kelas layanan. Status pembayaran tidak membatasi monitoring petugas." asOf={as_of}>
+            <StatusBadge tone={admin ? 'warning' : 'info'}>{admin ? 'Pengawasan Admin · baca saja' : 'Penanganan oleh Perawat melalui detail insiden'}</StatusBadge>
+        </MonitoringHeader>;
     return (
         <AppLayout brandTheme pageHeader={header} contentClassName="ui-monitoring-page ui-safety-dashboard">
-            <Head title={'Monitoring ' + (admin ? 'Admin' : 'Perawat') + ' · Silansia'} />
-            <dl className="ui-safety-overview" aria-label="Ringkasan keselamatan">
-                <SafetyMetric label="Menunggu tindak lanjut" value={open_incidents.pending} icon="incidents" tone="warning">
-                    <Link href="/monitoring/open-incidents?status=pending" className="ui-monitoring-link">Lihat pending</Link>
-                </SafetyMetric>
-                <SafetyMetric label="Diakui · belum selesai" value={open_incidents.acknowledged} icon="clock" tone="info">
-                    <Link href="/monitoring/open-incidents?status=acknowledged" aria-label="Lihat insiden diakui di seluruh waktu" className="ui-monitoring-link">Seluruh waktu</Link>
-                </SafetyMetric>
-                <SafetyMetric label={`Deteksi fall (${range})`} value={stats.fall_detections} icon="alert" tone="danger">
-                    <span>Gait: {formatMonitoringCount(stats.gait_observations)}</span>
-                </SafetyMetric>
-                {admin && <SafetyMetric label="Kamera terdaftar" value={cameras.registered} icon="video" tone="positive">
-                    <span>{formatMonitoringCount(cameras.active)} aktif · {formatMonitoringCount(cameras.inactive)} nonaktif</span>
-                </SafetyMetric>}
-            </dl>
-            <MonitoringViews admin={admin} pending={pending_preview} recent={recent} filters={filters} limit={preview_limit} />
-            <div className={admin ? 'ui-safety-details ui-safety-details--inventory' : 'ui-safety-details'}>
-                <MonitoringSection title="Aktivitas periode terpilih" description={range + ' · Maksimal 90 hari'} className="ui-safety-period"
-                    actions={<MonitoringFilters compact filters={filters} url={admin ? '/admin/monitoring' : '/perawat'} mode="dashboard" />}>
-                    <MonitoringStats compact stats={stats} />
-                </MonitoringSection>
-                {admin && <CameraAdministration cameras={cameras} />}
-            </div>
+            <Head title={caregiver ? 'Beranda Perawat · Silansia' : 'Monitoring Admin · Silansia'} />
+            {caregiver ? <CaregiverPriorityView filters={filters} range={range} open={open_incidents} pending={pending_preview} recent={recent} stats={stats} /> : <>
+                <dl className="ui-safety-overview" aria-label="Ringkasan keselamatan">
+                    <SafetyMetric label="Menunggu tindak lanjut" value={open_incidents.pending} icon="incidents" tone="warning">
+                        <Link href="/monitoring/open-incidents?status=pending" className="ui-monitoring-link">Lihat pending</Link>
+                    </SafetyMetric>
+                    <SafetyMetric label="Diakui · belum selesai" value={open_incidents.acknowledged} icon="clock" tone="info">
+                        <Link href="/monitoring/open-incidents?status=acknowledged" aria-label="Lihat insiden diakui di seluruh waktu" className="ui-monitoring-link">Seluruh waktu</Link>
+                    </SafetyMetric>
+                    <SafetyMetric label={`Deteksi fall (${range})`} value={stats.fall_detections} icon="alert" tone="danger">
+                        <span>Gait: {formatMonitoringCount(stats.gait_observations)}</span>
+                    </SafetyMetric>
+                    {admin && <SafetyMetric label="Kamera terdaftar" value={cameras.registered} icon="video" tone="positive">
+                        <span>{formatMonitoringCount(cameras.active)} aktif · {formatMonitoringCount(cameras.inactive)} nonaktif</span>
+                    </SafetyMetric>}
+                </dl>
+                <MonitoringViews admin={admin} pending={pending_preview} recent={recent} filters={filters} limit={preview_limit} />
+                <div className={admin ? 'ui-safety-details ui-safety-details--inventory' : 'ui-safety-details'}>
+                    <MonitoringSection title="Aktivitas periode terpilih" description={range + ' · Maksimal 90 hari'} className="ui-safety-period"
+                        actions={<MonitoringFilters compact filters={filters} url={admin ? '/admin/monitoring' : '/perawat'} mode="dashboard" />}>
+                        <MonitoringStats compact stats={stats} />
+                    </MonitoringSection>
+                    {admin && <CameraAdministration cameras={cameras} />}
+                </div>
+            </>}
         </AppLayout>
     );
+}
+
+function CaregiverPriorityView({ filters, range, open, pending, recent, stats }) {
+    const { rows, page, changePage } = useMonitoringPages(pending, 2);
+    return <>
+        <div className="ui-caregiver-priority">
+            <MonitoringSection title="Antrean prioritas" icon="incidents" description="Insiden yang belum diakui, diurutkan dari kejadian tertua." className="ui-caregiver-priority__panel"
+                actions={<Link href="/monitoring/open-incidents" className="ui-button ui-button--secondary">Lihat antrean lengkap <span aria-hidden="true">→</span></Link>}>
+                {rows.length ? <ol className="ui-caregiver-priority__queue">{rows.map((record) => <li key={record.id}>
+                    <span className="ui-caregiver-priority__icon ui-caregiver-priority__icon--warning"><NavigationIcon name="alert" /></span>
+                    <div className="ui-caregiver-priority__entry">
+                        <p><strong>{record.context.state === 'tracked' ? record.context.room.name : record.camera.name}</strong>
+                            <IncidentStatus status={record.fall.status} /></p>
+                        <p>{record.context.state === 'tracked' && <>{record.camera.name} <span aria-hidden="true">·</span> </>}
+                            <time dateTime={record.occurred_at}>{formatMonitoringTime(record.occurred_at)}</time></p>
+                    </div>
+                    <Link href={record.fall.detail_url} className="ui-button ui-button--secondary">Buka detail insiden <span aria-hidden="true">→</span></Link>
+                </li>)}</ol> : <EmptyState title="Tidak ada insiden yang belum diakui." description="Insiden yang sedang ditangani tetap tersedia di antrean." />}
+                <div className="ui-monitoring-data-pagination">
+                    <OperationPagination page={page} label="antrean prioritas" onPageChange={changePage} />
+                </div>
+            </MonitoringSection>
+            <MonitoringSection title="Status antrean" description="Insiden terbuka dari seluruh waktu.">
+                <dl className="ui-caregiver-priority__status">
+                    <SafetyMetric label="Belum diakui" value={open.pending} icon="alert" tone="warning">
+                        <Link href="/monitoring/open-incidents?status=pending" className="ui-monitoring-link">Lihat antrean</Link>
+                    </SafetyMetric>
+                    <SafetyMetric label="Dalam penanganan" value={open.acknowledged} icon="clock" tone="info">
+                        <Link href="/monitoring/open-incidents?status=acknowledged" className="ui-monitoring-link">Lanjutkan penanganan</Link>
+                    </SafetyMetric>
+                </dl>
+            </MonitoringSection>
+        </div>
+        <div className="ui-safety-details ui-caregiver-priority__activity">
+            <MonitoringSection title="Aktivitas terbaru" icon="records" description={range} className="ui-monitoring-data"
+                summary={<div className="ui-caregiver-priority__activity-meta">
+                    <span><strong>{formatMonitoringCount(stats.fall_detections)}</strong> Deteksi Fall</span>
+                    <span><strong>{formatMonitoringCount(stats.gait_observations)}</strong> Observasi Gait</span>
+                </div>}
+                actions={<div className="ui-caregiver-priority__activity-actions">
+                    <MonitoringFilters compact filters={filters} url="/perawat" mode="dashboard" />
+                    <Link href={'/monitoring/records?' + new URLSearchParams(filters)} className="ui-monitoring-link">Lihat rekaman periode ini <span aria-hidden="true">→</span></Link>
+                </div>}>
+                <SnapshotTable records={recent} label="aktivitas terbaru" />
+            </MonitoringSection>
+        </div>
+    </>;
 }
 
 function SafetyMetric({ label, value, icon, tone, children }) {

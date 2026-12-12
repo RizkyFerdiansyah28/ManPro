@@ -18,12 +18,13 @@ export default function AppLayout({ children, dashboardTheme = false, brandTheme
     const admin = user.role === 'admin';
     const caregiver = user.role === 'perawat';
     const staff = admin || caregiver;
-    const hasNavigation = ['admin', 'perawat', 'keluarga'].includes(user.role);
+    const family = user.role === 'keluarga';
+    const hasNavigation = staff || family;
     const context = navigationContext(user.role, url);
     const notificationSummary = useNotificationSummary(staff ? user.id : null);
     const sidebarPreferenceKey = `silansia:${user.role}-sidebar`;
     const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-        if (!staff || typeof window === 'undefined') return false;
+        if (!hasNavigation || typeof window === 'undefined') return false;
         try {
             return window.localStorage.getItem(sidebarPreferenceKey) === 'collapsed';
         } catch {
@@ -57,7 +58,7 @@ export default function AppLayout({ children, dashboardTheme = false, brandTheme
     const capacity = admin ? sidebarStats?.capacity : undefined;
     const toggleLabel = sidebarCollapsed ? 'Lebarkan sidebar' : 'Ringkaskan sidebar';
     const notifications = staff ? <div className="ui-shell__notifications"><NotificationBell summary={notificationSummary} compact /></div> : null;
-    const showBanner = staff && Boolean(pageHeader);
+    const showBanner = hasNavigation && Boolean(pageHeader);
     const pageBody = <>{!showBanner && pageHeader}{typeof children === 'function' ? children(notificationSummary) : children}</>;
     const content = <>
         {flash?.status && <div role="status" className="ui-shell__flash">{flash.status}</div>}
@@ -65,28 +66,25 @@ export default function AppLayout({ children, dashboardTheme = false, brandTheme
     </>;
 
     return (
-        <div className={'ui-shell' + (staff ? ' ui-shell--staff' : user.role === 'keluarga' ? ' ui-shell--family' : '') + (hasNavigation ? ' ui-shell--sidebar' : '') + (brandTheme || caregiver ? ' ui-theme-silansia' : '') + (dashboardTheme ? ' ui-shell--admin-dashboard' : '') + (staff && sidebarCollapsed ? ' ui-shell--sidebar-collapsed' : '')}>
+        <div className={'ui-shell' + (hasNavigation ? ' ui-shell--staff ui-shell--sidebar' : '') + (family ? ' ui-shell--family' : '') + (brandTheme || caregiver || family ? ' ui-theme-silansia' : '') + (dashboardTheme ? ' ui-shell--admin-dashboard' : '') + (hasNavigation && sidebarCollapsed ? ' ui-shell--sidebar-collapsed' : '')}>
             <a href="#main-content" className="ui-skip-link">Langsung ke konten</a>
-            {hasNavigation && <aside id={staff ? sidebarId : undefined} className={staff ? 'ui-sidebar ui-sidebar--staff ui-theme-silansia' : 'ui-sidebar'} aria-label={staff ? 'Panel navigasi staf' : 'Panel navigasi keluarga'}>
-                {staff ? <div className="ui-sidebar__header">
+            {hasNavigation && <aside id={sidebarId} className="ui-sidebar ui-sidebar--staff ui-theme-silansia" aria-label={family ? 'Panel navigasi keluarga' : 'Panel navigasi staf'}>
+                <div className="ui-sidebar__header">
                     <div className="ui-shell__brand ui-sidebar__branding">
-                        <Brand href={user.home_url} subtitle={`${roleLabels[user.role]} Panti`} />
+                        <Brand href={user.home_url} subtitle={family ? 'Portal Keluarga' : `${roleLabels[user.role]} Panti`} />
                     </div>
                     <button type="button" className="ui-sidebar__toggle" aria-label={toggleLabel} title={toggleLabel} aria-controls={sidebarId} aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
                         <NavigationIcon name={sidebarCollapsed ? 'expand' : 'collapse'} />
                     </button>
-                </div> : <>
-                    <div className="ui-shell__brand"><Brand href={user.home_url} /></div>
-                    <p className="ui-sidebar__caption">Ruang kerja {roleLabels[user.role]}</p>
-                </>}
-                <SidebarNavigation role={user.role} activeHref={context.activeHref} collapsed={staff && sidebarCollapsed} counts={counts} />
-                {staff ? <div className="ui-sidebar__facility" title={sidebarCollapsed ? 'Silansia · Layanan panti lansia' : undefined}>
+                </div>
+                <SidebarNavigation role={user.role} activeHref={context.activeHref} collapsed={sidebarCollapsed} counts={counts} />
+                <div className="ui-sidebar__facility" title={sidebarCollapsed ? 'Silansia · Layanan panti lansia' : undefined}>
                     <span className="ui-sidebar__facility-icon"><NavigationIcon name="home" /></span>
                     <div className="ui-sidebar__facility-text"><strong>Silansia</strong><p>{Number.isSafeInteger(capacity) && capacity >= 0 ? `${capacity.toLocaleString('id-ID')} tempat tidur` : 'Layanan panti lansia'}</p></div>
-                </div> : <p className="ui-sidebar__footer">Silansia · Layanan panti lansia</p>}
+                </div>
             </aside>}
             <div className="ui-shell__body">
-                <header className={staff ? 'ui-shell__header ui-shell__header--staff ui-theme-silansia' : 'ui-shell__header'}>
+                <header className={hasNavigation ? 'ui-shell__header ui-shell__header--staff ui-theme-silansia' : 'ui-shell__header'}>
                     <Topbar user={user} context={context} notifications={notifications} menuOpen={menuOpen} drawerId={drawerId} triggerRef={triggerRef} onMenu={() => setMenuOpen(true)} onLogout={() => logout.post('/logout')} logoutProcessing={logout.processing} />
                 </header>
                 <main ref={mainRef} id="main-content" tabIndex={-1} className={`ui-shell__main${showBanner ? ' ui-shell__main--staff-banner' : ''}`}>

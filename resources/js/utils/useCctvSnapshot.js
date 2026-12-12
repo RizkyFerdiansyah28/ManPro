@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export default function useCctvSnapshot(url, initial) {
+export default function useCctvSnapshot(url, initial, { checkOnMount = false } = {}) {
     const [state, setState] = useState({ snapshot: initial, failure: null });
     const refreshSnapshot = useRef(null);
 
@@ -48,13 +48,14 @@ export default function useCctvSnapshot(url, initial) {
         const timer = window.setInterval(refresh, 15000);
         document.addEventListener('visibilitychange', onVisibilityChange);
         if (document.hidden) onVisibilityChange();
+        else if (checkOnMount) refresh();
         return () => {
             refreshSnapshot.current = null;
             cancel();
             window.clearInterval(timer);
             document.removeEventListener('visibilitychange', onVisibilityChange);
         };
-    }, [url]);
+    }, [url, checkOnMount]);
 
     return { ...state, retry: () => refreshSnapshot.current?.() };
 }

@@ -45,7 +45,7 @@ final class FamilyServiceEntitlement
                 $benefit === 'family_live_cctv' && ! $resident->room_is_active => ['unavailable', 'Kamar untuk Live CCTV sedang tidak aktif.'],
                 $paymentDependent && $billing === 'needs_review' => ['needs_review', 'Informasi tagihan atau penanggung perlu diperiksa Admin.'],
                 $paymentDependent && $billing === 'overdue' => ['payment_restricted', 'Tagihan lansia ini telah melewati masa tenggang.'],
-                $benefit === 'family_live_cctv' && ! $resident->has_active_camera => ['unavailable', 'Kamera kamar belum tersedia untuk Keluarga.'],
+                $benefit === 'family_live_cctv' && ! $resident->has_camera => ['unavailable', 'Kamera kamar belum tersedia untuk Keluarga.'],
                 ($sources[$benefit] ?? false) === 'needs_review' => ['needs_review', 'Sumber manfaat perlu diperiksa Admin.'],
                 ($sources[$benefit] ?? false) !== true => ['unavailable', 'Manfaat ini belum tersedia di portal Keluarga.'],
                 default => ['allowed', 'Manfaat tersedia untuk lansia ini.'],
