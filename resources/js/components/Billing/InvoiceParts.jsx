@@ -105,13 +105,17 @@ export function InvoiceConfirmation({ open, state, onCancel, onIssue, trigger })
         if (event.shiftKey && active === first) { event.preventDefault(); last?.focus(); }
         else if (!event.shiftKey && active === last) { event.preventDefault(); first?.focus(); }
     }
-    return <dialog ref={dialog} className="ui-invoice-dialog" aria-labelledby="invoice-confirm-title" onKeyDown={keepKeyboardFocus} onCancel={(e) => { e.preventDefault(); onCancel(); }}>
-        <h2 id="invoice-confirm-title" className="ui-management-section-title">Konfirmasi penerbitan invoice</h2>
-        <p>Terbitkan untuk UUID lansia {state.target?.elderly_id} pada bulan {state.target?.billing_month?.slice(0, 7)}?</p>
+    return <dialog ref={dialog} className="ui-confirmation-dialog ui-confirmation-dialog--details ui-invoice-dialog" data-tone="positive"
+        aria-labelledby="invoice-confirm-title" aria-describedby="invoice-confirm-description" onKeyDown={keepKeyboardFocus} onCancel={(e) => { e.preventDefault(); onCancel(); }}>
+        <header className="ui-confirmation-heading">
+            <span className="ui-confirmation-icon" aria-hidden="true"><NavigationIcon name="invoice" /></span>
+            <h2 id="invoice-confirm-title">Konfirmasi penerbitan invoice</h2>
+            <p id="invoice-confirm-description">Terbitkan untuk UUID lansia {state.target?.elderly_id} pada bulan {state.target?.billing_month?.slice(0, 7)}?</p>
+        </header>
         <p className="ui-invoice-amount">{state.preview?.calculation && formatPrice(state.preview.calculation.amount)}</p>
         <p>Tarif dan periode berasal dari snapshot server. Setelah dikirim, koneksi terputus tidak membuktikan transaksi dibatalkan.</p>
         <label className="ui-management-choice"><input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="ui-management-choice-control" /><span>Saya telah memeriksa preview dan menyetujui penerbitan.</span></label>
-        <div className="ui-management-actions"><Button variant="secondary" onClick={onCancel}>Kembali ke preview</Button><Button disabled={!accepted} onClick={() => { if (accepted) onIssue(); }}>Konfirmasi dan terbitkan</Button></div>
+        <footer className="ui-confirmation-actions"><Button variant="secondary" onClick={onCancel}>Kembali ke preview</Button><Button disabled={!accepted} onClick={() => { if (accepted) onIssue(); }}>Konfirmasi dan terbitkan</Button></footer>
     </dialog>;
 }
 export function RecoveryNotice({ state, onReconcile, onCheck }) {

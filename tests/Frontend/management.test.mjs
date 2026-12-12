@@ -217,9 +217,11 @@ test('paket dapat dikonfirmasi hanya dengan pratinjau dan intent yang diberikan 
     assert.doesNotMatch(await render('Operations/InitialPackage', { ...value, firstInvoicePreview, confirmation }), /Konfirmasi Paket/);
 });
 
-for (const [name, key, caption] of [
-    ['Accounts/Index', 'accounts', 'Daftar akun pengguna dan pengaturan akses'], ['Residents/Index', 'residents', 'Daftar lansia'],
-    ['Rooms/Index', 'rooms', 'Daftar kamar dan okupansi aktif'], ['Cameras/Index', 'cameras', 'Daftar konfigurasi kamera'],
+for (const [name, key, caption, createHref] of [
+    ['Accounts/Index', 'accounts', 'Daftar akun pengguna dan pengaturan akses', '/admin/accounts/create'],
+    ['Residents/Index', 'residents', 'Daftar lansia', '/admin/residents/create'],
+    ['Rooms/Index', 'rooms', 'Daftar kamar dan okupansi aktif', '/admin/rooms/create'],
+    ['Cameras/Index', 'cameras', 'Daftar konfigurasi kamera', '/admin/cameras/create'],
 ]) {
     test('tabel lokal, seluruh kolom, dan pagination server dipertahankan: ' + name, async () => {
         const value = props(name);
@@ -233,11 +235,19 @@ for (const [name, key, caption] of [
         assert.ok(html.includes(next.replaceAll('&', '&amp;')));
         assert.match(text(html), /41 .*Halaman 2 dari 3/);
     });
-    test('kosong tidak mengarang data atau aksi: ' + name, async () => {
+    test('tampilan kosong mempertahankan kolom, pagination, dan aksi pembuatan resmi: ' + name, async () => {
         const html = await render(name, { ...props(name), [key]: page() });
+        assert.ok(html.includes('<caption class="sr-only">' + caption + '</caption>'));
+        assert.match(html, /<thead><tr><th scope="col">/);
+        assert.match(html, /<tbody><\/tbody>/);
         assert.match(html, /class="ui-empty-state"/);
+        assert.match(html, /aria-hidden="true" class="ui-empty-state__icon"/);
         assert.match(text(html), /Belum ada/);
-        assert.doesNotMatch(html, /<table\b|aman seluruhnya|Hapus data/);
+        const empty = html.split('class="ui-empty-state"')[1].split('</section>')[0];
+        assert.ok(empty.includes('href="' + createHref + '"'));
+        assert.match(empty, /aria-disabled="true"[^>]*>[^<]*Sebelumnya/);
+        assert.match(empty, /aria-disabled="true"[^>]*>[^<]*Berikutnya/);
+        assert.doesNotMatch(empty, /aman seluruhnya|Hapus data|Lihat detail/);
     });
 }
 

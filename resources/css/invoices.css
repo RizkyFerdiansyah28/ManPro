@@ -7,12 +7,56 @@
     .ui-invoice-table th:nth-child(3) { width: 12.5rem; text-align: right; }
     .ui-invoice-table th:first-child { width: 30%; }
     .ui-invoice-loading { padding: 1rem 1.25rem; }
-    .ui-invoice-dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; overflow: auto; padding: 1.5rem; border: 1px solid var(--color-ui-divider); border-radius: var(--radius-ui-overlay); background: var(--color-ui-surface); color: var(--color-ui-text); }
-    .ui-invoice-dialog::backdrop { background: rgb(15 23 42 / .45); }
-    .ui-invoice-dialog > * + * { margin-top: 1.25rem; }
-    .ui-invoice-dialog p { line-height: 1.75; overflow-wrap: anywhere; }
-    .ui-invoice-dialog .ui-management-actions { justify-content: flex-end; }
+    .ui-confirmation-dialog {
+        position: fixed;
+        inset: 0;
+        width: min(26rem, calc(100% - 1.5rem));
+        max-height: calc(100dvh - 1.5rem);
+        margin: auto;
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: clamp(1rem, 4vw, 1.5rem);
+        border: 1px solid var(--color-ui-divider);
+        border-radius: 1.25rem;
+        background: var(--color-ui-surface);
+        color: var(--color-ui-text);
+        box-shadow: 0 .75rem 2rem rgb(25 51 42 / .18);
+    }
+    .ui-confirmation-dialog::backdrop { background: color-mix(in srgb, var(--color-ui-text) 56%, transparent); }
+    .ui-confirmation-dialog--details { width: min(35rem, calc(100% - 1.5rem)); }
+    .ui-invoice-dialog > * + * { margin-top: 1rem; }
+    .ui-confirmation-heading { display: grid; justify-items: center; gap: .375rem; text-align: center; overflow-wrap: anywhere; }
+    .ui-confirmation-heading h2 { font-family: var(--font-ui-heading, var(--font-sans)); font-size: 1.125rem; line-height: 1.45; font-weight: 600; text-wrap: balance; }
+    .ui-confirmation-heading p { max-width: 48ch; font-size: var(--text-ui-body); line-height: 1.55; color: var(--color-ui-text-secondary); }
+    .ui-confirmation-icon {
+        display: grid;
+        place-items: center;
+        width: 2.625rem;
+        height: 2.625rem;
+        margin-bottom: .375rem;
+        border-radius: 50%;
+        background: var(--color-ui-warning-subtle);
+        color: var(--color-ui-warning);
+    }
+    .ui-confirmation-dialog[data-tone='positive'] .ui-confirmation-icon { background: var(--color-ui-success-subtle); color: var(--color-ui-success); }
+    .ui-confirmation-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem; }
+    .ui-confirmation-heading + .ui-confirmation-actions { margin-top: 1.25rem; }
+    .ui-confirmation-actions .ui-button { min-width: 0; padding-inline: .625rem; }
+    .ui-confirmation-actions .ui-confirmation-action { border-color: var(--color-ui-divider); background: var(--color-ui-primary-subtle); color: var(--color-ui-primary-hover); }
+    .ui-confirmation-dialog[data-tone='danger'] .ui-confirmation-actions .ui-confirmation-action { border-color: transparent; background: var(--color-ui-danger-subtle); color: var(--color-ui-danger); }
+    @media (hover: hover) {
+        .ui-confirmation-dialog[data-tone='danger'] .ui-confirmation-actions .ui-confirmation-action:hover:not(:disabled) { border-color: var(--color-ui-danger); }
+    }
+    @media (max-width: 22rem) { .ui-confirmation-actions { grid-template-columns: minmax(0, 1fr); } }
     .ui-invoice-history { display: grid; gap: 1rem; padding-inline-start: 1.25rem; list-style: decimal; }
     .ui-invoice-history li { padding-inline-start: .25rem; }
-    @media (max-width: 39.99rem) { .ui-invoice-dialog { padding: 1.25rem; } .ui-invoice-dialog .ui-management-actions > button { width: 100%; } }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ui-confirmation-dialog[open] { animation: ui-confirmation-enter 180ms cubic-bezier(.2, .7, .2, 1); }
+}
+
+@keyframes ui-confirmation-enter {
+    from { opacity: 0; translate: 0 .375rem; }
+    to { opacity: 1; translate: 0 0; }
 }

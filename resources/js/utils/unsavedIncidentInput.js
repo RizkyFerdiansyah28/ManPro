@@ -1,4 +1,4 @@
-import { discardIncidentInputMessage } from './incidentForm.js';
+import { protectUnsavedNavigation } from './unsavedNavigation.js';
 
 function ownIncidentSubmit(visit, current, origin) {
     if (visit.method !== 'post' || visit.data?.request_id !== current.data.request_id || visit.data?.expected_version !== current.data.expected_version) return false;
@@ -9,19 +9,11 @@ function ownIncidentSubmit(visit, current, origin) {
 
 // Scoped to the mounted action form. No history rewriting or note persistence.
 export function protectUnsavedIncidentInput({ router, windowTarget, current, confirm }) {
-    const removeBefore = router.on('before', (event) => {
-        const state = current();
-        if (!state.dirty || ownIncidentSubmit(event.detail.visit, state, windowTarget.location.origin)) return;
-        if (!confirm(discardIncidentInputMessage)) event.preventDefault();
+    return protectUnsavedNavigation({
+        router, windowTarget, confirm, dirty: () => current().dirty,
+        blocks: visit => {
+            const state = current();
+            return state.dirty && !ownIncidentSubmit(visit, state, windowTarget.location.origin);
+        },
     });
-    const beforeUnload = (event) => {
-        if (!current().dirty) return;
-        event.preventDefault();
-        event.returnValue = '';
-    };
-    windowTarget.addEventListener('beforeunload', beforeUnload);
-    return () => {
-        removeBefore();
-        windowTarget.removeEventListener('beforeunload', beforeUnload);
-    };
 }

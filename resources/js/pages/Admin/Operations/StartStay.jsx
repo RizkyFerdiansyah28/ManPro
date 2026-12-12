@@ -5,6 +5,7 @@ import ManagementPageHeader from '../../../components/Management/ManagementPageH
 import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import OperationPagination from '../../../components/OperationPagination';
 import Button from '../../../components/ui/Button';
+import EmptyState from '../../../components/ui/EmptyState';
 import StatusBadge from '../../../components/ui/StatusBadge';
 
 const roomAvailable = (room) => room.eligible_capacity && room.available > 0;
@@ -58,7 +59,7 @@ export default function StartStay({ resident, operations, rooms, filters }) {
                     <StatusBadge tone={!room.eligible_capacity ? 'warning' : roomAvailable(room) ? 'positive' : 'neutral'}>
                         {!room.eligible_capacity ? 'Perlu diperiksa' : roomAvailable(room) ? `Tersedia ${room.available}` : 'Penuh'}
                     </StatusBadge>
-                </label>)}</div> : <p className="ui-resident-start-stay__empty">Belum ada kamar aktif yang sesuai. Periksa kelas, status kamar, atau pencarian.</p>}
+                </label>)}</div> : <EmptyState title="Belum ada kamar aktif yang sesuai." description="Periksa kelas, status kamar, atau pencarian." icon={<NavigationIcon name="bed" />} />}
             </fieldset>
             <div className="ui-resident-start-stay__pages"><OperationPagination page={rooms} label="pilihan kamar" /></div>
             <p className="ui-resident-notice ui-resident-notice--info"><NavigationIcon name="info" /><span>Ketersediaan diperiksa ulang saat disimpan. Penghuni tidak dipindahkan dari kamar lain secara otomatis. Waktu mulai menggunakan waktu server.</span></p>

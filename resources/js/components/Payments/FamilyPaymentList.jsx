@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useId } from 'react';
 import { dateLabel, InvoiceStatus, useInvoiceDay } from '../Billing/InvoiceParts';
+import NavigationIcon from '../navigation/NavigationIcon';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
 import StatusBadge from '../ui/StatusBadge';
@@ -45,7 +46,6 @@ export default function FamilyPaymentList({ page, loading, error, onPage, status
     const today = useInvoiceDay();
     const statusId = useId();
     const current = !loading && !error && page;
-    const populated = current && page.data.length > 0;
     const filter = <div className="ui-field-group">
         <label htmlFor={statusId} className="ui-field-label">Status tagihan</label>
         <select id={statusId} className="ui-field-control" value={status} onChange={(event) => onStatus(event.target.value)} disabled={loading}>
@@ -59,7 +59,11 @@ export default function FamilyPaymentList({ page, loading, error, onPage, status
     return <div className="ui-family-billing">
         {current && <InvoiceSummary invoices={page.data} today={today} />}
         <section className="ui-family-billing__list" aria-label="Daftar tagihan">
-            {populated ? <TableFrame label="Tagihan keluarga" toolbar={filter}>
+            {current ? <TableFrame label="Tagihan keluarga" toolbar={filter} emptyState={!page.data.length && <EmptyState
+                icon={<NavigationIcon name="invoice" />}
+                title={page.page > 1 ? 'Halaman ini tidak memuat data' : status ? 'Belum ada tagihan dengan status ini' : 'Belum ada tagihan untuk ditampilkan'}
+                description={page.page > 1 ? 'Kembali ke halaman sebelumnya untuk melihat data lain.' : status ? 'Ubah filter status untuk melihat data lain.' : 'Tagihan yang dapat diakses oleh akun Anda akan tampil di sini setelah diterbitkan.'}
+            />}>
                 <table className="ui-management-table ui-family-billing__table">
                     <thead><tr><th scope="col">Invoice dan lansia</th><th scope="col">Nominal</th><th scope="col">Jatuh tempo</th><th scope="col">Status tagihan</th><th scope="col">Aksi</th></tr></thead>
                     <tbody>{page.data.map((invoice) => <tr key={invoice.id}>
@@ -75,10 +79,6 @@ export default function FamilyPaymentList({ page, loading, error, onPage, status
                 <div className="ui-family-billing__message">
                     {children}
                     {loading && <p role="status">Memuat daftar tagihan…</p>}
-                    {current && <EmptyState
-                        title={page.page > 1 ? 'Halaman ini tidak memuat data' : status ? 'Belum ada tagihan dengan status ini' : 'Belum ada tagihan untuk ditampilkan'}
-                        description={page.page > 1 ? 'Kembali ke halaman sebelumnya untuk melihat data lain.' : status ? 'Ubah filter status untuk melihat data lain.' : 'Tagihan yang dapat diakses oleh akun Anda akan tampil di sini setelah diterbitkan.'}
-                    />}
                 </div>
             </>}
             {current && <nav aria-label="Halaman daftar tagihan" className="ui-family-billing__pager">

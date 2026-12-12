@@ -289,7 +289,8 @@ test('server-paid and verified render separately; zero charge never offers proof
 
     const zero = await familyDetail({ invoice: { ...familyInvoice, amount: '0.00', status: 'paid' } });
     assert.match(zero, />Lunas</);
-    assert.match(zero, /Tagihan tanpa biaya\. Bukti pembayaran tidak diperlukan/);
+    assert.match(zero, /class="ui-empty-state-title">Tagihan tanpa biaya<\/p>/);
+    assert.match(zero, /class="ui-empty-state-description">Bukti pembayaran tidak diperlukan\.<\/p>/);
     assert.doesNotMatch(zero, /id="payment-proof"|Buka bukti|Siapkan pengajuan bukti baru/);
 });
 test('eligible resubmission requires a fresh selection and confirmation; UNKNOWN disables the form', async () => {

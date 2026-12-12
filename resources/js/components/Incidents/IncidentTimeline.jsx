@@ -9,7 +9,7 @@ const actionIcons = { acknowledge: 'expand', verify: 'shield', resolve: 'checkCi
 
 export default function IncidentTimeline({ journal }) {
     return <>
-        {!journal.data.length ? <EmptyState title="Belum ada tindakan pada halaman jurnal ini." description="Histori sebelum jurnal tersedia tidak dibuat ulang." /> : <ol className="ui-incident-timeline">
+        {!journal.data.length ? <EmptyState icon={<NavigationIcon name="records" />} title="Belum ada tindakan pada halaman jurnal ini." description="Histori sebelum jurnal tersedia tidak dibuat ulang." /> : <ol className="ui-incident-timeline">
             {journal.data.map((entry) => <li key={entry.id} data-action={entry.action}>
                 <div className="ui-incident-timeline__marker" aria-hidden="true"><NavigationIcon name={actionIcons[entry.action] ?? 'records'} /></div>
                 <div className="ui-incident-timeline__entry">

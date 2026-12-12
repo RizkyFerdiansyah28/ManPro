@@ -2,13 +2,37 @@ import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 const appCss = 'resources/css/app.css';
-const invoicesCss = 'resources/css/invoices.css';
 const paginationViews = 'vendor/laravel/framework/src/Illuminate/Pagination/resources/views';
+const stylesheets = [
+    'invoices.css',
+    'admin-dashboard.css',
+    'admin-header.css',
+    'admin-sidebar.css',
+    'family-dashboard.css',
+    'family-directory.css',
+    'family-resident-detail.css',
+    'family-cctv.css',
+    'family-billing.css',
+    'family-monitoring.css',
+    'admin-accounts.css',
+    'admin-residents.css',
+    'admin-service-classes.css',
+    'admin-rooms.css',
+    'admin-cameras.css',
+    'admin-billing.css',
+    'notifications.css',
+    'incident-detail.css',
+    'monitoring-safety.css',
+    'monitoring-cctv.css',
+    'monitoring-records.css',
+    'login.css',
+];
+const compiledViews = "@source '../../storage/framework/views/*.php';";
 const imports = [
     "@import 'tailwindcss';",
-    "@import './invoices.css';",
+    ...stylesheets.map(name => "@import './" + name + "';"),
     "@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';",
-    "@source '../../storage/framework/views/*.php';",
+    compiledViews,
 ];
 const sourceDirectives = /@(?:import|source|config|plugin|reference)\b/g;
 
@@ -18,7 +42,7 @@ export function c3TailwindInput(css) {
         throw new Error('billing_c3_build_css_inputs_unreviewed');
     }
     return css.replace(imports[0], "@import 'tailwindcss' source(none);")
-        .replace(imports[3], "@source '../js';\n@source '../views';");
+        .replace(compiledViews, "@source '../js';\n@source '../views';");
 }
 
 export function c3BuildInputs(root, pins) {
@@ -51,14 +75,19 @@ export function c3BuildInputs(root, pins) {
         name: 'silansia-c3-build-inputs',
         enforce: 'pre',
         buildStart() {
+            const entry = join(root, appCss);
+            checkPath(entry);
+            c3TailwindInput(readFileSync(entry, 'utf8'));
             for (const directory of ['resources/js', 'resources/views', paginationViews]) {
                 checkSourceDirectory(join(root, directory));
             }
             // Tailwind resolves CSS imports internally, outside Vite's module load hook.
-            const invoiceStyles = join(root, invoicesCss);
-            checkPath(invoiceStyles);
-            if ([...readFileSync(invoiceStyles, 'utf8').matchAll(sourceDirectives)].length > 0) {
-                throw new Error('billing_c3_build_css_inputs_unreviewed');
+            for (const name of stylesheets) {
+                const path = join(root, 'resources/css', name);
+                checkPath(path);
+                if ([...readFileSync(path, 'utf8').matchAll(sourceDirectives)].length > 0) {
+                    throw new Error('billing_c3_build_css_inputs_unreviewed');
+                }
             }
         },
         load(id) {

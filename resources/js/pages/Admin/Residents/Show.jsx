@@ -7,15 +7,22 @@ import ResidentDetails from '../../../components/ResidentDetails';
 import InitialPackageSummary from '../../../components/InitialPackageSummary';
 import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import Button from '../../../components/ui/Button';
+import { useConfirmation } from '../../../components/ui/ConfirmationProvider';
 import nameInitials from '../../../utils/nameInitials';
 
 const birthDateFormat = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export default function Show({ resident, operations, initialPackage = null, initialPackageRequired = false, canReplacePackage = false }) {
     const status = useForm({ confirm_status_change: true });
-    function changeStatus() {
+    const confirm = useConfirmation();
+    async function changeStatus({ currentTarget }) {
         if (status.processing) return;
-        if (!window.confirm(`${resident.is_active ? 'Nonaktifkan' : 'Aktifkan'} lansia ${resident.name}? Data dan riwayat tetap disimpan.`)) return;
+        const label = resident.is_active ? 'Nonaktifkan lansia' : 'Aktifkan lansia';
+        if (!await confirm({
+            title: label + '?',
+            description: `Status administrasi ${resident.name} akan berubah. Biodata dan riwayat tetap tersimpan.`,
+            confirmLabel: label, tone: resident.is_active ? 'danger' : 'positive', icon: 'resident',
+        }) || !currentTarget.isConnected) return;
         status.post(`/admin/residents/${resident.id}/${resident.is_active ? 'deactivate' : 'activate'}`);
     }
     const birthDate = birthDateFormat.format(new Date(`${resident.birth_date}T00:00:00Z`));

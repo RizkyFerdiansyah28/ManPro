@@ -2,6 +2,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import IncidentResidentSelector from './IncidentResidentSelector';
 import Button from '../ui/Button';
+import { useConfirmation } from '../ui/ConfirmationProvider';
 import StatusBadge from '../ui/StatusBadge';
 import NavigationIcon from '../navigation/NavigationIcon';
 import focusFormErrors from '../../utils/focusFormErrors';
@@ -10,6 +11,7 @@ import { protectUnsavedIncidentInput } from '../../utils/unsavedIncidentInput';
 
 function ActionForm({ incident, action, allowed, onActionChange, includePageErrors }) {
     const form = useForm(() => initialIncidentActionData(incident, action));
+    const confirm = useConfirmation();
     const pageErrors = usePage().props.errors ?? {};
     const errors = { ...(includePageErrors ? pageErrors : {}), ...form.errors };
     const id = useId();
@@ -27,8 +29,8 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
     const errorSignature = JSON.stringify(errors);
 
     useEffect(() => protectUnsavedIncidentInput({
-        router, windowTarget: window, current: () => current.current, confirm: (message) => window.confirm(message),
-    }), []);
+        router, windowTarget: window, current: () => current.current, confirm,
+    }), [confirm]);
     useEffect(() => {
         if (focusPending.current && !form.processing && Object.keys(errors).length) {
             focusFormErrors(formRef.current, summaryRef.current, errors);
@@ -55,7 +57,7 @@ function ActionForm({ incident, action, allowed, onActionChange, includePageErro
     function changeAction(next) {
         switchIncidentAction({
             current: action, next, allowed, data: form.data, processing: form.processing || lock.current,
-            confirm: (message) => window.confirm(message), onChange: onActionChange,
+            confirm, onChange: nextAction => { if (formRef.current?.isConnected) onActionChange(nextAction); },
         });
     }
     return (

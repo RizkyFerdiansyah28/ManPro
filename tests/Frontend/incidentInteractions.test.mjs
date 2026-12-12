@@ -60,21 +60,21 @@ test('dirty state mengabaikan UUID dan mendeteksi notes/konfirmasi/identitas', (
     assert.equal(hasUnsavedIncidentInput(undone), false);
 });
 
-test('membatalkan perpindahan action mempertahankan data, UUID, dan action', () => {
+test('membatalkan perpindahan action mempertahankan data, UUID, dan action', async () => {
     const data = Object.freeze({ ...initial(), notes: 'Catatan belum tersimpan', confirm: true });
     let selected = 'verify';
     let prompts = 0;
     const before = JSON.stringify(data);
-    assert.equal(switchIncidentAction({ current: selected, next: 'false_alarm', allowed: incident.allowed_actions, data, processing: false, confirm: (message) => { prompts++; assert.match(message, /belum disimpan/); return false; }, onChange: (action) => { selected = action; } }), false);
+    assert.equal(await switchIncidentAction({ current: selected, next: 'false_alarm', allowed: incident.allowed_actions, data, processing: false, confirm: ({ description }) => { prompts++; assert.match(description, /belum disimpan/); return false; }, onChange: (action) => { selected = action; } }), false);
     assert.equal(selected, 'verify');
     assert.equal(prompts, 1);
     assert.equal(JSON.stringify(data), before);
 });
 
-test('persetujuan perpindahan hanya mengganti action; data action baru tidak membawa identity field', () => {
+test('persetujuan perpindahan hanya mengganti action; data action baru tidak membawa identity field', async () => {
     const data = Object.freeze({ ...initial(), identity_mode: 'known', elderly_id: id, notes: 'Catatan fixture' });
     let selected = 'verify';
-    const changed = switchIncidentAction({ current: selected, next: 'false_alarm', allowed: incident.allowed_actions, data, processing: false, confirm: () => true, onChange: (action) => { selected = action; } });
+    const changed = await switchIncidentAction({ current: selected, next: 'false_alarm', allowed: incident.allowed_actions, data, processing: false, confirm: () => true, onChange: (action) => { selected = action; } });
     assert.equal(changed, true);
     assert.equal(selected, 'false_alarm');
     const next = initialIncidentActionData(incident, selected, () => nextRequest);
@@ -85,12 +85,12 @@ test('persetujuan perpindahan hanya mengganti action; data action baru tidak mem
     assert.equal(data.notes, 'Catatan fixture');
 });
 
-test('form bersih berpindah tanpa prompt dan menolak action asing/processing/sama', () => {
+test('form bersih berpindah tanpa prompt dan menolak action asing/processing/sama', async () => {
     let selected = 'verify';
     let prompts = 0;
     const options = { current: 'verify', allowed: incident.allowed_actions, data: initial(), processing: false, confirm: () => { prompts++; return false; }, onChange: (value) => { selected = value; } };
-    assert.equal(switchIncidentAction({ ...options, next: 'false_alarm' }), true);
-    for (const change of [{ next: 'verify' }, { next: 'resolve' }, { next: 'false_alarm', processing: true }]) assert.equal(switchIncidentAction({ ...options, ...change }), false);
+    assert.equal(await switchIncidentAction({ ...options, next: 'false_alarm' }), true);
+    for (const change of [{ next: 'verify' }, { next: 'resolve' }, { next: 'false_alarm', processing: true }]) assert.equal(await switchIncidentAction({ ...options, ...change }), false);
     assert.equal(prompts, 0);
     assert.equal(selected, 'false_alarm');
 });
@@ -164,16 +164,16 @@ test('request yang tidak tersedia/processing ditolak sebelum post dan lock pulih
 
 function guardFixture({ dirty = true, allow = false } = {}) {
     const windowTarget = new EventTarget();
-    windowTarget.location = { origin: 'https://silansia.example.test' };
-    const events = new EventTarget();
+    windowTarget.location = { origin: 'https://silansia.example.test', href: 'https://silansia.example.test' + incident.detail_url };
+    windowTarget.document = new EventTarget();
     const state = { dirty, data: { ...initial(), notes: dirty ? 'Catatan fixture' : '' }, url: incident.detail_url + '/verify' };
-    const calls = { prompts: 0, removed: 0 };
-    const router = { on: (name, listener) => { events.addEventListener(name, listener); return () => { events.removeEventListener(name, listener); calls.removed++; }; } };
+    const calls = { prompts: 0, visits: [] };
+    const router = { visit(url, options) { calls.visits.push({ url, ...options }); } };
     const cleanup = protectUnsavedIncidentInput({ router, windowTarget, current: () => state, confirm: () => { calls.prompts++; return allow; } });
     const before = (visit) => {
-        const event = new Event('before', { cancelable: true });
+        const event = new Event('inertia:before', { cancelable: true });
         event.detail = { visit };
-        events.dispatchEvent(event);
+        windowTarget.document.dispatchEvent(event);
         return event;
     };
     return { state, windowTarget, calls, before, cleanup };
@@ -189,17 +189,19 @@ test('navigasi GET dibatalkan saat konfirmasi ditolak, catatan tetap di memori f
     fixture.cleanup();
 });
 
-test('kunjungan bersih dan konfirmasi disetujui tetap diteruskan', () => {
+test('kunjungan bersih lewat langsung dan kunjungan kotor dikirim setelah persetujuan', async () => {
     for (const options of [{ dirty: false }, { dirty: true, allow: true }]) {
         const fixture = guardFixture(options);
         const event = fixture.before({ method: 'get', url: incident.detail_url, data: {} });
-        assert.equal(event.defaultPrevented, false);
+        assert.equal(event.defaultPrevented, options.dirty);
         assert.equal(fixture.calls.prompts, options.dirty ? 1 : 0);
+        await Promise.resolve();
+        assert.deepEqual(fixture.calls.visits, options.dirty ? [{ method: 'get', url: incident.detail_url, data: {} }] : []);
         fixture.cleanup();
     }
 });
 
-test('POST intent saat ini melewati guard; logout, UUID/version berbeda dan origin lain tetap diperingatkan', () => {
+test('POST intent saat ini melewati guard; logout, UUID/version berbeda dan origin lain tetap diperingatkan', async () => {
     const fixture = guardFixture();
     const own = { method: 'post', url: new URL(fixture.state.url, fixture.windowTarget.location.origin), data: fixture.state.data };
     assert.equal(fixture.before(own).defaultPrevented, false);
@@ -207,7 +209,10 @@ test('POST intent saat ini melewati guard; logout, UUID/version berbeda dan orig
     for (const change of [
         { url: '/logout' }, { data: { ...own.data, request_id: nextRequest } }, { data: { ...own.data, expected_version: 'b'.repeat(64) } },
         { url: 'https://other.example.test' + fixture.state.url }, { method: 'get' },
-    ]) assert.equal(fixture.before({ ...own, ...change }).defaultPrevented, true);
+    ]) {
+        assert.equal(fixture.before({ ...own, ...change }).defaultPrevented, true);
+        await Promise.resolve();
+    }
     assert.equal(fixture.calls.prompts, 5);
     fixture.cleanup();
 });
@@ -227,7 +232,6 @@ test('beforeunload hanya memperingatkan input kotor; cleanup melepas seluruh lis
     fixture.windowTarget.dispatchEvent(after);
     assert.equal(after.defaultPrevented, false);
     assert.equal(fixture.before({ method: 'get', url: '/notifications', data: {} }).defaultPrevented, false);
-    assert.equal(fixture.calls.removed, 1);
 });
 
 test('focus error memilih field bernama pertama yang tersedia dan aktif', () => {

@@ -82,7 +82,7 @@ export default function Index({ residents, summary, filters, as_of, errors }) {
                     </fieldset>
                 </form>
                 {residents.data.length ? <ul className="ui-family-residents">{residents.data.map((resident) => <FamilyResidentCard key={resident.id} resident={resident} showAge />)}</ul>
-                    : <EmptyState title={filtered || residents.total > 0 ? 'Belum ada lansia yang sesuai di halaman ini' : 'Belum ada lansia yang terhubung'}
+                    : <EmptyState icon={<NavigationIcon name="resident" />} title={filtered || residents.total > 0 ? 'Belum ada lansia yang sesuai di halaman ini' : 'Belum ada lansia yang terhubung'}
                         description={filtered || residents.total > 0 ? 'Ubah filter atau gunakan navigasi halaman untuk melihat data lain yang terhubung dengan akun Anda.' : 'Hubungi Admin panti bila hubungan keluarga perlu diperbarui. Data hanya ditampilkan untuk lansia yang terhubung dengan akun Anda.'} />}
                 <div className="ui-family-pagination ui-monitoring-data-pagination">
                     <OperationPagination page={residents} label="lansia keluarga" sizes={pageSizes} size={filters.per_page} onSizeChange={resize} busy={loading} />

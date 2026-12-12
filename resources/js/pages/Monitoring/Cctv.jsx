@@ -74,7 +74,7 @@ function CctvGrid({ cameras, summary, rooms, classes, filters, path }) {
             </div>
             : (!snapshot || form.processing) ? <EmptyState title="Memuat kamera…" />
             : snapshot.cameras.data.length === 0
-                ? <EmptyState title={counts.total === 0 ? 'Belum ada kamera terdaftar.' : 'Tidak ada kamera yang cocok dengan filter.'} />
+                ? <EmptyState icon={<NavigationIcon name="camera" />} title={counts.total === 0 ? 'Belum ada kamera terdaftar.' : 'Tidak ada kamera yang cocok dengan filter.'} />
                 : <section className="ui-cctv-grid" aria-label="Daftar kamera">
                     {snapshot.cameras.data.map(({ id, class_name, simulation }) =>
                         <article key={id} className="ui-cctv-card" aria-label={simulation.name}>

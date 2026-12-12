@@ -5,10 +5,11 @@ import TableFrame from '../ui/TableFrame';
 import EmptyState from '../ui/EmptyState';
 import StatusBadge from '../ui/StatusBadge';
 import IncidentStatus from '../Incidents/IncidentStatus';
+import NavigationIcon from '../navigation/NavigationIcon';
 
 const categories = { walking_normal: 'Berjalan normal', walking_abnormal: 'Berjalan tidak normal', no_walking_detected: 'Tidak terdeteksi aktivitas berjalan' };
 
-export default function MonitoringActivityTable({ records, emptyMessage = 'Belum ada rekaman yang sesuai filter.', emptyIcon }) {
+export default function MonitoringActivityTable({ records, emptyMessage = 'Belum ada rekaman yang sesuai filter.', emptyIcon = <NavigationIcon name="records" /> }) {
     if (!records.length) return <EmptyState title={emptyMessage} description="Halaman ini membaca data tersimpan. Tidak ada event buatan atau pemrosesan video." icon={emptyIcon} />;
     return (
         <TableFrame label="Rekaman monitoring">

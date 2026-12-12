@@ -50,7 +50,7 @@ export default function Dashboard({ summary, residents, as_of }) {
                 </div>
                 <div className="ui-family-dashboard__resident-list">
                     {residents.data.length ? <ul className="ui-family-residents">{residents.data.map((resident) => <FamilyResidentCard key={resident.id} resident={resident} headingLevel="h3" compact />)}</ul>
-                        : <EmptyState title="Belum ada lansia yang terhubung" description="Hubungi Admin panti bila hubungan keluarga perlu diperbarui. Data akan ditampilkan sesuai hubungan dengan akun Anda." />}
+                        : <EmptyState icon={<NavigationIcon name="resident" />} title="Belum ada lansia yang terhubung" description="Hubungi Admin panti bila hubungan keluarga perlu diperbarui. Data akan ditampilkan sesuai hubungan dengan akun Anda." />}
                 </div>
                 <div className="ui-family-pagination ui-monitoring-data-pagination"><OperationPagination page={residents} label="lansia keluarga" /></div>
             </section>

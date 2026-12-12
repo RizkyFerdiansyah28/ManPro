@@ -1,13 +1,19 @@
 import { useForm } from '@inertiajs/react';
 import ManagementActionFeedback from './Management/ManagementActionFeedback';
 import Button from './ui/Button';
+import { useConfirmation } from './ui/ConfirmationProvider';
 
 export default function FacilityStatusAction({ target, kind }) {
     const form = useForm({ confirm_status_change: true });
-    function changeStatus() {
+    const confirm = useConfirmation();
+    async function changeStatus({ currentTarget }) {
         if (form.processing) return;
         const label = target.is_active ? 'Nonaktifkan' : 'Aktifkan';
-        if (!window.confirm(`${label} ${target.name}? Riwayat dan dependensi tidak akan diubah secara otomatis.`)) return;
+        if (!await confirm({
+            title: `${label} ${target.name}?`,
+            description: 'Riwayat dan data yang terkait tetap tersimpan.',
+            confirmLabel: label, tone: target.is_active ? 'danger' : 'positive', icon: kind === 'rooms' ? 'bed' : 'class',
+        }) || !currentTarget.isConnected) return;
         form.post(`/admin/${kind}/${target.id}/${target.is_active ? 'deactivate' : 'activate'}`);
     }
     return (

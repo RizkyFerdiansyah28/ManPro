@@ -39,11 +39,16 @@ export function hasUnsavedIncidentInput(data) {
     return data.notes !== '' || data.confirm || (data.identity_mode !== undefined && data.identity_mode !== 'unknown') || Boolean(data.elderly_id);
 }
 
-export const discardIncidentInputMessage = 'Catatan atau pilihan tindakan belum disimpan. Jika dilanjutkan, isian tersebut akan dibuang. Tetap lanjutkan?';
-
-export function switchIncidentAction({ current, next, allowed, data, processing, confirm, onChange }) {
+export async function switchIncidentAction({ current, next, allowed, data, processing, confirm, onChange }) {
     if (processing || next === current || !allowed.includes(next)) return false;
-    if (hasUnsavedIncidentInput(data) && !confirm(discardIncidentInputMessage)) return false;
+    if (hasUnsavedIncidentInput(data) && !await confirm({
+        title: 'Ganti tindakan Perawat?',
+        description: 'Catatan dan pilihan tindakan belum disimpan. Isian ini akan dibuang jika Anda mengganti tindakan.',
+        cancelLabel: 'Tetap pada tindakan ini',
+        confirmLabel: 'Ganti tindakan',
+        icon: 'edit',
+        tone: 'danger',
+    })) return false;
     onChange(next);
     return true;
 }

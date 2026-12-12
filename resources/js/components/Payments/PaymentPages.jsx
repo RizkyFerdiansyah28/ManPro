@@ -87,7 +87,7 @@ function AdminPaymentList({ page, loading, error, onPage, status, onStatus, onRe
     const filters = Object.entries(paymentStatuses).map(([value, [, label]]) => [value, label]);
     const previous = page && <Button variant="secondary" disabled={loading || page.page <= 1} onClick={() => onPage(page.page - 1)}>Sebelumnya</Button>;
     const next = page && <Button variant="secondary" disabled={loading || !page.has_more} onClick={() => onPage(page.page + 1)}>Berikutnya</Button>;
-    const pager = page && (page.data.length > 0 || page.page > 1) && <div className="ui-management-pagination ui-directory-pagination"><p>Halaman {page.page}</p><nav aria-label="Halaman daftar pembayaran">{previous}{next}</nav></div>;
+    const pager = page && <div className="ui-management-pagination ui-directory-pagination"><p>Halaman {page.page}</p><nav aria-label="Halaman daftar pembayaran">{previous}{next}</nav></div>;
     const toolbar = <div className="ui-management-actions ui-billing-list__toolbar">
         <div className="ui-field-group">
             <label htmlFor={statusId} className="ui-field-label">Status pembayaran</label>
@@ -98,21 +98,18 @@ function AdminPaymentList({ page, loading, error, onPage, status, onStatus, onRe
         </div>
         <Button variant="secondary" onClick={onReload} disabled={loading}><span aria-hidden="true">↻</span> Muat ulang daftar</Button>
     </div>;
-    const results = loading ? <p role="status" className="ui-management-panel">Memuat daftar pembayaran…</p> : !error && page && (page.data.length === 0 ? <>
-            <EmptyState
+    const results = loading ? <p role="status" className="ui-management-panel">Memuat daftar pembayaran…</p> : !error && page && <div>
+            <TableFrame label="Antrean pembayaran" emptyState={!page.data.length && <EmptyState icon={<NavigationIcon name="payment" />}
                 title={page.page > 1 ? 'Halaman ini tidak memuat data' : status ? 'Belum ada pengajuan pembayaran pada status ini' : 'Belum ada pengajuan pembayaran'}
                 description={page.page > 1 ? 'Kembali ke halaman sebelumnya untuk melihat data lain.' : status ? 'Ubah filter status untuk melihat data lain.' : 'Pengajuan yang berhasil disimpan akan muncul di sini, termasuk bukti yang masih diperiksa.'}
-            />
-            {pager}
-        </> : <div>
-            <TableFrame label="Antrean pembayaran"><table className="ui-management-table ui-directory-table ui-billing-payment-table"><thead><tr><th scope="col">Invoice dan lansia</th><th scope="col">Penanggung finansial snapshot</th><th scope="col">Nominal</th><th scope="col">Diajukan</th><th scope="col">Status pembayaran</th><th scope="col">Aksi</th></tr></thead>
+            />}><table className="ui-management-table ui-directory-table ui-billing-payment-table"><thead><tr><th scope="col">Invoice dan lansia</th><th scope="col">Penanggung finansial snapshot</th><th scope="col">Nominal</th><th scope="col">Diajukan</th><th scope="col">Status pembayaran</th><th scope="col">Aksi</th></tr></thead>
                 <tbody>{page.data.map(row => <tr key={row.id}><td><p className="font-semibold">{row.invoice_number || row.invoice_id}</p><p>{name(row.resident)}</p><small>{row.billing_month?.slice(0,7)}</small></td>
                     <td>{name(row.financial_owner)}<small className="block">Nama direktori saat ini; penanggung mengikuti snapshot tagihan.</small></td>
                     <td>{formatPrice(row.amount)}</td><td>{dateLabel(row.submitted_at, true)}</td>
                     <td><PaymentStatus status={row.status} /></td>
                     <td><Link className="ui-button ui-button--secondary" href={`${pageBase('admin')}/${row.invoice_id}/${row.id}`}>Lihat detail</Link></td></tr>)}</tbody></table></TableFrame>
             {pager}
-        </div>);
+        </div>;
     const summary = !loading && !error ? page?.summary : null;
     return <>
         {summary && <BillingStats label="Ringkasan seluruh antrean pembayaran" items={[
@@ -352,7 +349,8 @@ export function FamilyPaymentDetails({ invoice, payments, api, stateName, locked
         <section className="ui-management-panel ui-family-payment__history" aria-labelledby={historyTitleId}>
             <div className="ui-family-payment__panel-heading"><h2 id={historyTitleId} className="ui-management-section-title">Riwayat pengajuan simulasi</h2></div>
             {payments.length === 0
-                ? <p>{invoice.amount === '0.00' ? 'Tagihan tanpa biaya. Bukti pembayaran tidak diperlukan.' : 'Belum ada pengajuan bukti simulasi.'}</p>
+                ? <EmptyState icon={<NavigationIcon name="payment" />} title={invoice.amount === '0.00' ? 'Tagihan tanpa biaya' : 'Belum ada pengajuan bukti simulasi.'}
+                    description={invoice.amount === '0.00' ? 'Bukti pembayaran tidak diperlukan.' : undefined} />
                 : <ol className="ui-family-payment__attempts">{payments.map((attempt, index) => {
                     const open = selectedAttempt === attempt.id;
                     return <li key={attempt.id}>
@@ -419,19 +417,17 @@ export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
         event.preventDefault();
         (event.shiftKey ? last : first)?.focus();
     }
-    return <dialog ref={dialog} className="ui-invoice-dialog ui-payment-review-dialog" data-mode={mode} aria-labelledby={id + '-title'} aria-describedby={id + '-description'}
+    return <dialog ref={dialog} className="ui-confirmation-dialog ui-confirmation-dialog--details ui-payment-review-dialog" data-mode={mode} data-tone={verify ? 'positive' : 'danger'} aria-labelledby={id + '-title'} aria-describedby={id + '-description'}
         onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={keepFocus}>
         <form className="ui-payment-review-dialog__form" onSubmit={submit}>
-            <header className="ui-payment-review-dialog__heading">
-                <span className="ui-payment-review-dialog__icon"><NavigationIcon name={verify ? 'checkCircle' : 'alert'} /></span>
-                <div>
-                    <h2 id={id + '-title'} className="ui-management-section-title">{verify ? 'Verifikasi Pembayaran Simulasi' : 'Tolak Pengajuan Simulasi'}</h2>
-                    <p id={id + '-description'}>{verify
-                        ? invoice.charge_kind === 'initial_package'
-                            ? 'Cocokkan referensi dan nominal pengajuan dengan tagihan ini. PNG demo adalah sampel umum. Server memeriksa ulang kelayakan bukti saat verifikasi dikirim.'
-                            : 'Periksa receipt dummy terhadap tagihan ini. Server memeriksa ulang syarat verifikasi saat tindakan dikirim.'
-                        : 'Alasan publik akan terlihat oleh keluarga. Penolakan pengajuan simulasi dapat dilakukan berdasarkan metadata pembayaran.'}</p>
-                </div>
+            <header className="ui-confirmation-heading ui-payment-review-dialog__heading">
+                <span className="ui-confirmation-icon" aria-hidden="true"><NavigationIcon name={verify ? 'checkCircle' : 'alert'} /></span>
+                <h2 id={id + '-title'} className="ui-management-section-title">{verify ? 'Verifikasi Pembayaran Simulasi' : 'Tolak Pengajuan Simulasi'}</h2>
+                <p id={id + '-description'}>{verify
+                    ? invoice.charge_kind === 'initial_package'
+                        ? 'Cocokkan referensi dan nominal pengajuan dengan tagihan ini. PNG demo adalah sampel umum. Server memeriksa ulang kelayakan bukti saat verifikasi dikirim.'
+                        : 'Periksa receipt dummy terhadap tagihan ini. Server memeriksa ulang syarat verifikasi saat tindakan dikirim.'
+                    : 'Alasan publik akan terlihat oleh keluarga. Penolakan pengajuan simulasi dapat dilakukan berdasarkan metadata pembayaran.'}</p>
             </header>
             <dl className="ui-management-facts ui-payment-review-dialog__facts">
                 <Fact label="Nomor invoice">{invoice.number}</Fact>
@@ -465,9 +461,9 @@ export function ReviewDialog({ mode, invoice, payment, onClose, onSubmit }) {
                 <input type="checkbox" className="ui-management-choice-control" required checked={confirm} onChange={event => setConfirm(event.target.checked)} />
                 <span>Saya mengonfirmasi tindakan ini pada pengajuan simulasi yang ditampilkan.</span>
             </label>
-            <footer className="ui-management-actions ui-payment-review-dialog__footer">
+            <footer className="ui-confirmation-actions ui-payment-review-dialog__footer">
                 <Button variant="secondary" onClick={onClose}>Kembali</Button>
-                <Button type="submit" disabled={!canSubmit}>{verify ? 'Konfirmasi dan verifikasi' : 'Konfirmasi dan tolak'}</Button>
+                <Button type="submit" variant={verify ? 'primary' : 'secondary'} className={verify ? '' : 'ui-confirmation-action'} disabled={!canSubmit}>{verify ? 'Konfirmasi dan verifikasi' : 'Konfirmasi dan tolak'}</Button>
             </footer>
         </form>
     </dialog>;

@@ -15,7 +15,6 @@ export default function Edit({ camera }) {
     const [selectedRoom, setSelectedRoom] = useState(null);
     function save(event) {
         event.preventDefault();
-        if (form.data.room_id !== camera.room.id && !window.confirm('Pindahkan kamera ke kamar yang dipilih? Kamera harus nonaktif dan belum mempunyai deteksi.')) return;
         form.patch(`/admin/cameras/${camera.id}`, { onError: () => form.reset('source_reference'), onSuccess: () => form.reset('source_reference') });
     }
     const detail = `/admin/cameras/${camera.id}`;
@@ -31,7 +30,11 @@ export default function Edit({ camera }) {
             </div>
             <Link href={detail} className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Detail kamera</Link>
         </div></ManagementPageHeader>
-        <ManagementForm label="Edit konfigurasi kamera" kind="editor" form={form} onSubmit={save}>
+        <ManagementForm label="Edit konfigurasi kamera" kind="editor" form={form} onSubmit={save}
+            confirmation={!keepRoom && {
+                title: 'Pindahkan kamera?', description: 'Kamera akan dipindahkan ke kamar yang dipilih. Kamera harus nonaktif dan belum memiliki deteksi.',
+                confirmLabel: 'Pindahkan kamera', icon: 'camera',
+            }}>
             <div className="ui-camera-layout">
                 <div className="ui-camera-card ui-camera-edit__fields">
                     <CameraFields form={form} camera={camera} onRoomSelected={setSelectedRoom} />

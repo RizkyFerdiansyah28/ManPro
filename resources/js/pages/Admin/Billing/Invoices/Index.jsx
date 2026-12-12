@@ -41,12 +41,14 @@ export function InvoiceIndexContent({ invoices, filters = {}, invoiceSummary }) 
         </ManagementForm>
         {form.processing && <p role="status" className="ui-invoice-loading">Memuat daftar invoice…</p>}
         {!valid ? <div role="alert" className="ui-management-error-summary"><p>Data invoice tidak dapat diverifikasi. Daftar tidak ditampilkan sebagai hasil kosong. Muat ulang atau minta Admin memeriksa integritas data.</p></div> : <>
-            {invoices.data.length ? <TableFrame label="Daftar invoice layanan"><table className="ui-management-table ui-directory-table ui-invoice-table"><caption className="sr-only">Invoice per lansia dan bulan layanan</caption><thead><tr><th scope="col">Invoice / lansia</th><th scope="col">Bulan</th><th scope="col">Nominal</th><th scope="col">Status</th><th scope="col">Jatuh tempo</th><th scope="col">Tindakan</th></tr></thead><tbody>
-                {invoices.data.map((r) => <tr key={r.id}><td><p className="font-semibold">{r.number}</p><small>{r.resident.name_current ?? 'Nama kini tidak tersedia'}</small><small>{r.resident.id}</small></td><td>{r.billing_month.slice(0, 7)}</td><td className="ui-invoice-money">{formatPrice(r.amount)}</td><td><InvoiceStatus invoice={r} today={today} legacy={r.record_kind === 'legacy'} /></td><td>{dateLabel(r.due_date)}</td><td><Link href={r.detail_url} className="ui-management-link" aria-label={`Detail invoice ${r.number}`}>Detail</Link></td></tr>)}
-            </tbody></table></TableFrame> : <EmptyState
+            <TableFrame label="Daftar invoice layanan" emptyState={!invoices.data.length && <EmptyState icon={<NavigationIcon name="invoice" />}
                 title={invoices.total > 0 ? 'Halaman ini tidak memuat invoice' : filtered ? 'Belum ada invoice yang sesuai' : 'Belum ada invoice diterbitkan'}
                 description={invoices.total > 0 ? 'Kembali ke halaman sebelumnya atau terapkan ulang filter.' : filtered ? 'Ubah filter untuk melihat invoice lain.' : 'Gunakan Terbitkan invoice untuk memeriksa kelayakan melalui preview.'}
-            />}
+            />}>
+                <table className="ui-management-table ui-directory-table ui-invoice-table"><caption className="sr-only">Invoice per lansia dan bulan layanan</caption><thead><tr><th scope="col">Invoice / lansia</th><th scope="col">Bulan</th><th scope="col">Nominal</th><th scope="col">Status</th><th scope="col">Jatuh tempo</th><th scope="col">Tindakan</th></tr></thead><tbody>
+                    {invoices.data.map((r) => <tr key={r.id}><td><p className="font-semibold">{r.number}</p><small>{r.resident.name_current ?? 'Nama kini tidak tersedia'}</small><small>{r.resident.id}</small></td><td>{r.billing_month.slice(0, 7)}</td><td className="ui-invoice-money">{formatPrice(r.amount)}</td><td><InvoiceStatus invoice={r} today={today} legacy={r.record_kind === 'legacy'} /></td><td>{dateLabel(r.due_date)}</td><td><Link href={r.detail_url} className="ui-management-link" aria-label={`Detail invoice ${r.number}`}>Detail</Link></td></tr>)}
+                </tbody></table>
+            </TableFrame>
             <div className="ui-management-pagination ui-directory-pagination"><p>{invoices.total} invoice · Halaman {invoices.current_page} dari {invoices.last_page}</p><nav aria-label="Halaman invoice">{invoices.prev_page_url ? <Link href={invoices.prev_page_url} preserveState className="ui-button ui-button--secondary">Sebelumnya</Link> : <span aria-disabled="true">Sebelumnya</span>}{invoices.next_page_url ? <Link href={invoices.next_page_url} preserveState className="ui-button ui-button--secondary">Berikutnya</Link> : <span aria-disabled="true">Berikutnya</span>}</nav></div>
         </>}
         </section>

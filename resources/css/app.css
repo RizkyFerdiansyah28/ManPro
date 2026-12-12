@@ -326,25 +326,44 @@
 
     .ui-empty-state {
         display: grid;
+        min-width: 0;
+        align-content: center;
         justify-items: center;
-        gap: calc(var(--spacing) * 2);
+        gap: .875rem;
+        padding: clamp(1.75rem, 4vw, 3rem) 1rem;
+        border: 1px solid var(--color-ui-divider);
         border-radius: var(--radius-ui-panel);
-        background: var(--color-ui-canvas);
-        padding: calc(var(--spacing) * 10) calc(var(--spacing) * 6);
+        background: var(--color-ui-surface);
         text-align: center;
         overflow-wrap: anywhere;
     }
 
+    .ui-empty-state__message { display: grid; min-width: 0; justify-items: center; gap: .375rem; }
+
+    .ui-empty-state__icon {
+        display: grid;
+        place-items: center;
+        width: 2.625rem;
+        height: 2.625rem;
+        margin-bottom: .25rem;
+        border-radius: 50%;
+        background: var(--color-ui-primary-subtle);
+        color: var(--color-ui-primary-hover);
+    }
+
+    .ui-table-frame > .ui-empty-state { border: 0; border-radius: 0; }
+
     .ui-empty-state-title {
-        max-width: 65ch;
-        color: var(--color-ui-neutral);
+        max-width: 52ch;
+        color: var(--color-ui-text);
+        font-family: var(--font-ui-heading, var(--font-sans));
         font-size: var(--text-ui-body);
         line-height: var(--text-ui-body--line-height);
-        font-weight: 500;
+        font-weight: 600;
     }
 
     .ui-empty-state-description {
-        max-width: 65ch;
+        max-width: 48ch;
         color: var(--color-ui-text-secondary);
         font-size: var(--text-ui-caption);
         line-height: var(--text-ui-caption--line-height);
@@ -377,7 +396,7 @@
     }
 
     @media (forced-colors: active) {
-        .ui-status {
+        .ui-status, .ui-empty-state__icon {
             border: 1px solid CanvasText;
         }
 

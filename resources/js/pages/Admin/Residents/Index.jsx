@@ -59,7 +59,11 @@ export default function Index({ residents, filters, residentCounts }) {
                 </ManagementForm>
             </div>
             <section className="ui-management-list ui-directory-list">
-                {residents.data.length ? <TableFrame label="Daftar lansia">
+                <TableFrame label="Daftar lansia" emptyState={!residents.data.length && <EmptyState
+                    icon={<NavigationIcon name="resident" />} title="Belum ada lansia yang sesuai"
+                    description="Ubah pencarian atau filter, atau tambahkan data lansia baru."
+                    action={<Link href={base + '/create'} className="ui-button ui-button--primary">Tambah lansia</Link>}
+                />}>
                     <table className="ui-management-table ui-directory-table ui-residents-table"><caption className="sr-only">Daftar lansia</caption>
                         <thead><tr><th scope="col">Nama</th><th scope="col">Usia</th><th scope="col">Keluarga</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
                         <tbody>{residents.data.map((resident) => <tr key={resident.id}>
@@ -72,7 +76,7 @@ export default function Index({ residents, filters, residentCounts }) {
                             <td><Link href={`${base}/${resident.id}`} aria-label={`Lihat ${resident.name}`} className="ui-button ui-button--secondary ui-residents-detail">Detail <span aria-hidden="true">→</span></Link></td>
                         </tr>)}</tbody>
                     </table>
-                </TableFrame> : <EmptyState title="Belum ada lansia yang sesuai" description="Ubah pencarian atau filter, atau tambahkan data lansia baru." />}
+                </TableFrame>
                 <div className="ui-management-pagination ui-directory-pagination">
                     <p>{countLabel(residents.total)} lansia · Halaman {residents.current_page} dari {residents.last_page}</p>
                     <nav aria-label="Halaman daftar lansia">

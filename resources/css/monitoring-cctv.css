@@ -109,7 +109,6 @@ html:has(.ui-cctv-detail) { scrollbar-gutter: stable; }
 .ui-cctv-event-list li > .ui-monitoring-link { display: inline-flex; gap: .375rem; margin-inline-start: auto; font-size: var(--text-ui-caption); }
 .ui-cctv-event__icon { border-radius: 50%; background: var(--color-ui-info-subtle); color: var(--color-ui-info); }
 .ui-cctv-event__icon[data-type='fall'] { background: var(--color-ui-danger-subtle); color: var(--color-ui-danger); }
-.ui-cctv-events .ui-empty-state { border: 1px solid var(--color-ui-divider); background: var(--cctv-tint); }
 .ui-cctv-pagination nav {
     align-items: center;
     margin-top: 0;

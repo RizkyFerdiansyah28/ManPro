@@ -9,6 +9,8 @@ import { c3BuildInputs, c3TailwindInput } from '../Browser/billing-c3-build.mjs'
 
 const projectCss = readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
 const cssEntry = 'resources/css/app.css';
+const localStylesheets = [...projectCss.matchAll(/^@import '\.\/([a-z-]+\.css)';$/gm)]
+    .map(([, name]) => 'resources/css/' + name);
 
 function scratch(t) {
     const parent = realpathSync(tmpdir());
@@ -34,6 +36,7 @@ test('C3 CSS closes automatic scanning and rejects a new source or plugin direct
     assert.match(css, /tailwindcss' source\(none\)/);
     assert.match(css, /@source '\.\.\/views';/);
     assert.doesNotMatch(css, /storage\/framework\/views/);
+    assert.throws(() => c3TailwindInput(projectCss + "\n@import './unreviewed.css';"), /billing_c3_build_css_inputs_unreviewed/);
     assert.throws(() => c3TailwindInput(projectCss + "\n@source '../../outside';"), /billing_c3_build_css_inputs_unreviewed/);
     assert.throws(() => c3TailwindInput(projectCss + "\n@plugin '../../outside';"), /billing_c3_build_css_inputs_unreviewed/);
 });
@@ -41,14 +44,16 @@ test('C3 CSS closes automatic scanning and rejects a new source or plugin direct
 test('Vite emits the same CSS when an unpinned compiled view changes outside the source closure', async t => {
     const root = scratch(t);
     const css = write(root, cssEntry, projectCss);
-    write(root, 'resources/css/invoices.css', '');
+    for (const path of localStylesheets) {
+        write(root, path, readFileSync(new URL('../../' + path, import.meta.url), 'utf8'));
+    }
     write(root, 'resources/js/x.jsx', '<div className="bg-[#123456]" />');
     write(root, 'resources/views/x.blade.php', '<div class="bg-[#234567]"></div>');
     write(root, 'vendor/laravel/framework/src/Illuminate/Pagination/resources/views/x.blade.php', '<div class="bg-[#345678]"></div>');
     const view = write(root, 'storage/framework/views/generated.php', '<div class="bg-[#543210]"></div>');
     cpSync(new URL('../../node_modules/tailwindcss/', import.meta.url), join(root, 'node_modules/tailwindcss'), { recursive: true });
 
-    const pins = Object.fromEntries([cssEntry, 'resources/css/invoices.css', 'resources/js/x.jsx', 'resources/views/x.blade.php']
+    const pins = Object.fromEntries([cssEntry, ...localStylesheets, 'resources/js/x.jsx', 'resources/views/x.blade.php']
         .map(path => [path, true]));
     const render = async () => {
         const result = await build({
@@ -66,6 +71,16 @@ test('Vite emits the same CSS when an unpinned compiled view changes outside the
     assert.doesNotMatch(first, /#543210|#654321/);
     writeFileSync(view, '<div class="bg-[#654321]"></div>');
     assert.equal(await render(), first);
+    for (const path of localStylesheets) {
+        const stylesheet = join(root, path);
+        const original = readFileSync(stylesheet, 'utf8');
+        writeFileSync(stylesheet, original + "\n@source '../../outside';");
+        assert.throws(() => c3BuildInputs(root, pins).buildStart(), /billing_c3_build_css_inputs_unreviewed/);
+        writeFileSync(stylesheet, original);
+        const unpinned = { ...pins };
+        delete unpinned[path];
+        assert.throws(() => c3BuildInputs(root, unpinned).buildStart(), /billing_c3_build_input_unpinned/);
+    }
 });
 
 test('C3 build rejects unpinned files, hard links and inputs reached through a junction', t => {

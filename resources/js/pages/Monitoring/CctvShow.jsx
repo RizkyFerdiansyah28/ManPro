@@ -90,7 +90,7 @@ function CameraEvents({ events, name }) {
 
     return <MonitoringSection title="Notifikasi kamera ini" description={`Hingga 30 kejadian Fall dan Gait terbaru untuk ${name}. Diperbarui setiap 15 detik saat halaman aktif.`}
         actions={filters} className="ui-cctv-events">
-        {!visibleEvents.length ? <EmptyState title={events.length ? 'Tidak ada kejadian yang cocok dengan filter.' : 'Belum ada kejadian tercatat untuk kamera ini.'} />
+        {!visibleEvents.length ? <EmptyState icon={<NavigationIcon name="records" />} title={events.length ? 'Tidak ada kejadian yang cocok dengan filter.' : 'Belum ada kejadian tercatat untuk kamera ini.'} />
             : <ol className="ui-cctv-event-list">{rows.map(event => <CameraEvent key={event.id} event={event} />)}</ol>}
         <MonitoringSnapshotPagination label="notifikasi kamera" {...pagination} />
     </MonitoringSection>;

@@ -37,16 +37,24 @@ export default function Index({ rooms, filters, classes, roomSummary }) {
                     <Button processing={form.processing} variant="primary" type="submit" disabled={form.processing}>{form.processing ? 'Mencari…' : 'Terapkan'}</Button>
 
                 </ManagementForm>
-                {rooms.data.length ? <TableFrame label="Daftar kamar dan okupansi aktif"><table className="ui-management-table ui-directory-table ui-room-list__table"><caption className="sr-only">Daftar kamar dan okupansi aktif</caption>
-                    <thead><tr><th scope="col">Kamar</th><th scope="col">Kelas</th><th scope="col">Penghuni / kapasitas</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
-                    <tbody>{rooms.data.map((room) => <tr key={room.id}>
-                        <td><p className="font-semibold">{room.code}</p><small>{room.name}</small></td>
-                        <td>{room.service_class.name}<small>{room.service_class.room_type === 'private' ? 'Pribadi' : 'Bersama'}</small></td>
-                        <td>{room.active_occupancy} / {room.capacity}</td>
-                        <td><StatusBadge className="ui-room-status" tone={room.is_active ? 'positive' : 'neutral'}>{room.is_active ? 'Aktif' : 'Nonaktif'}</StatusBadge></td>
-                        <td><Link href={`/admin/rooms/${room.id}`} aria-label={`Lihat kamar ${room.code}`} className="ui-management-link">Detail</Link></td>
-                    </tr>)}</tbody>
-                </table></TableFrame> : <EmptyState title="Belum ada kamar yang sesuai" description="Ubah pencarian atau filter, atau tambahkan kamar baru." />}
+                <TableFrame label="Daftar kamar dan okupansi aktif" emptyState={!rooms.data.length && <EmptyState
+                    icon={<NavigationIcon name="bed" />}
+                    title="Belum ada kamar yang sesuai filter atau terdaftar"
+                    description="Tambahkan kamar baru atau ubah kata kunci pencarian, kelas layanan, dan status untuk menampilkan data."
+                    action={<Link href="/admin/rooms/create" className="ui-button ui-button--primary"><span aria-hidden="true">+</span> Tambah kamar</Link>}
+                />}>
+                    <table className="ui-management-table ui-directory-table ui-room-list__table">
+                        <caption className="sr-only">Daftar kamar dan okupansi aktif</caption>
+                        <thead><tr><th scope="col">Kamar</th><th scope="col">Kelas</th><th scope="col">Penghuni / kapasitas</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
+                        <tbody>{rooms.data.map((room) => <tr key={room.id}>
+                            <td><p className="font-semibold">{room.code}</p><small>{room.name}</small></td>
+                            <td>{room.service_class.name}<small>{room.service_class.room_type === 'private' ? 'Pribadi' : 'Bersama'}</small></td>
+                            <td>{room.active_occupancy} / {room.capacity}</td>
+                            <td><StatusBadge className="ui-room-status" tone={room.is_active ? 'positive' : 'neutral'}>{room.is_active ? 'Aktif' : 'Nonaktif'}</StatusBadge></td>
+                            <td><Link href={`/admin/rooms/${room.id}`} aria-label={`Lihat kamar ${room.code}`} className="ui-management-link">Detail</Link></td>
+                        </tr>)}</tbody>
+                    </table>
+                </TableFrame>
                 <div className="ui-management-pagination ui-directory-pagination"><p>{rooms.total} kamar · Halaman {rooms.current_page} dari {rooms.last_page}</p><nav aria-label="Halaman daftar kamar">{rooms.prev_page_url ? <Link href={rooms.prev_page_url} preserveState className="ui-button ui-button--secondary">Sebelumnya</Link> : <span aria-disabled="true">Sebelumnya</span>}{rooms.next_page_url ? <Link href={rooms.next_page_url} preserveState className="ui-button ui-button--secondary">Berikutnya</Link> : <span aria-disabled="true">Berikutnya</span>}</nav></div>
             </section>
         </ManagementLayout>

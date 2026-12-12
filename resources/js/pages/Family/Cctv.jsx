@@ -60,7 +60,7 @@ function ResidentCctv({ residents, initial }) {
                     Lihat detail lansia <span aria-hidden="true">→</span>
                 </Link>}
             </div>}
-            {residents.length === 0 ? <EmptyState title="Belum ada lansia yang terhubung dengan akun ini." />
+            {residents.length === 0 ? <EmptyState icon={<NavigationIcon name="resident" />} title="Belum ada lansia yang terhubung dengan akun ini." />
                 : pending ? <EmptyState title="Memuat akses CCTV…" />
                 : failure === 'denied' ? <EmptyState title="Akses CCTV ditolak." />
                 : failure ? <div className="space-y-3">

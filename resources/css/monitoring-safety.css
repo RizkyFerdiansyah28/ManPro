@@ -79,14 +79,6 @@
 .ui-safety-views__panel:focus-visible { outline: 2px solid var(--color-ui-focus); }
 .ui-safety-views__panel { min-width: 0; padding: var(--safety-panel-padding); border-radius: var(--radius-ui-control); }
 .ui-safety-views__panel > * + * { margin-top: 1rem; }
-.ui-safety-views__panel .ui-empty-state {
-    min-height: 7rem;
-    align-content: center;
-    padding: 1.25rem 1rem;
-    border: 1px solid var(--color-ui-divider);
-    background: var(--safety-tint);
-}
-.ui-safety-views .ui-empty-state-title { color: var(--color-ui-text); font-weight: 600; }
 
 .ui-safety-details .ui-monitoring-section__header { gap: .5rem 1rem; align-items: center; padding-bottom: .5rem; border: 0; }
 .ui-safety-details .ui-monitoring-section__header > div:first-child { flex-basis: 12rem; }

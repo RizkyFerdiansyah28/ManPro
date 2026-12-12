@@ -143,13 +143,14 @@ for (const [code, weekly, daily, cctv] of [['vip', true, true, true], ['class_2'
         const rows = [...html.matchAll(/<dt[^>]*>(.*?)<\/dt><dd[^>]*><span[^>]*>(.*?)<\/span><\/dd>/g)];
         const values = Object.fromEntries(rows.map((match) => [match[1], match[2]]));
         assert.equal(rows.length, 8);
-        assert.equal(values['Monitoring AI oleh petugas'], 'Ya');
+        assert.equal(values['Kamar privat'], code === 'vip' ? 'Ya' : 'Tidak');
+        assert.equal(values['Monitoring keselamatan oleh petugas'], 'Ya');
         assert.equal(values['Notifikasi darurat instan ke keluarga (setelah verifikasi)'], 'Ya');
         assert.equal(values['Riwayat insiden terverifikasi'], 'Ya');
         assert.equal(values['Rekap gait bulanan'], 'Ya');
         assert.equal(values['Rekap gait mingguan'], weekly ? 'Ya' : 'Tidak');
         assert.equal(values['Laporan gait harian'], daily ? 'Ya' : 'Tidak');
-        assert.equal(values['CCTV live untuk keluarga'], cctv ? 'Ya' : 'Tidak');
+        assert.equal(values['CCTV keluarga (simulasi)'], cctv ? 'Ya' : 'Tidak');
         assert.deepEqual(props, before);
     });
 }

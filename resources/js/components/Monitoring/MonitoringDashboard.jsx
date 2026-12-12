@@ -75,7 +75,7 @@ function CaregiverPriorityView({ filters, range, open, pending, recent, stats })
                             <time dateTime={record.occurred_at}>{formatMonitoringTime(record.occurred_at)}</time></p>
                     </div>
                     <Link href={record.fall.detail_url} className="ui-button ui-button--secondary">Buka detail insiden <span aria-hidden="true">→</span></Link>
-                </li>)}</ol> : <EmptyState title="Tidak ada insiden yang belum diakui." description="Insiden yang sedang ditangani tetap tersedia di antrean." />}
+                </li>)}</ol> : <EmptyState icon={<NavigationIcon name="incidents" />} title="Tidak ada insiden yang belum diakui." description="Insiden yang sedang ditangani tetap tersedia di antrean." />}
                 <div className="ui-monitoring-data-pagination">
                     <OperationPagination page={page} label="antrean prioritas" onPageChange={changePage} />
                 </div>

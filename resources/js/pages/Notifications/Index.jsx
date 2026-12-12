@@ -99,10 +99,9 @@ export default function Index({ records, filters, as_of, errors = {} }) {
             <InboxSummary summary={summary} asOf={as_of} />
             <MonitoringSection title="Inbox insiden" description="Status baca notifikasi terpisah dari status penanganan insiden."
                 actions={filter} className="ui-notifications__inbox">
-                {!records.data.length ? <div className="ui-notifications__empty">
-                    <span><NavigationIcon name="bell" /></span>
-                    <EmptyState title="Tidak ada notifikasi pada halaman dan filter ini." description="Periksa juga antrean insiden terbuka." />
-                </div> : <ul className="ui-notification-list">{records.data.map((record) => <li key={record.id} className={record.read_at ? 'ui-notification-item' : 'ui-notification-item ui-notification-item--unread'}>
+                {!records.data.length
+                    ? <EmptyState icon={<NavigationIcon name="bell" />} title="Tidak ada notifikasi pada halaman dan filter ini." description="Periksa juga antrean insiden terbuka." />
+                    : <ul className="ui-notification-list">{records.data.map((record) => <li key={record.id} className={record.read_at ? 'ui-notification-item' : 'ui-notification-item ui-notification-item--unread'}>
                     <div className="ui-notification-item__content">
                         <div className="ui-notification-item__meta">
                             <StatusBadge tone={record.read_at ? 'neutral' : 'info'}>{record.read_at ? 'Sudah dibaca' : 'Belum dibaca'}</StatusBadge>

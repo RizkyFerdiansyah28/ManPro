@@ -96,11 +96,7 @@
 .ui-monitoring-list-page .ui-monitoring-section__header > div:first-child { flex-basis: auto; }
 .ui-monitoring-list-page .ui-monitoring-section__actions { min-height: auto; }
 .ui-monitoring-list-page .ui-monitoring-section__body { padding: 0 var(--monitoring-list-panel-padding) var(--monitoring-list-panel-padding); }
-.ui-monitoring-list-page :is(.ui-monitoring-result-count, .ui-empty-state) { border: 1px solid var(--color-ui-divider); background: var(--monitoring-list-tint); }
-.ui-monitoring-list-page .ui-empty-state { min-height: 10rem; align-content: center; padding: 1.25rem 1rem; }
-.ui-monitoring-list-page .ui-empty-state > svg { margin-bottom: .25rem; color: var(--color-ui-primary-hover); }
-.ui-monitoring-list-page .ui-empty-state-title { font-weight: 600; color: var(--color-ui-text); }
-.ui-monitoring-list-page .ui-empty-state-description { max-width: 48ch; }
+.ui-monitoring-list-page .ui-monitoring-result-count { border: 1px solid var(--color-ui-divider); background: var(--monitoring-list-tint); }
 .ui-monitoring-list-page .ui-monitoring-pagination > nav { padding-top: .75rem; border-top: 1px solid var(--color-ui-divider); font-weight: 600; }
 .ui-monitoring-list-page .ui-monitoring-pagination nav > div { flex-wrap: wrap; gap: .5rem; }
 .ui-monitoring-list-page .ui-monitoring-pagination :is(a, [aria-disabled]) {

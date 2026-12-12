@@ -16,8 +16,9 @@ const id = '12345678-1234-4234-8234-123456789abc';
 const menus = {
     admin: ['/admin', '/admin/monitoring', '/admin/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/admin/accounts', '/admin/residents', '/admin/service-classes', '/admin/rooms', '/admin/cameras', '/admin/billing/invoices', '/admin/pembayaran', '/notifications'],
     perawat: ['/perawat', '/perawat/monitoring/cctv', '/monitoring/records', '/monitoring/open-incidents', '/monitoring/incidents', '/notifications'],
-    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/tagihan'],
+    keluarga: ['/keluarga', '/keluarga/residents', '/keluarga/monitoring/cctv', '/keluarga/insiden', '/keluarga/laporan-gait', '/keluarga/notifikasi', '/keluarga/tagihan'],
 };
+const sidebarSubtitles = { admin: 'Admin Panti', perawat: 'Perawat Panti', keluarga: 'Portal Keluarga' };
 const userFor = (role) => ({ id, role, name: 'Nama akun panjang '.repeat(16), home_url: menus[role]?.[0] ?? '/' });
 const sources = {};
 for (const path of ['layouts/AppLayout', 'components/navigation/NavigationDrawer', 'pages/Auth/Login', 'pages/Error']) {
@@ -85,18 +86,23 @@ for (const role of Object.keys(menus)) {
         assert.ok(aside);
         assert.match(html, /ui-shell--sidebar/);
         assert.deepEqual(links(aside).slice(1), menus[role]);
-        if (role === 'admin') {
-            assert.match(aside, /aria-label="Ringkaskan sidebar"[^>]*aria-expanded="true"/);
-            assert.match(aside, /ui-navigation__icon/);
-            assert.match(aside, /<a[^>]*class="ui-brand"[^>]*><img[^>]*src="\/resources\/images\/silansia-brand-mark\.png"[^>]*>.*<span class="ui-brand-subtitle">Admin Panti<\/span><\/span><\/a>/);
-        } else {
-            assert.doesNotMatch(aside, /ui-sidebar__toggle|ui-navigation__icon/);
-        }
+        const toggle = aside.match(/<button\b[^>]*class="ui-sidebar__toggle"[^>]*>/)?.[0];
+        assert.ok(toggle);
+        assert.match(toggle, /aria-label="Ringkaskan sidebar"/);
+        assert.match(toggle, /aria-expanded="true"/);
+        assert.equal(toggle.match(/aria-controls="([^"]+)"/)?.[1], aside.match(/<aside id="([^"]+)"/)?.[1]);
+        const navigation = aside.match(/<nav\b[\s\S]*?<\/nav>/)?.[0] ?? '';
+        assert.equal((navigation.match(/class="ui-navigation__icon"/g) ?? []).length, menus[role].length);
+        const brand = aside.match(/<a[^>]*class="ui-brand"[^>]*>[\s\S]*?<\/a>/)?.[0];
+        assert.ok(brand);
+        assert.match(brand, /<img[^>]*src="\/resources\/images\/silansia-brand-mark\.png"/);
+        assert.ok(brand.includes('<span class="ui-brand-subtitle">' + sidebarSubtitles[role] + '</span>'));
         assert.equal((html.match(/aria-label="Navigasi utama"/g) ?? []).length, 1);
         assert.equal((html.match(/Ringkasan notifikasi staf/g) ?? []).length, role === 'keluarga' ? 0 : 1);
         const topbar = html.match(/<header class="ui-shell__header(?: [^"]*)?">[\s\S]*?<\/header>/)[0];
         assert.doesNotMatch(topbar, /ui-navigation|ui-topbar__family-navigation|Lansia Keluarga/);
-        assert.equal(topbar.includes('ui-notification-compact'), role === 'admin');
+        assert.equal(topbar.includes('ui-notification-compact'), role !== 'keluarga');
+        assert.equal(topbar.includes('ui-topbar__portal'), role === 'keluarga');
         assert.ok(topbar.includes(userFor(role).name));
         assert.match(topbar, /Buka menu navigasi/);
         assert.equal((html.match(/>Keluar<\/button>/g) ?? []).length, 1);
@@ -142,6 +148,9 @@ for (const [url, active] of [
     ['/keluarga', '/keluarga'],
     ['/keluarga/residents?search=privat', '/keluarga/residents'],
     ['/keluarga/residents/' + id, '/keluarga/residents'],
+    ['/keluarga/insiden', '/keluarga/insiden'],
+    ['/keluarga/laporan-gait', '/keluarga/laporan-gait'],
+    ['/keluarga/notifikasi', '/keluarga/notifikasi'],
 ]) {
     test('UI-7 active sidebar keluarga pada ' + url, async () => {
         const html = await page('AppLayout', {}, 'keluarga', url);
@@ -174,6 +183,12 @@ for (const open of [false, true]) {
         assert.match(close, /type="button"/);
         assert.doesNotMatch(html, /<dialog[^>]*\sopen(?:=|>)/); // opened by showModal(), not SSR.
         assert.deepEqual(links(html), open ? ['/keluarga', ...menus.keluarga] : []);
+        assert.equal((html.match(/aria-label="Navigasi utama"/g) ?? []).length, open ? 1 : 0);
+        if (open) {
+            assert.deepEqual([...html.matchAll(/class="ui-navigation__heading">([^<]*)<\/p>/g)].map((match) => match[1]),
+                ['Utama', 'Pemantauan', 'Notifikasi', 'Billing']);
+            assert.match(html, /<a\b[^>]*aria-current="page"[^>]*href="\/keluarga\/residents"/);
+        }
         assert.doesNotMatch(html, /Ringkasan notifikasi staf|href="\/(?:admin|perawat|monitoring|notifications)/);
     });
 }
@@ -371,12 +386,19 @@ test('UI-7 cleanup modal menghapus listener, mempertahankan overflow, dan memuli
 
 test('UI-7 family/staf memakai breakpoint dan lebar sidebar yang sama; token dan reflow tetap', () => {
     const css = fs.readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8');
+    const sidebarCss = fs.readFileSync(new URL('../../resources/css/admin-sidebar.css', import.meta.url), 'utf8');
     assert.equal(desktopNavigationQuery, '(min-width: 80rem)');
-    const desktop = css.slice(css.indexOf('@media (min-width: 80rem)'));
+    const desktop = css.split('@media ' + desktopNavigationQuery + ' {')[1]?.split('@media')[0] ?? '';
+    const collapsed = sidebarCss.split('@media ' + desktopNavigationQuery + ' {')[1]?.split('@media')[0] ?? '';
     assert.match(desktop, /\.ui-shell--sidebar\s*\{[^}]*grid-template-columns:\s*15rem minmax\(0, 1fr\)/);
+    assert.match(collapsed, /\.ui-shell--sidebar\.ui-shell--sidebar-collapsed\s*\{[^}]*grid-template-columns:\s*4\.75rem minmax\(0, 1fr\)/);
     assert.match(desktop, /\.ui-topbar__menu\s*\{[^}]*display: none/);
+    assert.match(css, /\.ui-sidebar\s*\{[^}]*display: none/);
     assert.doesNotMatch(css, /ui-topbar__family-navigation|ui-navigation--compact/);
-    assert.match(css, /\.ui-topbar__identity[^}]*display: block/);
+    assert.match(css, /\.ui-topbar__identity\s*\{[^}]*min-width: 0/);
+    assert.match(css, /\.ui-topbar__name\s*\{[^}]*display: none[^}]*overflow-wrap: anywhere/);
+    const tablet = css.split('@media (min-width: 48rem) {').find((block) => block.includes('.ui-topbar__name { display: block; }'));
+    assert.match(tablet?.split('@media')[0] ?? '', /\.ui-topbar__name\s*\{[^}]*display: block/);
     assert.match(css, /prefers-reduced-motion: reduce/);
     const scoped = css.slice(css.indexOf('/* UI-7:'));
     assert.match(scoped, /max-width: 31rem/);

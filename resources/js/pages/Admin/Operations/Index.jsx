@@ -4,6 +4,7 @@ import ManagementPageHeader from '../../../components/Management/ManagementPageH
 import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import OperationPagination from '../../../components/OperationPagination';
 import OperationSummary from '../../../components/OperationSummary';
+import EmptyState from '../../../components/ui/EmptyState';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import TableFrame from '../../../components/ui/TableFrame';
 import formatOperationalTime from '../../../utils/formatOperationalTime';
@@ -43,7 +44,7 @@ export default function Index({ resident, operations, stays, enrollments, initia
                 <Link href={enrollmentsUrl} preserveScroll aria-current={showEnrollments ? 'page' : undefined}><NavigationIcon name="class" />Riwayat enrollment <span>{countFormat.format(enrollments.total)}</span></Link>
             </nav>
             <div hidden={showEnrollments}>
-                {stays.data.length ? <TableFrame label="Tabel riwayat masa tinggal">
+                <TableFrame label="Tabel riwayat masa tinggal" emptyState={!stays.data.length && <EmptyState title="Belum ada riwayat masa tinggal." icon={<NavigationIcon name="bed" />} />}>
                     <table className="ui-management-table ui-directory-table ui-resident-history__table">
                         <thead><tr><th scope="col">Kamar</th><th scope="col">Kelas layanan</th><th scope="col">Mulai</th><th scope="col">Selesai</th></tr></thead>
                         <tbody>{stays.data.map((stay) => <tr key={stay.id}>
@@ -53,11 +54,11 @@ export default function Index({ resident, operations, stays, enrollments, initia
                             <td><PeriodEnd value={stay.ended_at} /></td>
                         </tr>)}</tbody>
                     </table>
-                </TableFrame> : <p className="ui-resident-history__empty">Belum ada riwayat masa tinggal.</p>}
+                </TableFrame>
                 <OperationPagination page={stays} label="riwayat masa tinggal" />
             </div>
             <div hidden={!showEnrollments}>
-                {enrollments.data.length ? <TableFrame label="Tabel riwayat enrollment">
+                <TableFrame label="Tabel riwayat enrollment" emptyState={!enrollments.data.length && <EmptyState title="Belum ada riwayat enrollment." icon={<NavigationIcon name="class" />} />}>
                     <table className="ui-management-table ui-directory-table ui-resident-history__table">
                         <thead><tr><th scope="col">Kelas layanan</th><th scope="col">Snapshot tarif</th><th scope="col">Mulai</th><th scope="col">Selesai</th></tr></thead>
                         <tbody>{enrollments.data.map((enrollment) => <tr key={enrollment.id}>
@@ -67,7 +68,7 @@ export default function Index({ resident, operations, stays, enrollments, initia
                             <td><PeriodEnd value={enrollment.ended_at} /></td>
                         </tr>)}</tbody>
                     </table>
-                </TableFrame> : <p className="ui-resident-history__empty">Belum ada riwayat enrollment.</p>}
+                </TableFrame>
                 <OperationPagination page={enrollments} label="riwayat enrollment" />
             </div>
         </section>

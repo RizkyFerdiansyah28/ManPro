@@ -10,6 +10,7 @@ const resident = { id, name: 'Lansia fixture', birth_date: '1950-01-02', family:
 const camera = { id, room: { id: second }, name: 'Kamera fixture', source_type: 'rtsp', version: 'a'.repeat(64), is_active: false };
 const room = { id, code: 'UJI', service_class: { id: second }, name: 'Kamar fixture', capacity: 2 };
 const event = () => ({ prevented: 0, preventDefault() { this.prevented++; } });
+const click = { currentTarget: { isConnected: true } };
 
 function walk(node, visit) {
     if (!node || typeof node !== 'object') return;
@@ -60,7 +61,7 @@ function mockForm(data = {}) {
     };
 }
 
-test('camera deletion sends one versioned DELETE only after explicit confirmation', () => {
+test('camera deletion sends one versioned DELETE only after explicit confirmation', async () => {
     const path = 'components/CameraDeleteAction';
     for (const [reason, processing, accepted, submitted] of [
         [null, false, true, true],
@@ -71,10 +72,10 @@ test('camera deletion sends one versioned DELETE only after explicit confirmatio
         const form = mockForm(initial(path).form);
         form.processing = processing;
         let prompts = 0;
-        handler(path, 'remove', {
+        await handler(path, 'remove', {
             form, camera: { ...camera, room, deletion_block_reason: reason },
-            window: { confirm(message) { prompts++; assert.match(message, /Tindakan ini permanen/); return accepted; } },
-        })();
+            confirm({ description }) { prompts++; assert.match(description, /Tindakan ini permanen/); return accepted; },
+        })(click);
         assert.equal(prompts, reason === null && !processing ? 1 : 0);
         assert.deepEqual(form.requests, submitted ? [{
             method: 'delete', url: '/admin/cameras/' + id,
@@ -84,14 +85,14 @@ test('camera deletion sends one versioned DELETE only after explicit confirmatio
     }
 });
 
-test('camera archive submits only a confirmed eligible request bound to the displayed version', () => {
+test('camera archive submits only a confirmed eligible request bound to the displayed version', async () => {
     const path = 'components/CameraArchiveAction';
     for (const [reason, accepted, expected] of [[null, true, 1], [null, false, 0], ['Kamera sudah diarsipkan.', true, 0]]) {
         const form = mockForm(initial(path).form);
-        handler(path, 'archive', {
+        await handler(path, 'archive', {
             form, camera: { ...camera, room, archive_block_reason: reason },
-            window: { confirm: () => accepted },
-        })();
+            confirm: () => accepted,
+        })(click);
         assert.equal(form.requests.length, expected);
         if (expected) {
             assert.deepEqual(form.requests[0], {
@@ -191,14 +192,14 @@ test('reset password memakai endpoint existing dan reset seluruh isian pada fini
     assert.deepEqual(form.resets, [[]]);
 });
 
-test('status akun mempertahankan konfirmasi, preserveScroll, dan pelepasan pending', () => {
+test('status akun mempertahankan konfirmasi, preserveScroll, dan pelepasan pending', async () => {
     const target = { id, name: 'Fixture', is_active: true };
     const calls = [], pendingValues = [];
     const router = { post: (...arguments_) => { calls.push(arguments_); } };
     const bindings = { pending: null, router, setPending: (value) => pendingValues.push(value) };
-    handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, window: { confirm: () => false } })(target);
+    await handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, confirm: () => false })(target, click);
     assert.equal(calls.length, 0);
-    handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, window: { confirm: () => true } })(target);
+    await handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, confirm: () => true })(target, click);
     assert.equal(calls.length, 1);
     assert.equal(calls[0][0], '/admin/accounts/' + id + '/deactivate');
     assert.deepEqual(calls[0][1], {});
@@ -206,7 +207,7 @@ test('status akun mempertahankan konfirmasi, preserveScroll, dan pelepasan pendi
     calls[0][2].onStart();
     calls[0][2].onFinish();
     assert.deepEqual(pendingValues, [id, null]);
-    handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, pending: id, window: { confirm: () => true } })(target);
+    await handler('pages/Admin/Accounts/Index', 'changeStatus', { ...bindings, pending: id, confirm: () => true })(target, click);
     assert.equal(calls.length, 1);
 });
 test('pencarian kamar stay tidak menambah parameter atau opsi GET', () => {
@@ -287,30 +288,44 @@ test('handler aktivasi hanya mengirim kelas tersimpan dan konfirmasi melalui end
     }
 });
 
-for (const accepted of [false, true]) {
-    test('reassign keluarga mempertahankan konfirmasi, referensi lama, dan isian; persetujuan=' + accepted, () => {
-        const data = { family_id: id, current_family_id: second, confirm_reassignment: true };
-        const family = mockForm(data);
-        let message;
-        handler('pages/Admin/Residents/Edit', 'reassign', { family, resident, window: { confirm: (value) => { message = value; return accepted; } } })(event());
-        assert.match(message, /kehilangan akses/);
-        assert.deepEqual(family.data, data);
-        assert.equal(family.requests.length, Number(accepted));
-        if (accepted) assert.deepEqual(family.requests[0], { method: 'post', url: '/admin/residents/' + id + '/family', data, options: undefined });
-        assert.deepEqual(family.resets, []);
-    });
-    test('perubahan kelas kamar tetap membutuhkan konfirmasi; persetujuan=' + accepted, () => {
-        const form = mockForm({ service_class_id: id, current_service_class_id: second, confirm_class_change: true, capacity: '1' });
-        handler('pages/Admin/Rooms/Edit', 'save', { form, room, window: { confirm: () => accepted } })(event());
-        assert.equal(form.requests.length, Number(accepted));
-        assert.equal(form.data.current_service_class_id, second);
-    });
-    test('pemindahan kamera tetap membutuhkan konfirmasi; persetujuan=' + accepted, () => {
-        const form = mockForm({ room_id: id, current_room_id: second, source_reference: '', version: camera.version, confirm_reassignment: true });
-        handler('pages/Admin/Cameras/Edit', 'save', { form, camera, window: { confirm: () => accepted } })(event());
-        assert.equal(form.requests.length, Number(accepted));
-        assert.equal(form.data.current_room_id, second);
-    });
+for (const [path, action, binding, data, scope, expectedUrl] of [
+    ['Residents/Edit', 'reassign', 'family', { family_id: id, current_family_id: second, confirm_reassignment: true }, { resident }, '/admin/residents/' + id + '/family'],
+    ['Rooms/Edit', 'save', 'form', { service_class_id: id, current_service_class_id: second, confirm_class_change: true, capacity: '1' }, { room }, '/admin/rooms/' + id],
+    ['Cameras/Edit', 'save', 'form', { room_id: id, current_room_id: second, source_reference: '', version: camera.version, confirm_reassignment: true }, { camera, keepRoom: false }, '/admin/cameras/' + id],
+]) {
+    for (const accepted of [false, true]) {
+        test('konfirmasi form tidak mengubah payload atau mengirim sebelum disetujui: ' + path + '/' + accepted, async () => {
+            const form = mockForm(data);
+            const { ast, code } = source('pages/Admin/' + path);
+            let options;
+            walk(ast, node => {
+                if (node.type === 'JSXAttribute' && node.name.name === 'confirmation') options = node.value.expression;
+            });
+            assert.ok(options);
+            const bindings = { ...scope, [binding]: form };
+            const confirmation = Function(...Object.keys(bindings), 'return (' + code.slice(options.start, options.end) + ')')(...Object.values(bindings));
+            assert.ok(confirmation.title && confirmation.description && confirmation.confirmLabel);
+            let resolve;
+            const choice = new Promise(accept => { resolve = accept; });
+            const onSubmit = handler('pages/Admin/' + path, action, bindings);
+            const submit = handler('components/Management/ManagementForm', 'submit', {
+                form, confirmation, onSubmit, confirm: () => choice, latch: { current: false },
+                submitting: { current: false }, submitManagementForm,
+            });
+            const result = submit({ ...event(), ...click });
+            assert.equal(form.requests.length, 0);
+            resolve(accepted);
+            await result;
+            assert.equal(form.requests.length, Number(accepted));
+            if (accepted) {
+                assert.equal(form.requests[0].url, expectedUrl);
+                assert.equal(form.requests[0].method, action === 'reassign' ? 'post' : 'patch');
+                assert.deepEqual(form.requests[0].data, data);
+            }
+            assert.deepEqual(form.data, data);
+            assert.deepEqual(form.resets, []);
+        });
+    }
 }
 for (const path of ['Create', 'Edit']) {
     test('sumber privat tidak dipantulkan; hanya isian sumber baru dibersihkan pada validation/success: ' + path, () => {
@@ -333,10 +348,10 @@ for (const [path, name, bindings, initialData, url] of [
     ['pages/Admin/Residents/Show', 'changeStatus', { resident: { ...resident, is_active: true } }, { confirm_status_change: true }, '/admin/residents/' + id + '/deactivate'],
 ]) {
     for (const accepted of [false, true]) {
-        test('tindakan mempertahankan konfirmasi dan endpoint ' + path + '/' + accepted, () => {
+        test('tindakan mempertahankan konfirmasi dan endpoint ' + path + '/' + accepted, async () => {
             const form = mockForm(initialData);
-            const fn = handler(path, name, { ...bindings, form, status: form, window: { confirm: () => accepted } });
-            fn();
+            const fn = handler(path, name, { ...bindings, form, status: form, confirm: () => accepted });
+            await fn(click);
             assert.equal(form.requests.length, Number(accepted));
             if (accepted) {
                 assert.equal(form.requests[0].method, 'post');
@@ -344,7 +359,7 @@ for (const [path, name, bindings, initialData, url] of [
                 assert.deepEqual(form.requests[0].data, { ...initialData, ...(path.includes('CameraStatus') ? { version: camera.version } : {}) });
             }
             form.processing = true;
-            fn();
+            await fn(click);
             assert.equal(form.requests.length, Number(accepted));
         });
     }
@@ -368,30 +383,71 @@ test('submit latch menolak pengiriman ganda dan processing, kemudian pulih setel
 });
 
 function navigationFixture() {
-    let before;
-    let removed = 0;
     const windowTarget = new EventTarget();
+    windowTarget.document = new EventTarget();
+    windowTarget.location = { href: 'http://localhost/admin/edit' };
     const state = { dirty: false, submitting: false };
     let answer = false, prompts = 0;
-    const cleanup = protectManagementInput({
-        router: { on: (name, callback) => { assert.equal(name, 'before'); before = callback; return () => { removed++; }; } },
-        windowTarget, current: () => state, confirm: (message) => { assert.match(message, /belum disimpan/); prompts++; return answer; },
+    const requests = [];
+    const navigate = (visit = { url: '/admin', method: 'get' }) => {
+        const visitEvent = new Event('inertia:before', { cancelable: true });
+        visitEvent.detail = { visit };
+        windowTarget.document.dispatchEvent(visitEvent);
+        return visitEvent.defaultPrevented;
+    };
+    const register = current => protectManagementInput({
+        router: { visit(url, options) { if (!navigate({ url, ...options })) requests.push({ url, ...options }); } },
+        windowTarget, current, confirm: ({ description }) => { assert.match(description, /belum disimpan/); prompts++; return answer; },
     });
-    return { state, windowTarget, cleanup, navigate: () => { const e = event(); before(e); return e.prevented; }, answer: (value) => { answer = value; }, prompts: () => prompts, removed: () => removed };
+    const cleanup = register(() => state);
+    return { state, windowTarget, cleanup, navigate, requests, register, answer: value => { answer = value; }, prompts: () => prompts };
 }
-test('guard hanya memperingatkan isian kotor; batal mempertahankan input dan submit sendiri lolos', () => {
+test('guard hanya memperingatkan isian kotor; batal mempertahankan input dan submit sendiri lolos', async () => {
     const fixture = navigationFixture();
-    assert.equal(fixture.navigate(), 0);
+    assert.equal(fixture.navigate(), false);
     fixture.state.dirty = true;
-    assert.equal(fixture.navigate(), 1);
+    assert.equal(fixture.navigate(), true);
+    await Promise.resolve();
     assert.equal(fixture.state.dirty, true);
+    assert.deepEqual(fixture.requests, []);
     fixture.answer(true);
-    assert.equal(fixture.navigate(), 0);
+    const onSuccess = () => {};
+    assert.equal(fixture.navigate({ url: '/admin?page=2', method: 'get', id: 'cancelled', preserveState: true, onSuccess }), true);
+    await Promise.resolve();
+    assert.deepEqual(fixture.requests, [{ url: '/admin?page=2', method: 'get', preserveState: true, onSuccess }]);
     fixture.state.submitting = true;
-    assert.equal(fixture.navigate(), 0);
+    assert.equal(fixture.navigate(), false);
     assert.equal(fixture.prompts(), 2);
     fixture.cleanup();
-    assert.equal(fixture.removed(), 1);
+    fixture.state.submitting = false;
+    assert.equal(fixture.navigate(), false);
+});
+test('dua editor kotor menampilkan satu dialog dan tidak melanjutkan kunjungan kedua', async () => {
+    const fixture = navigationFixture();
+    fixture.state.dirty = true;
+    const other = fixture.register(() => ({ dirty: true, submitting: false }));
+    let resolve;
+    fixture.answer(new Promise(accept => { resolve = accept; }));
+    assert.equal(fixture.navigate({ url: '/admin', method: 'get' }), true);
+    assert.equal(fixture.navigate({ url: '/logout', method: 'post' }), true);
+    assert.equal(fixture.prompts(), 1);
+    resolve(true);
+    await Promise.resolve();
+    assert.deepEqual(fixture.requests, [{ url: '/admin', method: 'get' }]);
+    other();
+    fixture.cleanup();
+});
+test('persetujuan kunjungan lama tidak dikirim setelah halaman berganti', async () => {
+    const fixture = navigationFixture();
+    fixture.state.dirty = true;
+    let resolve;
+    fixture.answer(new Promise(accept => { resolve = accept; }));
+    assert.equal(fixture.navigate({ url: '/logout', method: 'post' }), true);
+    fixture.windowTarget.location.href = 'http://localhost/admin/rooms';
+    resolve(true);
+    await Promise.resolve();
+    assert.deepEqual(fixture.requests, []);
+    fixture.cleanup();
 });
 test('beforeunload hanya mencegah kehilangan isian kotor, cleanup melepas listener', () => {
     const fixture = navigationFixture();

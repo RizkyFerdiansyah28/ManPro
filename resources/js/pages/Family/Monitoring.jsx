@@ -81,7 +81,7 @@ function MonitoringScreen({ mode, residents, selected, access, as_of, records, p
                     <Button type="submit" processing={busy} disabled={busy}>Terapkan</Button>
                 </form>
             </section>}
-            {!selected ? <EmptyState title="Belum ada lansia terhubung" description="Hubungi Admin panti bila hubungan keluarga perlu diperbarui." />
+            {!selected ? <EmptyState icon={<NavigationIcon name="resident" />} title="Belum ada lansia terhubung" description="Hubungi Admin panti bila hubungan keluarga perlu diperbarui." />
                 : <section className="ui-family-section" aria-labelledby="family-monitoring-result">
                     <div className="ui-family-section__header ui-family-monitoring__result-heading">
                         <div><h2 id="family-monitoring-result">{gait ? 'Ringkasan observasi' : mode === 'notifications' ? 'Pemberitahuan terbaru' : 'Kejadian terverifikasi'}</h2>
@@ -111,7 +111,7 @@ function IncidentList({ mode, records, residentId }) {
                 </div>
             </div>
             <StatusBadge tone={row.status === 'resolved' ? 'positive' : 'info'}>{row.status === 'resolved' ? 'Selesai ditangani' : 'Dalam penanganan'}</StatusBadge>
-        </li>)}</ol> : <EmptyState title="Belum ada kejadian terverifikasi yang dapat ditampilkan" />}
+        </li>)}</ol> : <EmptyState icon={<NavigationIcon name="incidents" />} title="Belum ada kejadian terverifikasi yang dapat ditampilkan" />}
         <div className="ui-monitoring-pagination ui-monitoring-data-pagination ui-family-monitoring__pager">
             <OperationPagination page={records} label={notifications ? 'notifikasi darurat' : 'riwayat insiden'}
                 afterSummary={notifications && <Link href={'/keluarga/insiden?' + new URLSearchParams({ resident_id: residentId })} className="ui-family-link">Lihat riwayat insiden <span aria-hidden="true">→</span></Link>} />
@@ -124,7 +124,7 @@ function GaitSummary({ counts }) {
         {counts.length ? <dl className="ui-family-monitoring__metrics">{categories.map(([key, label, tone, icon]) => <div key={key}>
             <dt><StatusBadge tone={tone}>{label}</StatusBadge><NavigationIcon name={icon} /></dt>
             <dd>{counts.find(row => row.category === key)?.total ?? 0}</dd>
-        </div>)}</dl> : <EmptyState title="Belum ada observasi yang dapat ditampilkan" description="Observasi yang belum dapat dikaitkan dengan lansia tidak masuk laporan ini." />}
+        </div>)}</dl> : <EmptyState icon={<NavigationIcon name="resident" />} title="Belum ada observasi yang dapat ditampilkan" description="Observasi yang belum dapat dikaitkan dengan lansia tidak masuk laporan ini." />}
         <p className="ui-family-monitoring__note">Angka merangkum jumlah observasi aktivitas berjalan yang tercatat pada periode terpilih.</p>
     </div>;
 }

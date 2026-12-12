@@ -37,7 +37,7 @@ export default function Index({ classes }) {
                     {!item.is_canonical && <p role="alert" className="ui-management-note ui-management-note--danger">Konfigurasi manfaat perlu diperiksa operator.</p>}
                     <Link href={`/admin/service-classes/${item.id}`} aria-label={`Lihat kelas layanan ${item.name}`} className="ui-button ui-button--primary">Lihat detail <span aria-hidden="true">→</span></Link>
                 </section>
-            ))}</div> : <EmptyState title="Belum ada kelas layanan" description="Hubungi operator untuk menyiapkan data kelas resmi." />}
+            ))}</div> : <EmptyState icon={<NavigationIcon name="class" />} title="Belum ada kelas layanan" description="Hubungi operator untuk menyiapkan data kelas resmi." />}
         </ManagementLayout>
     );
 }

@@ -1,13 +1,19 @@
 import { useForm } from '@inertiajs/react';
 import ManagementActionFeedback from './Management/ManagementActionFeedback';
 import Button from './ui/Button';
+import { useConfirmation } from './ui/ConfirmationProvider';
 
 export default function CameraArchiveAction({ camera }) {
     const form = useForm({ confirm_archive: true });
+    const confirm = useConfirmation();
 
-    function archive() {
+    async function archive({ currentTarget }) {
         if (form.processing || camera.archive_block_reason !== null) return;
-        if (!window.confirm(`Arsipkan kamera ${camera.name} di kamar ${camera.room.code}? Histori dipertahankan dan kamar tersedia untuk kamera pengganti.`)) return;
+        if (!await confirm({
+            title: 'Arsipkan kamera?',
+            description: `Kamera ${camera.name} akan diarsipkan. Riwayat tetap tersimpan dan kamar ${camera.room.code} dapat dipakai untuk kamera pengganti.`,
+            confirmLabel: 'Arsipkan kamera', icon: 'camera',
+        }) || !currentTarget.isConnected) return;
         form.transform((data) => ({ ...data, version: camera.version }));
         form.post(`/admin/cameras/${camera.id}/archive`, { preserveScroll: true, errorBag: `archiveCamera-${camera.id}` });
     }

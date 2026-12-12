@@ -4,6 +4,8 @@ import ManagementLayout from '../../../../components/Management/ManagementLayout
 import ManagementPageHeader from '../../../../components/Management/ManagementPageHeader';
 import { BillingNote, BillingRecordHeader, BillingTabs } from '../../../../components/Billing/AdminBillingParts';
 import { Fact, InvoiceStatus, dateLabel, servicePeriodLabel, useInvoiceDay } from '../../../../components/Billing/InvoiceParts';
+import NavigationIcon from '../../../../components/navigation/NavigationIcon';
+import EmptyState from '../../../../components/ui/EmptyState';
 import { fullCyclePolicy, invoice as validateInvoice, invoiceBase } from '../../../../utils/billing/contracts';
 import formatPrice from '../../../../utils/formatPrice';
 
@@ -37,7 +39,7 @@ export function InvoiceDetailContent({ invoice: item }) {
     </dl> : <p className="ui-management-note ui-management-note--warning">Invoice legacy belum memiliki snapshot revisi terkelola.</p>;
     const history = item.actions.length ? <ol className="ui-invoice-history">
         {item.actions.map(action => <li key={action.sequence}><p>{actionLabels[action.action]}</p><p className="ui-field-hint">{dateLabel(action.occurred_at, true)}</p></li>)}
-    </ol> : <p>Belum ada riwayat penerbitan terkelola untuk invoice ini.</p>;
+    </ol> : <EmptyState icon={<NavigationIcon name="records" />} title="Belum ada riwayat penerbitan terkelola untuk invoice ini." />;
 
     return <>
         <BillingRecordHeader number={item.number} badges={<InvoiceStatus invoice={item} today={today} legacy={item.record_kind === 'legacy'} />}>

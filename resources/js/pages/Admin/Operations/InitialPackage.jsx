@@ -79,7 +79,7 @@ function InitialPackageForm({ path, title, classes, selection, minimumStartDate,
             <Button type="submit" processing={form.processing} disabled={form.processing || !form.data.service_class_id || !form.data.planned_start_on}>
                 <NavigationIcon name="eye" />Tampilkan pratinjau
             </Button>
-        </ManagementForm> : <EmptyState title="Belum ada paket yang dapat dipilih" description="Pastikan kelas aktif, tarif bulanan sudah diatur, dan manfaat kelas sesuai ketentuan." />}
+        </ManagementForm> : <EmptyState icon={<NavigationIcon name="class" />} title="Belum ada paket yang dapat dipilih" description="Pastikan kelas aktif, tarif bulanan sudah diatur, dan manfaat kelas sesuai ketentuan." />}
         {preview && <>
             <BillingStats label="Ringkasan paket awal" items={[
                 { title: `${preview.name} · Tarif bulanan`, value: formatPrice(preview.monthly_price), icon: 'class',

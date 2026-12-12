@@ -1,15 +1,17 @@
 import { createContext, useContext, useEffect, useId, useRef } from 'react';
 import { router } from '@inertiajs/react';
+import { useConfirmation } from '../ui/ConfirmationProvider';
 import { focusManagementErrors, managementErrorTarget, protectManagementInput, submitManagementForm } from '../../utils/managementForm';
 
 const FormContext = createContext(null);
 
-export default function ManagementForm({ form, label, kind = 'editor', onSubmit, children, renderActions }) {
+export default function ManagementForm({ form, label, kind = 'editor', onSubmit, confirmation, children, renderActions }) {
     const id = useId();
     const element = useRef(null);
     const summary = useRef(null);
     const latch = useRef(false);
     const submitting = useRef(false);
+    const confirm = useConfirmation();
     const current = useRef(null);
     current.current = { dirty: form.isDirty && !form.recentlySuccessful, submitting: submitting.current };
     const errorsKey = JSON.stringify(form.errors);
@@ -22,8 +24,16 @@ export default function ManagementForm({ form, label, kind = 'editor', onSubmit,
         if (kind !== 'editor') return;
         return protectManagementInput({ router, windowTarget: window,
             current: () => ({ ...current.current, submitting: submitting.current }),
-            confirm: (message) => window.confirm(message) });
-    }, [kind]);
+            confirm });
+    }, [kind, confirm]);
+
+    async function submit(event) {
+        event.preventDefault();
+        if (form.processing || latch.current) return;
+        const element = event.currentTarget;
+        if (confirmation && (!await confirm(confirmation) || !element.isConnected)) return;
+        submitManagementForm({ event, processing: form.processing, latch, submitting, submit: onSubmit });
+    }
 
     const summaryId = `${id}-errors`;
     const unsaved = kind === 'editor' && form.isDirty && !form.recentlySuccessful
@@ -31,7 +41,7 @@ export default function ManagementForm({ form, label, kind = 'editor', onSubmit,
     return <FormContext.Provider value={{ errors: form.errors, id, summaryId }}>
         <form ref={element} aria-label={label} aria-busy={form.processing || undefined}
             className={`ui-management-form ui-management-form--${kind}`}
-            onSubmit={(event) => submitManagementForm({ event, processing: form.processing, latch, submitting, submit: onSubmit })}>
+            onSubmit={submit}>
             {Object.keys(form.errors).length > 0 && <div id={summaryId} ref={summary} tabIndex={-1} role="alert" className="ui-management-error-summary">
                 <p className="ui-management-error-summary__title">Periksa isian sebelum melanjutkan</p>
                 <ul>{Object.entries(form.errors).map(([field, message]) => <li key={field}>

@@ -36,7 +36,11 @@ export default function Index({ cameras, filters, cameraSummary }) {
                 <Button processing={form.processing} variant="primary" type="submit">{form.processing ? 'Mencari…' : 'Terapkan'}</Button>
                 {form.data.room_id && <Button className="ui-camera-list__clear" variant="secondary" type="button" onClick={() => form.setData('room_id', '')}>Hapus filter kamar lalu terapkan</Button>}
             </ManagementForm>
-            {cameras.data.length ? <TableFrame label="Daftar konfigurasi kamera">
+            <TableFrame label="Daftar konfigurasi kamera" emptyState={!cameras.data.length && <EmptyState
+                icon={<NavigationIcon name="camera" />} title="Belum ada kamera yang sesuai pencarian."
+                description="Ubah pencarian atau filter status, atau daftarkan kamera baru."
+                action={<Link href="/admin/cameras/create" className="ui-button ui-button--primary">Daftarkan kamera</Link>}
+            />}>
                 <table className="ui-management-table ui-directory-table ui-camera-list__table">
                     <caption className="sr-only">Daftar konfigurasi kamera</caption>
                     <thead><tr><th scope="col">Kamera</th><th scope="col">Kamar / kelas</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
@@ -51,7 +55,7 @@ export default function Index({ cameras, filters, cameraSummary }) {
                         </div></td>
                     </tr>)}</tbody>
                 </table>
-            </TableFrame> : <EmptyState title="Belum ada kamera yang sesuai pencarian." />}
+            </TableFrame>
             <OperationPagination page={cameras} label="daftar kamera" />
         </section>
         <section className="ui-camera-note ui-camera-note--warning">

@@ -13,7 +13,6 @@ export default function Edit({ room, classes }) {
         current_service_class_id: room.service_class.id, capacity: String(room.capacity), confirm_class_change: false });
     function save(event) {
         event.preventDefault();
-        if (form.data.service_class_id !== room.service_class.id && !window.confirm(`Ubah kelas kamar ${room.code}? Pastikan pilihan kelas dan kapasitas sudah sesuai.`)) return;
         form.patch(`/admin/rooms/${room.id}`);
     }
     const detail = `/admin/rooms/${room.id}`;
@@ -31,7 +30,11 @@ export default function Edit({ room, classes }) {
                 <Link href={detail} className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Detail kamar</Link>
             </div></ManagementPageHeader>
             <div className="ui-room-layout">
-                <ManagementForm label="Edit kamar" kind="editor" form={form} onSubmit={save}>
+                <ManagementForm label="Edit kamar" kind="editor" form={form} onSubmit={save}
+                    confirmation={form.data.service_class_id !== room.service_class.id && {
+                        title: `Ubah kelas kamar ${room.code}?`, description: 'Pastikan pilihan kelas layanan dan kapasitas kamar sudah sesuai.',
+                        confirmLabel: 'Ubah kelas kamar', icon: 'bed',
+                    }}>
                     <RoomFields form={form} classes={classes} room={room} />
                     <div className="ui-room-form-actions">
                         <Button processing={form.processing} variant="primary" type="submit">{!form.processing && <NavigationIcon name="save" />}{form.processing ? 'Menyimpan…' : 'Simpan perubahan'}</Button>

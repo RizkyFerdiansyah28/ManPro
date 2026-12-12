@@ -74,7 +74,7 @@ export default function AppLayout({ children, dashboardTheme = false, brandTheme
                         <Brand href={user.home_url} subtitle={family ? 'Portal Keluarga' : `${roleLabels[user.role]} Panti`} />
                     </div>
                     <button type="button" className="ui-sidebar__toggle" aria-label={toggleLabel} title={toggleLabel} aria-controls={sidebarId} aria-expanded={!sidebarCollapsed} onClick={toggleSidebar}>
-                        <NavigationIcon name={sidebarCollapsed ? 'expand' : 'collapse'} />
+                        <NavigationIcon name="collapse" />
                     </button>
                 </div>
                 <SidebarNavigation role={user.role} activeHref={context.activeHref} collapsed={sidebarCollapsed} counts={counts} />

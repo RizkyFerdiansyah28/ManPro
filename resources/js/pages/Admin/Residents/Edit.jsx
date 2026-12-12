@@ -15,7 +15,6 @@ export default function Edit({ resident, currentRoomName = null }) {
     const save = (event) => { event.preventDefault(); info.patch(`/admin/residents/${resident.id}`); };
     function reassign(event) {
         event.preventDefault();
-        if (!window.confirm(`Ubah keluarga penanggung jawab ${resident.name}? Keluarga sebelumnya akan kehilangan akses ke biodata lansia ini.`)) return;
         family.post(`/admin/residents/${resident.id}/family`);
     }
 
@@ -47,7 +46,12 @@ export default function Edit({ resident, currentRoomName = null }) {
                         </div>
                     </ManagementForm>
                 </div>
-                <ManagementForm label="Ubah keluarga penanggung jawab" kind="editor" form={family} onSubmit={reassign}>
+                <ManagementForm label="Ubah keluarga penanggung jawab" kind="editor" form={family} onSubmit={reassign}
+                    confirmation={{
+                        title: 'Ubah keluarga penanggung jawab?',
+                        description: `Keluarga sebelumnya akan kehilangan akses ke biodata ${resident.name}.`,
+                        confirmLabel: 'Ubah keluarga', icon: 'people',
+                    }}>
                     <div className="ui-resident-edit__family-heading">
                         <h2 className="ui-resident-card__title">Ubah keluarga penanggung jawab</h2>
                         <span className="ui-directory-pill">Saat ini: {resident.family.name}</span>

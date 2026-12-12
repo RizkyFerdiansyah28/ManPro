@@ -160,7 +160,7 @@ function Distribution({ residents }) {
     if (residents.needs_review > 0) categories.push(['Perlu ditinjau', 'needs_review']);
 
     return <MonitoringSection className="ui-admin-dashboard__distribution" title="Distribusi lansia" description="Berdasarkan enrollment yang berlaku untuk lansia aktif.">
-        {residents.active === 0 ? <EmptyState title="Belum ada lansia aktif." /> : <ul className="ui-admin-dashboard__bars">
+        {residents.active === 0 ? <EmptyState icon={<Icon name="people" />} title="Belum ada lansia aktif." /> : <ul className="ui-admin-dashboard__bars">
             {categories.map(([label, key]) => <li key={key}><div><span>{label}</span><strong>{number.format(residents[key])}</strong></div>
                 <Bar fraction={residents[key] / residents.active} /></li>)}
         </ul>}

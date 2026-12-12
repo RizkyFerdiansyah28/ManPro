@@ -1,4 +1,4 @@
-export const discardManagementInputMessage = 'Ada perubahan yang belum disimpan. Tinggalkan halaman dan buang perubahan tersebut?';
+import { protectUnsavedNavigation } from './unsavedNavigation.js';
 
 function availableControl(control) {
     return control && !control.disabled && !control.matches?.(':disabled')
@@ -38,19 +38,11 @@ export function submitManagementForm({ event, processing, latch, submitting, sub
 
 // Only mounted editor forms opt in. No history rewriting or field persistence.
 export function protectManagementInput({ router, windowTarget, current, confirm }) {
-    const removeBefore = router.on('before', (event) => {
-        const state = current();
-        if (!state.dirty || state.submitting) return;
-        if (!confirm(discardManagementInputMessage)) event.preventDefault();
+    return protectUnsavedNavigation({
+        router, windowTarget, confirm, dirty: () => current().dirty,
+        blocks: () => {
+            const { dirty, submitting } = current();
+            return dirty && !submitting;
+        },
     });
-    const beforeUnload = (event) => {
-        if (!current().dirty) return;
-        event.preventDefault();
-        event.returnValue = '';
-    };
-    windowTarget.addEventListener('beforeunload', beforeUnload);
-    return () => {
-        removeBefore();
-        windowTarget.removeEventListener('beforeunload', beforeUnload);
-    };
 }
