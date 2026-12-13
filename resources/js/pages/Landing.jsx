@@ -2,15 +2,16 @@ import { Head, Link } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Brand from '../components/Brand';
 import NavigationIcon from '../components/navigation/NavigationIcon';
+import Button from '../components/ui/Button';
 import careConversation from '../../images/landing-care-conversation.jpg';
 import '../../css/landing.css';
 
 const landingSections = [
-    ['fitur', 'Fitur'],
-    ['paket', 'Paket layanan'],
-    ['pendaftaran', 'Pendaftaran'],
-    ['portal', 'Portal'],
-    ['faq', 'FAQ'],
+    ['fitur', 'Fitur', 'dashboard'],
+    ['paket', 'Paket layanan', 'class'],
+    ['pendaftaran', 'Pendaftaran', 'people'],
+    ['portal', 'Portal', 'home'],
+    ['faq', 'FAQ', 'info'],
 ];
 
 const features = [
@@ -114,7 +115,36 @@ function ServicePackages({ servicePackages }) {
 function LandingHeader() {
     const headerRef = useRef(null);
     const navRef = useRef(null);
+    const menuButtonRef = useRef(null);
     const [activeSection, setActiveSection] = useState('');
+    const [menuOpen, setMenuOpen] = useState(false);
+
+    useEffect(() => {
+        if (!menuOpen) return;
+
+        const button = menuButtonRef.current;
+        const menu = navRef.current.parentElement;
+        const desktop = window.matchMedia('(min-width: 48rem)');
+        const onDesktop = ({ matches }) => { if (matches) setMenuOpen(false); };
+        const onPointerDown = ({ target }) => {
+            if (!menu.contains(target) && !button.contains(target)) setMenuOpen(false);
+        };
+        const onEscape = (event) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            setMenuOpen(false);
+            button.focus();
+        };
+
+        desktop.addEventListener('change', onDesktop);
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onEscape);
+        return () => {
+            desktop.removeEventListener('change', onDesktop);
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onEscape);
+        };
+    }, [menuOpen]);
 
     useLayoutEffect(() => {
         const header = headerRef.current;
@@ -230,18 +260,45 @@ function LandingHeader() {
         };
     }, []);
 
-    return <header className="ui-landing__header" ref={headerRef}>
+    return <header className="ui-landing__header" ref={headerRef} onBlur={event => {
+        if (menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false);
+    }}>
         <div className="ui-landing__container ui-landing__nav">
             <Brand />
-            <nav aria-label="Navigasi beranda" className="ui-landing__nav-links" ref={navRef}>
-                <span className="ui-landing__nav-indicator" aria-hidden="true" />
-                {landingSections.map(([id, label]) => <a
-                    key={id}
-                    href={`#${id}`}
-                    aria-current={activeSection === id ? 'location' : undefined}
-                >{label}</a>)}
-            </nav>
-            <Link href="/login" className="ui-button ui-button--secondary">Masuk</Link>
+            <Button ref={menuButtonRef} variant="secondary" className="ui-landing__menu-toggle"
+                aria-controls="landing-menu" aria-expanded={menuOpen} aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+                onClick={() => setMenuOpen(open => !open)}>
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none">
+                    <path d={menuOpen ? 'm6 6 12 12M18 6 6 18' : 'M4 6h16M4 12h16M4 18h16'}
+                        stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                </svg>
+            </Button>
+            <div id="landing-menu" className="ui-landing__menu" data-open={menuOpen}>
+                <div className="ui-landing__menu-heading" aria-hidden="true">
+                    <span>Navigasi halaman</span>
+                    <span>{`${landingSections.length} bagian`}</span>
+                </div>
+                <nav aria-label="Navigasi beranda" className="ui-landing__nav-links" ref={navRef}>
+                    <span className="ui-landing__nav-indicator" aria-hidden="true" />
+                    {landingSections.map(([id, label, icon]) => <a
+                        key={id}
+                        href={`#${id}`}
+                        aria-current={activeSection === id ? 'location' : undefined}
+                        onClick={() => setMenuOpen(false)}
+                    >
+                        <span className="ui-landing__menu-icon"><NavigationIcon name={icon} /></span>
+                        <span>{label}</span>
+                        <span className="ui-landing__menu-icon ui-landing__menu-chevron"><NavigationIcon name="expand" /></span>
+                    </a>)}
+                </nav>
+                <div className="ui-landing__menu-footer">
+                    <p className="ui-landing__menu-hint">Masuk sesuai peran akun Admin, Perawat, atau Keluarga.</p>
+                    <Link href="/login" className="ui-button ui-button--secondary ui-landing__menu-login" onClick={() => setMenuOpen(false)}>
+                        <span>Masuk<span className="ui-landing__menu-login-label"> ke SILANSIA</span></span>
+                        <span className="ui-landing__menu-icon" aria-hidden="true">→</span>
+                    </Link>
+                </div>
+            </div>
         </div>
     </header>;
 }

@@ -108,6 +108,15 @@ test('beranda publik mengenalkan tiga portal dan hanya menautkan halaman masuk s
     assert.deepEqual(links(landingNav), ['#fitur', '#paket', '#pendaftaran', '#portal', '#faq']);
     assert.match(landingNav, /<span class="ui-landing__nav-indicator" aria-hidden="true"><\/span>/);
     assert.doesNotMatch(landingNav, /aria-current/);
+    const landingMenuToggle = html.match(/<button\b[^>]*aria-controls="landing-menu"[^>]*>/)?.[0] ?? '';
+    assert.match(landingMenuToggle, /aria-expanded="false"/);
+    assert.match(landingMenuToggle, /aria-label="Buka menu navigasi"/);
+    const landingMenu = html.match(/<div id="landing-menu"[^>]*data-open="false">([\s\S]*?)<\/header>/)?.[1] ?? '';
+    assert.deepEqual(links(landingMenu), [...links(landingNav), '/login']);
+    assert.match(landingMenu, /Navigasi halaman<\/span><span>5 bagian/);
+    assert.equal((landingNav.match(/class="ui-landing__menu-icon ui-landing__menu-chevron"/g) ?? []).length, 5);
+    assert.match(landingMenu, /Masuk sesuai peran akun Admin, Perawat, atau Keluarga\./);
+    assert.match(landingMenu, /Masuk<span class="ui-landing__menu-login-label"> ke SILANSIA<\/span>/);
     for (const href of links(html).filter(href => href.startsWith('#'))) {
         assert.ok(html.includes(`id="${href.slice(1)}"`));
     }
