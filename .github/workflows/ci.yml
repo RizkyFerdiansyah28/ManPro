@@ -1,0 +1,59 @@
+name: CI Silansia
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Tes PHP dan build Vite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Siapkan PHP 8.4
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.4'
+          extensions: gd, mbstring, pdo_pgsql, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Pasang dependensi PHP dari lock file
+        run: |
+          composer validate --no-check-publish
+          composer install --no-interaction --prefer-dist --no-progress
+          composer check-platform-reqs
+
+      - name: Jalankan unit test
+        # Uji manifest ini memeriksa snapshot review billing C3 tertentu.
+        run: >-
+          vendor/bin/phpunit --testsuite Unit --do-not-cache-result --fail-on-warning --fail-on-risky
+          --exclude-filter test_review_candidate_has_the_exact_pinned_source_set_without_admitting_runtime
+
+      - name: Siapkan Node.js 24
+        uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Build frontend
+        run: |
+          npm ci --include=dev --ignore-scripts
+          npm run build
+          test -s public/build/manifest.json
