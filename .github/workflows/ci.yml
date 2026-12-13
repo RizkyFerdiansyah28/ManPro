@@ -57,3 +57,38 @@ jobs:
           npm ci --include=dev --ignore-scripts
           npm run build
           test -s public/build/manifest.json
+
+      - name: Susun paket rilis demo dari commit yang sudah diuji
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          release_dir=$(mktemp -d "$RUNNER_TEMP/silansia-release.XXXXXX")
+          output_dir="$RUNNER_TEMP/silansia-demo-package"
+          mkdir "$output_dir"
+
+          git archive "$RELEASE_SHA" -- app artisan bootstrap composer.json composer.lock config database public resources routes \
+            | tar -xf - -C "$release_dir"
+          cp -a public/build "$release_dir/public/"
+          printf '%s\n' "$RELEASE_SHA" > "$release_dir/RELEASE_SHA"
+
+          composer --working-dir="$release_dir" install --no-dev --prefer-dist --optimize-autoloader \
+            --no-interaction --no-progress --no-scripts
+          composer --working-dir="$release_dir" check-platform-reqs --no-dev
+          test -s "$release_dir/vendor/autoload.php"
+          test -s "$release_dir/public/build/manifest.json"
+
+          tar -czf "$output_dir/silansia-demo.tar.gz" -C "$release_dir" .
+          cd "$output_dir"
+          sha256sum silansia-demo.tar.gz > silansia-demo.tar.gz.sha256
+
+      - name: Simpan paket rilis dan checksum
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: silansia-demo-${{ github.sha }}
+          path: ${{ runner.temp }}/silansia-demo-package/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
