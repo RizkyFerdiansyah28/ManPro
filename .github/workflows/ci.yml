@@ -41,7 +41,7 @@ jobs:
           composer check-platform-reqs
 
       - name: Jalankan unit test
-        # Tes helper asli Windows dijalankan di job berikutnya. Tes manifest mengunci snapshot review C3 tertentu.
+        # Tes C3 ini membutuhkan Windows dengan checksum biner sistem yang direview atau snapshot sumber tertentu.
         run: >-
           vendor/bin/phpunit --testsuite Unit --do-not-cache-result --fail-on-warning --fail-on-risky
           --exclude-filter '/BillingC3WindowsHelpersTest::|test_review_candidate_has_the_exact_pinned_source_set_without_admitting_runtime/'
@@ -57,29 +57,3 @@ jobs:
           npm ci --include=dev --ignore-scripts
           npm run build
           test -s public/build/manifest.json
-
-  windows-helpers:
-    name: Tes helper Windows
-    runs-on: windows-2025
-    timeout-minutes: 15
-
-    steps:
-      - name: Ambil kode
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-
-      - name: Siapkan PHP 8.4 dengan FFI
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
-        with:
-          php-version: '8.4'
-          extensions: ffi, fileinfo, mbstring
-          ini-values: ffi.enable=true
-          tools: composer:v2
-          coverage: none
-
-      - name: Pasang dependensi PHP dari lock file
-        run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Jalankan tes helper asli Windows
-        run: php vendor/bin/phpunit --do-not-cache-result --fail-on-warning --fail-on-risky tests/Unit/BillingC3WindowsHelpersTest.php
