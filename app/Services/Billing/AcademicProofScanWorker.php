@@ -118,23 +118,28 @@ final class AcademicProofScanWorker
         }
 
         $development = app()->environment('local');
-        if ($development ? config('billing_development.mode') !== 'active'
-            : (! app()->environment('testing') || app()->configurationIsCached()
-                || getenv('APP_ENV') !== 'testing' || getenv(self::FLAG) !== '1'
-                || getenv('DB_CONNECTION') !== self::CONNECTION || config('database.default') !== self::CONNECTION)) {
+        $staging = InvoiceStagingAdmission::paymentsActive();
+        $allowed = match (true) {
+            $staging => true,
+            $development => config('billing_development.mode') === 'active',
+            default => app()->environment('testing') && ! app()->configurationIsCached()
+                && getenv('APP_ENV') === 'testing' && getenv(self::FLAG) === '1'
+                && getenv('DB_CONNECTION') === self::CONNECTION && config('database.default') === self::CONNECTION,
+        };
+        if (! $allowed) {
             throw new RuntimeException('academic_gate_closed');
         }
-        $connection = $development ? 'pgsql' : self::CONNECTION;
+        $connection = ($development || $staging) ? 'pgsql' : self::CONNECTION;
         $db = DB::connection($connection);
         if ($db->transactionLevel() !== 0 || $db->getDriverName() !== 'pgsql'
-            || (! $development && ! preg_match('/\Asilansia_test_[a-f0-9]{16}\z/', $db->getDatabaseName()))) {
+            || (! $development && ! $staging && ! preg_match('/\Asilansia_test_[a-f0-9]{16}\z/', $db->getDatabaseName()))) {
             throw new RuntimeException('academic_gate_closed');
         }
 
         // Prepare the pinned guard before beginning a transaction.
         $readiness = app(ProofScanReadiness::class);
         $readiness->prepare();
-        if ($development) {
+        if ($development || $staging) {
             $readiness->assertPrepared();
         }
         if (! $db->getRawPdo() instanceof PDO) {

@@ -22,9 +22,15 @@ final class ProofScanSchemaContract
 
     private const FULL_CYCLE_READINESS_SHA256 = 'f72335926095fde5102bb0e12be254bd08bcb603dac4fc4d5cb18c290fd2436c';
 
+    private const STAGING_READINESS_SHA256 = 'f3a130751590b034da723f79a8ca98ddbb0ef027457351c55eea6e697bcc3c94';
+
     private const DEVELOPMENT_SOURCE = 'database/migrations/2026_11_25_000014_add_local_billing_scanner_admission.php';
 
     private const DEVELOPMENT_SCHEMA_SHA256 = 'be2e1920ee90128e01bfa180ede8010378c05b96af7b66f7894fd1b9d52a0942';
+
+    private const STAGING_SOURCE = 'database/staging/2026_12_13_000017_register_invoice_staging_scanner.php';
+
+    private const STAGING_SCHEMA_SHA256 = '688dd116a5c367f86fe8ef7b0be36a05b7cf288905c43eeb22d8bf2dfb063d4a';
 
     private const CATALOG = <<<'JSON'
     {
@@ -1760,14 +1766,16 @@ final class ProofScanSchemaContract
     private ?array $expected = null;
 
     /** Off-lock only. Loads reviewed definitions, never requires/executes a migration. */
-    public function prepareExpected(bool $development = false): void
+    public function prepareExpected(bool $development = false, bool $staging = false): void
     {
         if (DB::transactionLevel() !== 0) {
             throw new PaymentFailure('proof_scan_preparation_outside_transaction_required');
         }
         $functions = [];
         $sources = self::SOURCES;
-        if ($development) {
+        if ($staging) {
+            $sources[self::STAGING_SOURCE] = self::STAGING_SCHEMA_SHA256;
+        } elseif ($development) {
             $sources[self::DEVELOPMENT_SOURCE] = self::DEVELOPMENT_SCHEMA_SHA256;
         }
         foreach ($sources as $path => $hash) {
@@ -1778,7 +1786,8 @@ final class ProofScanSchemaContract
             $source = str_replace("\r\n", "\n", file_get_contents($fullPath));
             $actual = hash('sha256', $source);
             $reviewedReadiness = $path === 'app/Services/Billing/ProofScanReadiness.php'
-                && in_array($actual, [self::ONBOARDING_READINESS_SHA256, self::DEVELOPMENT_READINESS_SHA256, self::FULL_CYCLE_READINESS_SHA256], true);
+                && in_array($actual, [self::ONBOARDING_READINESS_SHA256, self::DEVELOPMENT_READINESS_SHA256,
+                    self::FULL_CYCLE_READINESS_SHA256, self::STAGING_READINESS_SHA256], true);
             if (! hash_equals($hash, $actual) && ! $reviewedReadiness) {
                 throw new PaymentFailure('proof_scan_source_mismatch');
             }
@@ -1788,7 +1797,8 @@ final class ProofScanSchemaContract
             // Nowdoc indentation is eight spaces; mirror PHP's removal without executing it.
             $source = preg_replace('/^ {8}/m', '', $source);
             preg_match_all('/CREATE (?:OR REPLACE )?FUNCTION public\.(proof_scan_[a-z_0-9]+)\((.*?)\) RETURNS ([^\n]+)\nLANGUAGE plpgsql (IMMUTABLE|VOLATILE) SECURITY INVOKER SET search_path = pg_catalog, public AS \$fn\$(.*?)\$fn\$;/s', $source, $matches, PREG_SET_ORDER);
-            if ($path === self::DEVELOPMENT_SOURCE && (count($matches) !== 1 || $matches[0][1] !== 'proof_scan_authority')) {
+            if (in_array($path, [self::DEVELOPMENT_SOURCE, self::STAGING_SOURCE], true)
+                && (count($matches) !== 1 || $matches[0][1] !== 'proof_scan_authority')) {
                 throw new PaymentFailure('proof_scan_source_inventory_mismatch');
             }
             foreach ($matches as $match) {

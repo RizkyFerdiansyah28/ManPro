@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Elderly;
 use App\Models\User;
+use App\Services\Billing\InvoiceStagingAdmission;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -34,6 +35,9 @@ class FinancialOwnershipLedgerService
     {
         if (! $this->enabled()) {
             $this->reject('Integrasi ledger belum diaktifkan.');
+        }
+        if (app()->environment(InvoiceStagingAdmission::ENVIRONMENT)) {
+            app(InvoiceStagingAdmission::class)->target();
         }
         $reference = config('financial_ownership.cutover_reference');
         if (! is_string($reference) || trim($reference) === '' || strlen($reference) > 200

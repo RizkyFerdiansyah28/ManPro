@@ -104,11 +104,11 @@ final class PaymentHttpReader
                 ->where('submission_channel', 'family_upload')->orderBy('submitted_at')->get(['id', 'status', 'submitted_at', 'public_rejection_reason']);
 
             $invoice = $this->invoiceResource($row);
-            $development = app()->environment('local');
-            if ($actor->role === 'keluarga' && ($development || ($invoice['charge_kind'] ?? null) === 'initial_package')
+            $fixtureOnly = app()->environment('local') || InvoiceStagingAdmission::paymentsActive();
+            if ($actor->role === 'keluarga' && ($fixtureOnly || ($invoice['charge_kind'] ?? null) === 'initial_package')
                 && $row->status === 'unpaid' && $row->amount !== '0.00' && ! $payments->contains('status', 'pending')) {
                 $invoice['simulation_proof_png'] = base64_encode(AcademicProofScanner::fixtureBytes('clean'));
-                if ($development) {
+                if ($fixtureOnly) {
                     $invoice['proof_profile'] = 'development_fixture_png';
                 }
             }

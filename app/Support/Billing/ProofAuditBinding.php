@@ -6,6 +6,7 @@ namespace App\Support\Billing;
 
 use App\Services\Billing\BillingTime;
 use App\Services\Billing\DevelopmentBillingAdmission;
+use App\Services\Billing\InvoiceStagingAdmission;
 use App\Services\Billing\PaymentFailure;
 use Closure;
 use Illuminate\Auth\SessionGuard;
@@ -62,7 +63,8 @@ final class ProofAuditBinding
         }
         $environment = app()->environment();
         $admitted = $environment === 'testing' || ($environment === 'local' && config('billing_development.mode') === 'active'
-            && DevelopmentBillingAdmission::allowsRequest($request));
+            && DevelopmentBillingAdmission::allowsRequest($request))
+            || (InvoiceStagingAdmission::paymentsActive() && InvoiceStagingAdmission::allowsTransport($request));
         if ($version < 1 || ! preg_match('/\Aacademic-owned:[0-9a-f]{64}\z/', $authority)
             || ! $admitted || request() !== $request || ! $request->routeIs($route)
             || $request->getRealMethod() !== $method || $request->getMethod() !== $method

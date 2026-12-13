@@ -3,6 +3,7 @@
 use App\Exceptions\AiGatewayException;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureInvoiceResponsePrivacy;
+use App\Http\Middleware\EnsureInvoiceStagingTransport;
 use App\Http\Middleware\EnsurePaymentHttpBoundary;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RequireRole;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(EnsureInvoiceStagingTransport::class);
         $middleware->web(append: [
             EnsurePaymentHttpBoundary::class,
             EnsureInvoiceResponsePrivacy::class,

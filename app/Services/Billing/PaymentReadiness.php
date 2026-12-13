@@ -15,7 +15,7 @@ final class PaymentReadiness
         }
         try {
             $this->invoice->entry();
-            if (app()->environment('local')) {
+            if (app()->environment('local') || InvoiceStagingAdmission::paymentsActive()) {
                 $this->schema->assertOnboardingReady();
             } else {
                 $this->schema->assertReady();

@@ -49,14 +49,15 @@ final class PaymentHttpService
             return $this->payments->submit(new PaymentCommand($facts + ['confirm' => true]), $assertFence);
         };
 
-        return app()->environment('local')
+        return (app()->environment('local') || InvoiceStagingAdmission::paymentsActive())
             ? $this->withSubmissionFence($invoice, $submit, fn () => throw new PaymentFailure('lock_timeout'))
             : $submit();
     }
 
     public function inspectHold(Request $request, string $invoice, ?string $observation): array
     {
-        abort_unless(app()->environment('local') && $request->user()->role === 'keluarga', 404);
+        abort_unless((app()->environment('local') || InvoiceStagingAdmission::paymentsActive())
+            && $request->user()->role === 'keluarga', 404);
         $root = $this->reader->invoice($request->user(), $invoice);
         if ($root->status !== 'unpaid' || $root->amount === '0.00') {
             return ['status' => 'blocked', 'reason' => 'invoice_not_eligible'];

@@ -28,6 +28,8 @@ final class ProofScanReadiness
 
     private bool $development = false;
 
+    private bool $staging = false;
+
     private readonly PaymentFailure $unavailable;
 
     public function __construct(
@@ -45,11 +47,13 @@ final class ProofScanReadiness
         try {
             if (app()->environment('local')) {
                 $this->prepareDevelopmentRuntime('active');
+            } elseif (InvoiceStagingAdmission::paymentsActive()) {
+                $this->prepareStagingRuntime();
             } else {
                 $this->prepareOwnedRuntime();
             }
             $this->financial->entry();
-            $this->schema->prepareExpected($this->development);
+            $this->schema->prepareExpected($this->development, $this->staging);
         } catch (Throwable) {
             // Pre-created off-lock; no raw path, credentials or infrastructure error disclosure.
             $this->failure = new PaymentFailure('proof_scan_unavailable');
@@ -92,6 +96,8 @@ final class ProofScanReadiness
         $this->reset($mode);
         if (app()->environment('local') && in_array($mode, ['M10', 'M11'], true)) {
             $this->prepareDevelopmentRuntime('install');
+        } elseif (app()->environment(InvoiceStagingAdmission::ENVIRONMENT) && in_array($mode, ['M10', 'M11'], true)) {
+            $this->prepareStagingRuntime();
         } else {
             $this->prepareOwnedRuntime();
         }
@@ -171,6 +177,7 @@ final class ProofScanReadiness
         $this->failure = null;
         $this->mode = $mode;
         $this->development = false;
+        $this->staging = false;
     }
 
     private function prepareDevelopmentRuntime(string $mode): void
@@ -185,6 +192,24 @@ final class ProofScanReadiness
         }
         $this->pdo = $db->getPdo();
         $this->development = true;
+    }
+
+    private function prepareStagingRuntime(): void
+    {
+        $admission = app(InvoiceStagingAdmission::class);
+        if ($this->mode !== 'FRESH' && config('invoice_issuance.staging_payment_mode') !== 'install') {
+            $this->fail();
+        }
+        try {
+            $db = $this->mode === 'FRESH' ? $admission->bindScanner() : $admission->target();
+        } catch (InvoiceIssuanceFailure) {
+            $this->fail();
+        }
+        if ($db->transactionLevel() !== 0) {
+            $this->fail();
+        }
+        $this->pdo = $db->getPdo();
+        $this->staging = true;
     }
 
     private function prepareOwnedRuntime(): void
@@ -258,7 +283,16 @@ final class ProofScanReadiness
 
     private function assertTransactionIdentity(): void
     {
-        if ($this->development) {
+        if ($this->staging) {
+            try {
+                $db = app(InvoiceStagingAdmission::class)->target();
+            } catch (InvoiceIssuanceFailure) {
+                $this->fail();
+            }
+            if ($db->transactionLevel() !== 1 || $db->getRawPdo() !== $this->pdo || $this->pdo === null) {
+                $this->fail();
+            }
+        } elseif ($this->development) {
             $db = app(DevelopmentBillingAdmission::class)->target($this->mode === 'FRESH' ? 'active' : 'install');
             if ($db->transactionLevel() !== 1 || $db->getRawPdo() !== $this->pdo || $this->pdo === null) {
                 $this->fail();

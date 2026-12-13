@@ -22,7 +22,8 @@ final class LocalPaymentProofStore extends PaymentProofStore
         }
         $bytes = $this->read($file->getPathname(), 2097152);
         $mime = $this->validator->validate($bytes, $file->getClientOriginalExtension());
-        if (app()->environment('local') && ($mime !== 'image/png' || ! AcademicProofScanner::recognizes($bytes))) {
+        if ((app()->environment('local') || InvoiceStagingAdmission::paymentsActive())
+            && ($mime !== 'image/png' || ! AcademicProofScanner::recognizes($bytes))) {
             throw new PaymentFailure('academic_fixture_required');
         }
 

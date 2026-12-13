@@ -34,8 +34,12 @@ class InvoiceRecoveryContextTest extends InvoiceHttpTestCase
         $this->assertSame(InvoiceRecoveryContext::fingerprints(session()->getId(), $s['admin']->id, 'testing',
             $identity->name, $identity->oid, app('encrypter')->getKey()), $context);
         Auth::forgetGuards();
-        $this->get(self::HTTP_BASE.'/create', $this->inertiaHeaders())->assertOk()->assertJsonPath('props.recovery_context', $context);
+        $this->get(self::HTTP_BASE.'/create?mode=initial', $this->inertiaHeaders())
+            ->assertOk()->assertJsonPath('props.filters.mode', 'initial')->assertJsonPath('props.recovery_context', $context);
         $this->assertSame(['on', 'on'], $states);
+        $this->getJson(self::HTTP_BASE.'/create?mode=unsupported')->assertUnprocessable();
+        $this->getJson(self::HTTP_BASE.'/create?mode=initial&confirmation_token=fixture-private')
+            ->assertUnprocessable()->assertDontSee('fixture-private');
         foreach ([session()->getId(), session()->token(), $identity->name, config('app.key')] as $secret) {
             $this->assertStringNotContainsString($secret, json_encode($context));
         }

@@ -21,7 +21,7 @@ class EnsureInvoiceResponsePrivacy
             $allowed = match (true) {
                 $request->isMethod('POST') => [],
                 $request->routeIs('*.index') => ['elderly_id', 'billing_month', 'status', 'page', 'per_page', 'sort'],
-                $request->routeIs('*.create') => ['elderly_id', 'billing_month'],
+                $request->routeIs('*.create') => ['elderly_id', 'billing_month', 'mode'],
                 $request->routeIs('*.resident-options') => ['search', 'page', 'per_page'], default => [],
             };
             if (array_diff(array_keys($request->query->all()), $allowed) !== []) {

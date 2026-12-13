@@ -6,11 +6,12 @@ namespace App\Console\Commands;
 
 use App\Services\Billing\AcademicProofScanner;
 use App\Services\Billing\AcademicProofScanWorker;
+use App\Services\Billing\InvoiceStagingAdmission;
 use Illuminate\Console\Command;
 
 final class RunAcademicProofScan extends Command
 {
-    protected $signature = 'silansia:academic-proof-scan {--watch : Ulangi setiap empat detik pada development aktif}';
+    protected $signature = 'silansia:academic-proof-scan {--watch : Ulangi setiap empat detik pada demo akademik aktif}';
 
     protected $description = AcademicProofScanner::LABEL.' | Jalankan scanner akademik pada target yang terverifikasi.';
 
@@ -18,7 +19,8 @@ final class RunAcademicProofScan extends Command
     {
         $this->line(AcademicProofScanner::LABEL);
         $watch = $this->option('watch');
-        if ($watch && (! app()->environment('local') || config('billing_development.mode') !== 'active')) {
+        if ($watch && ! InvoiceStagingAdmission::paymentsActive()
+            && (! app()->environment('local') || config('billing_development.mode') !== 'active')) {
             return self::FAILURE;
         }
         do {

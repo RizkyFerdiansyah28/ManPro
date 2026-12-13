@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Support\Billing;
 
 use App\Services\Billing\DevelopmentBillingAdmission;
+use App\Services\Billing\InvoiceStagingAdmission;
 use App\Services\Billing\PaymentFailure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -85,9 +86,11 @@ final class PaymentCommandContext
 
     private function audience(): string
     {
-        $scope = app()->environment('local')
-            ? app(DevelopmentBillingAdmission::class)->audienceScope()
-            : (getenv('SILANSIA_TEST_IDENTITY') ?: 'operational-disabled');
+        $scope = match (true) {
+            app()->environment('local') => app(DevelopmentBillingAdmission::class)->audienceScope(),
+            InvoiceStagingAdmission::paymentsActive() => InvoiceStagingAdmission::scannerBinding(),
+            default => getenv('SILANSIA_TEST_IDENTITY') ?: 'operational-disabled',
+        };
 
         return hash('sha256', 'silansia.payment.http.v1|'.$scope);
     }

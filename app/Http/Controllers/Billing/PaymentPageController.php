@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Billing;
 
 use App\Http\Controllers\Controller;
+use App\Services\Billing\InvoiceStagingAdmission;
 use App\Services\Billing\PaymentHttpReader;
 use App\Support\Billing\PaymentUiContext;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ final class PaymentPageController extends Controller
 
         return $factory->render($page.($invoice ? 'Show' : 'Index'), ['payment_ui_context' => $context->forRequest($request),
             'invoice_id' => $invoice, 'payment_id' => $payment,
-            'hold_inspection_available' => $invoice !== null && $role === 'keluarga' && app()->environment('local')]);
+            'hold_inspection_available' => $invoice !== null && $role === 'keluarga'
+                && (app()->environment('local') || InvoiceStagingAdmission::paymentsActive())]);
     }
 }

@@ -22,6 +22,11 @@ final class InvoiceIssuanceReadiness
 
             return;
         }
+        if (app()->environment(InvoiceStagingAdmission::ENVIRONMENT)) {
+            app(InvoiceStagingAdmission::class)->target();
+
+            return;
+        }
         // Pertahanan aplikasi, tidak bergantung pada autoload-dev Tests atau flag DTO.
         $identity = json_decode(getenv('SILANSIA_TEST_IDENTITY') ?: '', true);
         if (! app()->environment('testing') || app()->configurationIsCached() || config('database.default') !== 'silansia_testing'
@@ -68,7 +73,7 @@ final class InvoiceIssuanceReadiness
         } catch (ValidationException) {
             throw new InvoiceIssuanceFailure('ledger_unavailable');
         }
-        if (! $this->schema->assertReady() && ($onboarding || app()->environment('local'))) {
+        if (! $this->schema->assertReady() && ($onboarding || app()->environment('local', InvoiceStagingAdmission::ENVIRONMENT))) {
             throw new InvoiceIssuanceFailure('schema_unavailable');
         }
     }

@@ -15,6 +15,11 @@ final class PaymentProofEnvironment
 
             return $this->developmentRoot();
         }
+        if (InvoiceStagingAdmission::paymentsActive()) {
+            $this->readiness->entry();
+
+            return $this->stagingRoot();
+        }
         // S1 approval is synthetic/owned testing only. Never open a development disk.
         if (! app()->environment('testing') || config('payment_http.enabled') !== true
             || config('payment_http.synthetic_validation') !== true) {
@@ -57,6 +62,22 @@ final class PaymentProofEnvironment
         }
         $this->confined($root);
         $path = rtrim($root, '/\\').DIRECTORY_SEPARATOR.'payment-proofs';
+        $this->confined($path);
+
+        return $path;
+    }
+
+    private function stagingRoot(): string
+    {
+        $private = storage_path('app/private');
+        $this->confined($private);
+        $public = rtrim(str_replace('\\', '/', public_path()), '/');
+        if (! is_dir($private) || ! is_writable($private)
+            || str_starts_with(str_replace('\\', '/', $private).'/', $public.'/')
+            || (PHP_OS_FAMILY !== 'Windows' && (fileperms($private) & 0077) !== 0)) {
+            throw new PaymentFailure('proof_storage_unavailable');
+        }
+        $path = $private.DIRECTORY_SEPARATOR.'invoice-staging-proofs';
         $this->confined($path);
 
         return $path;

@@ -1,0 +1,22 @@
+[Unit]
+Description=Silansia demo academic proof scanner
+Requires=postgresql@18-invoicestage.service
+After=postgresql@18-invoicestage.service
+
+[Service]
+Type=simple
+User=silansia-demo
+Group=silansia-demo
+WorkingDirectory=/srv/silansia-demo/app
+ExecStart=/usr/bin/php8.4 /srv/silansia-demo/app/artisan silansia:academic-proof-scan --watch
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/silansia-demo/app/storage /srv/silansia-demo/app/bootstrap/cache
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
