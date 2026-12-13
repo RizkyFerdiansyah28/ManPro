@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -45,6 +45,11 @@ jobs:
         run: >-
           vendor/bin/phpunit --testsuite Unit --do-not-cache-result --fail-on-warning --fail-on-risky
           --exclude-filter '/BillingC3WindowsHelpersTest::|test_review_candidate_has_the_exact_pinned_source_set_without_admitting_runtime/'
+
+      - name: Periksa sintaks skrip deploy
+        run: |
+          bash -n deploy/demo-https/setup-release-receiver.sh
+          bash -n deploy/demo-https/receive-release.sh
 
       - name: Siapkan Node.js 24
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
@@ -92,3 +97,42 @@ jobs:
           compression-level: 0
           if-no-files-found: error
           retention-days: 7
+
+  deploy-demo:
+    name: Deploy demo VPS
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.SILANSIA_DEMO_CD == 'enabled'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - name: Ambil paket dari run ini
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: silansia-demo-${{ github.sha }}
+          path: ${{ runner.temp }}/silansia-demo-package
+
+      - name: Kirim paket ke penerima rilis VPS
+        shell: bash
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          DEPLOY_KEY: ${{ secrets.SILANSIA_DEMO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SILANSIA_DEMO_KNOWN_HOSTS }}
+        run: |
+          test -n "$DEPLOY_KEY"
+          test -n "$KNOWN_HOSTS"
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/silansia-deploy.XXXXXX")
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > "$ssh_dir/known_hosts"
+          unset DEPLOY_KEY KNOWN_HOSTS
+
+          cd "$RUNNER_TEMP/silansia-demo-package"
+          sha256sum --check silansia-demo.tar.gz.sha256
+          checksum=$(sha256sum silansia-demo.tar.gz | cut -d ' ' -f1)
+          { printf '%s %s\n' "$RELEASE_SHA" "$checksum"; cat silansia-demo.tar.gz; } \
+            | ssh -T -F /dev/null -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+                -o ConnectTimeout=10 -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes \
+                -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+                silansia-deploy@silansia.web.id
