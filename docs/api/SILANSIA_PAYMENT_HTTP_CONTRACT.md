@@ -75,7 +75,7 @@ Client payment terisolasi memakai credential same-origin, CSRF, native multipart
 
 ### Launcher runtime terisolasi
 
-Entry canonical setelah P9-4E.1 adalah [tests/Support/run-framework-isolated.php](../../tests/Support/run-framework-isolated.php). Runner payment/HTTP/UI/PostgreSQL merupakan lapisan internal, **bukan entry standalone**. Jangan menjalankan PHPUnit, Artisan test, browser harness, atau direct runner dengan environment buatan untuk melewati launcher. Hilangnya konteks isolasi pada direct runner ditolak sebelum bootstrap Laravel; ini bukan izin mengabaikan launcher.
+Entry historis P9-4E.1 berada di [services/web/tests/Support/run-framework-isolated.php](../../services/web/tests/Support/run-framework-isolated.php). Bukti dan pin runner ditetapkan untuk layout sebelum ARCH-1 dan memerlukan review terpisah sebelum penggunaan pada monorepo. Runner payment/HTTP/UI/PostgreSQL merupakan lapisan internal, **bukan entry standalone**. Jangan menjalankan PHPUnit, Artisan test, browser harness, atau direct runner dengan environment buatan untuk melewati launcher. Hilangnya konteks isolasi pada direct runner ditolak sebelum bootstrap Laravel; ini bukan izin mengabaikan launcher.
 
 Petunjuk berikut hanya untuk pengujian sintetis yang disetujui pada pekerjaan berikutnya. **Tidak ada command runtime, preflight, database test, browser, Pint, atau build yang dijalankan pada remediasi dokumentasi P9-4F.2.** Pemeriksaan source tidak membuktikan launcher akan PASS pada environment saat ini.
 
@@ -107,7 +107,7 @@ Mode PostgreSQL menggunakan administrative database `postgres` pada loopback unt
 
 #### Contoh PowerShell untuk pekerjaan berikutnya
 
-Jalankan dari root repository hanya setelah pengujian runtime mendapat persetujuan dan prasyarat baseline dipenuhi. `$php` harus menunjuk PHP kompatibel dengan dependency/extensi proyek. `$ownedRoot` **hanya** berasal dari hasil preflight sukses di bawah; jangan memakai root contoh atau root lama yang tidak diverifikasi. Launcher memverifikasi kembali ownership/resolved paths pada setiap mode. Jangan menampilkan isi marker/nonce.
+Contoh ini mendokumentasikan layout historis saat root repository masih menjadi root Laravel. Penggunaan setelah ARCH-1 memerlukan review baseline dan persetujuan runtime. `$php` harus menunjuk PHP yang kompatibel dengan dependensi dan ekstensi proyek. `$ownedRoot` hanya boleh berasal dari hasil preflight baru yang sukses. Launcher memverifikasi kembali ownership dan resolved paths pada setiap mode. Jangan menampilkan isi marker atau nonce.
 
 ```powershell
 $preflightRaw = & $php tests/Support/run-framework-isolated.php preflight

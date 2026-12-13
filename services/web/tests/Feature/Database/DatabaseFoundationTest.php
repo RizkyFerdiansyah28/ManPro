@@ -381,7 +381,7 @@ class DatabaseFoundationTest extends TestCase
 
     public function test_mermaid_erd_columns_types_and_nullability_match_the_migrated_schema(): void
     {
-        $document = file_get_contents(base_path('docs/database/SILANSIA_ERD.md'));
+        $document = file_get_contents(dirname(base_path(), 2).'/docs/database/SILANSIA_ERD.md');
         preg_match_all('/^    ([a-z_]+) \{\R(.*?)^    \}/ms', $document, $entities, PREG_SET_ORDER);
         $this->assertCount(19, $entities);
         $types = [

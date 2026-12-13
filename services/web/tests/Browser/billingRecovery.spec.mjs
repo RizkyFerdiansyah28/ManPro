@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { appendFile, mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { actor, ctx, target, token, requestId, preview, issued, frozen, detailInvoice, listInvoice, pagination } from '../Frontend/billingFixtures.mjs';
 
 const origin = 'http://127.0.0.1:5187';
@@ -8,6 +9,8 @@ const base = '/admin/billing/invoices';
 const prefix = 'silansia.invoice.intent.v1:';
 const recordKey = prefix + [actor, ctx.session_context, ctx.audience_context].join(':');
 const run = process.env.SILANSIA_BROWSER_RUN ?? 'FINAL';
+const reports = new URL('../../../../docs/report/', import.meta.url);
+const reportFile = (name) => fileURLToPath(new URL(`SILANSIA_P9_3C3B_${name}_${run}`, reports));
 let rig;
 const clean = text => String(text).replaceAll(token, '[REDACTED]').replace(/[a-f0-9]{64}/gi, '[CONTEXT]');
 const errorBody = (code, status) => ({ status, contentType: 'application/json', body: JSON.stringify({ error: { code, message: 'Synthetic acceptance response', retry_mode: 'review' }, financial_outcome: 'unknown', correlation_id: actor }) });
@@ -101,8 +104,8 @@ test.afterEach(async () => {
     const record = { scenario: rig.name, counts: { contexts: rig.contexts, previews: rig.previews, issues: rig.issues, reconciles: rig.reconciles, logouts: rig.logouts },
         ordered_requests: [...rig.sequence], financial_assertions: [...rig.financial], runtime_errors: [...rig.runtime], console_errors: [...rig.console],
         http_errors: [...rig.httpErrors], network_failures: [...rig.failedRequests], successful_gets: [...rig.successfulGets], blocked_origins: [...rig.blocked], keyboard_focus: rig.keyboardFocus ?? null };
-    await mkdir('docs/report', { recursive: true });
-    await appendFile(`docs/report/SILANSIA_P9_3C3B_REQUEST_EVIDENCE_${run}.jsonl`, JSON.stringify(record) + '\n');
+    await mkdir(reports, { recursive: true });
+    await appendFile(reportFile('REQUEST_EVIDENCE') + '.jsonl', JSON.stringify(record) + '\n');
     expect(rig.runtime).toEqual([]); expect(rig.blocked).toEqual([]);
     expect(rig.httpErrors.filter(item => !item.path.startsWith(base) && !(item.expected_logout_location && rig.logouts === 1))).toEqual([]);
     expect(unexpectedNetworkFailures().filter(item => !item.path.startsWith(base))).toEqual([]);
@@ -130,7 +133,7 @@ for (const [name, viewport] of [['desktop', { width: 1440, height: 1000 }], ['mo
         await expect(page.locator('.ui-management-facts .ui-invoice-amount')).toHaveText('Rp 999.999.999.999,99');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         expect(rig.issues).toBe(0); expect(rig.httpErrors).toEqual([]); expect(unexpectedNetworkFailures()).toEqual([]); expect(rig.console).toEqual([]);
-        await page.screenshot({ path: `docs/report/SILANSIA_P9_3C3B_${name.toUpperCase()}_${run}.png`, fullPage: true });
+        await page.screenshot({ path: reportFile(name.toUpperCase()) + '.png', fullPage: true });
     });
 }
 test('B valid preview preserves exact server amount and sends no issue', async ({ page }) => { await eligible(page); expect(rig.previews).toBe(1); expect(rig.issues).toBe(0); expect(rig.sequence.slice(0, 3)).toEqual(['context', 'context', 'preview']); });
@@ -229,7 +232,7 @@ test('J mobile confirmation stays usable inside viewport and preserves intent', 
     expect(bounds.x).toBeGreaterThanOrEqual(0); expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
     expect(bounds.height).toBeLessThanOrEqual(844);
     await expect(dialog.getByRole('button', { name: 'Konfirmasi dan terbitkan' })).toBeEnabled();
-    await page.screenshot({ path: `docs/report/SILANSIA_P9_3C3B_MOBILE_DIALOG_${run}.png` });
+    await page.screenshot({ path: reportFile('MOBILE_DIALOG') + '.png' });
     await dialog.getByRole('button', { name: 'Konfirmasi dan terbitkan' }).click();
     await expect(page.getByRole('heading', { name: 'Hasil penerbitan belum diketahui' })).toBeVisible();
     expect(rig.issues).toBe(1); expect(rig.financial[0].original_tuple).toBe(true);

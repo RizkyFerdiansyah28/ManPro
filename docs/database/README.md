@@ -13,6 +13,8 @@ Urutan implementasi: audit dependency/status migration → persetujuan konversi 
 
 ## Menjalankan secara lokal
 
+Dari root repository, masuk ke `services/web/` sebelum menjalankan Artisan, Composer, atau npm.
+
 Gunakan PHP yang kompatibel dengan `composer.lock`, ekstensi `pdo_pgsql`, PostgreSQL, Composer, dan Node/npm. Lingkungan ini telah diverifikasi dengan PHP Herd 8.5.11 dan Laravel 13.33.0. Bila `php` belum ada di PATH PowerShell, gunakan:
 
 ```powershell
@@ -44,7 +46,7 @@ Migration aditif `2026_10_21_000003_reject_nan_monetary_values.php` menolak nume
 
 ## Pengujian database yang aman
 
-Entry pengujian saat ini wajib melalui `tests/Support/run-framework-isolated.php`. Lihat [mode, prasyarat baseline, dan contoh PowerShell launcher terisolasi](../api/SILANSIA_PAYMENT_HTTP_CONTRACT.md#launcher-runtime-terisolasi). Jangan menjalankan runner PostgreSQL/payment, PHPUnit, Artisan test, Pint, atau browser harness sebagai entry standalone tanpa konteks isolasi tersebut. Contoh launcher merupakan petunjuk untuk pengujian yang disetujui secara terpisah, bukan perintah yang dijalankan pada remediasi dokumentasi ini.
+Entry historis pengujian PostgreSQL berada di `services/web/tests/Support/run-framework-isolated.php`. Lihat [mode, prasyarat baseline, dan contoh PowerShell launcher terisolasi](../api/SILANSIA_PAYMENT_HTTP_CONTRACT.md#launcher-runtime-terisolasi). Baseline sebelum ARCH-1 masih mengacu ke layout lama sehingga pemakaian runner tersebut pada monorepo memerlukan review terpisah. Jalankan tes yang memerlukan PostgreSQL hanya dengan konteks isolasi yang sah.
 
 Runner hanya menerima `APP_ENV=local`/`testing`, menolak config cache aktif, dan memerlukan role PostgreSQL dengan izin `CREATEDB`. Kredensial dibaca dari koneksi `pgsql` yang sudah dikonfigurasi; tidak dicetak atau disalin ke file. Untuk lingkungan yang tidak menyediakan izin tersebut, hasil runner akan gagal dengan pesan keterbatasan, bukan beralih ke SQLite.
 

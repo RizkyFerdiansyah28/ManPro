@@ -4,13 +4,14 @@ Suite ini hanya memakai `http://127.0.0.1:5187`. Tidak memakai Laravel port 8000
 
 Prasyarat: dependency development existing telah di-install (termasuk @playwright/test yang disetujui untuk P9-3C.3B) dan Google Chrome lokal. Tidak perlu `playwright install` atau download browser tambahan.
 
-Di root repository, jalankan fixture jika belum ada listener sehat:
+Dari root repository, pindah ke `services/web` lalu jalankan fixture jika belum ada listener sehat:
 
 ```powershell
+Set-Location services/web
 node tests/Frontend/serve-billing-fixture.mjs
 ```
 
-Di terminal kedua, pilih identifier evidence baru agar tidak menimpa hasil sebelumnya:
+Di terminal kedua, jalankan dari `services/web` dan pilih identifier evidence yang baru:
 
 ```powershell
 $env:SILANSIA_BROWSER_RUN = 'LOCAL_1'

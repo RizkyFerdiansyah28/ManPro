@@ -5,6 +5,11 @@ on:
     branches: [main]
   push:
     branches: [main]
+    paths:
+      - 'services/web/**'
+      - 'infrastructure/deploy/**'
+      - '.github/workflows/ci.yml'
+      - '.gitattributes'
   workflow_dispatch:
 
 permissions:
@@ -35,12 +40,14 @@ jobs:
           coverage: none
 
       - name: Pasang dependensi PHP dari lock file
+        working-directory: services/web
         run: |
           composer validate --no-check-publish
           composer install --no-interaction --prefer-dist --no-progress
           composer check-platform-reqs
 
       - name: Jalankan unit test
+        working-directory: services/web
         # Tes C3 ini membutuhkan Windows dengan checksum biner sistem yang direview atau snapshot sumber tertentu.
         run: >-
           vendor/bin/phpunit --testsuite Unit --do-not-cache-result --fail-on-warning --fail-on-risky
@@ -48,23 +55,24 @@ jobs:
 
       - name: Periksa sintaks skrip deploy
         run: |
-          bash -n deploy/demo-https/setup-release-receiver.sh
-          bash -n deploy/demo-https/receive-release.sh
+          bash -n infrastructure/deploy/demo-https/setup-release-receiver.sh
+          bash -n infrastructure/deploy/demo-https/receive-release.sh
 
       - name: Siapkan Node.js 24
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         with:
           node-version: '24'
           cache: npm
+          cache-dependency-path: services/web/package-lock.json
 
       - name: Build frontend
+        working-directory: services/web
         run: |
           npm ci --include=dev --ignore-scripts
           npm run build
           test -s public/build/manifest.json
 
       - name: Susun paket rilis demo dari commit yang sudah diuji
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
         env:
           RELEASE_SHA: ${{ github.sha }}
@@ -73,14 +81,16 @@ jobs:
           output_dir="$RUNNER_TEMP/silansia-demo-package"
           mkdir "$output_dir"
 
-          git archive "$RELEASE_SHA" -- app artisan bootstrap composer.json composer.lock config database public resources routes \
+          git archive "$RELEASE_SHA:services/web" -- app artisan bootstrap composer.json composer.lock config database public resources routes \
             | tar -xf - -C "$release_dir"
-          cp -a public/build "$release_dir/public/"
+          cp -a services/web/public/build "$release_dir/public/"
           printf '%s\n' "$RELEASE_SHA" > "$release_dir/RELEASE_SHA"
 
           composer --working-dir="$release_dir" install --no-dev --prefer-dist --optimize-autoloader \
             --no-interaction --no-progress --no-scripts
           composer --working-dir="$release_dir" check-platform-reqs --no-dev
+          test -s "$release_dir/artisan"
+          test -s "$release_dir/public/index.php"
           test -s "$release_dir/vendor/autoload.php"
           test -s "$release_dir/public/build/manifest.json"
 
@@ -89,7 +99,6 @@ jobs:
           sha256sum silansia-demo.tar.gz > silansia-demo.tar.gz.sha256
 
       - name: Simpan paket rilis dan checksum
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: silansia-demo-${{ github.sha }}

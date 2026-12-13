@@ -1,0 +1,48 @@
+name: CI AI Silansia
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/ai-service/**'
+      - '.github/workflows/ai-check.yml'
+  push:
+    paths:
+      - 'services/ai-service/**'
+      - '.github/workflows/ai-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Periksa metadata dan sintaks Python
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Periksa paket AI
+        working-directory: services/ai-service
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+
+          project = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
+          version = Path('.python-version').read_text(encoding='utf-8').strip()
+          if not version or project['project']['requires-python'] != f'=={version}':
+              raise SystemExit('Pin Python pada .python-version dan pyproject.toml berbeda.')
+
+          sources = sorted(Path('src/silansia_ai').rglob('*.py'))
+          if not sources:
+              raise SystemExit('Sumber paket silansia_ai tidak ditemukan.')
+          for source in sources:
+              compile(source.read_bytes(), str(source), 'exec')
+          print(f'Metadata dan sintaks {len(sources)} file Python valid.')
+          PY
