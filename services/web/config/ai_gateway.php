@@ -3,6 +3,11 @@
 return [
     'enabled' => (bool) env('AI_GATEWAY_ENABLED', false),
     'audience' => env('AI_GATEWAY_AUDIENCE', ''),
+    'local_development' => (bool) env('AI_GATEWAY_LOCAL_DEVELOPMENT', false),
+    'remote_demo' => (bool) env('SILANSIA_REMOTE_AI_DEMO', false),
+    'remote_source_id' => env('SILANSIA_REMOTE_AI_SOURCE_ID'),
+    'remote_control_keys_json' => env('SILANSIA_REMOTE_AI_CONTROL_KEYS_JSON', '{}'),
+    'remote_sources_json' => env('SILANSIA_REMOTE_AI_SOURCES_JSON', '[]'),
     // JSON privat: registry sumber/key/allowlist. Tidak dibagikan ke frontend.
     'sources_json' => env('AI_GATEWAY_SOURCES_JSON', '[]'),
     'cache_store' => 'database',

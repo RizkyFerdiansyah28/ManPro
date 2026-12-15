@@ -30,6 +30,9 @@ final class FamilyMonitoringRead
     {
         $query = DB::table('fall_incidents as f')->join('ai_detections as d', 'd.id', '=', 'f.ai_detection_id')
             ->where('f.elderly_id', $resident->id)->where('d.event_type', 'fall')
+            ->whereRaw("(d.metadata #>> '{gateway,demo_family_id}' IS NULL OR (d.metadata #>> '{gateway,demo_family_id}' = ?
+                AND EXISTS (SELECT 1 FROM users demo_family WHERE demo_family.id = ? AND demo_family.email LIKE '%@silansia-demo.test')))",
+                [$resident->family_id, $resident->family_id])
             ->whereIn('f.status', ['acknowledged', 'resolved'])->whereNotNull('f.verified_by')
             ->where('d.occurred_at', '>=', $ownershipStart)->where('f.verified_at', '<=', $resident->as_of)
             ->whereColumn('d.occurred_at', '<=', 'f.verified_at')
@@ -37,10 +40,17 @@ final class FamilyMonitoringRead
                 ->whereColumn('a.fall_incident_id', 'f.id')->whereColumn('a.elderly_id', 'f.elderly_id')
                 ->whereColumn('a.actor_id', 'f.verified_by')->whereColumn('a.acted_at', 'f.verified_at')->where('a.action', 'verify'));
 
-        $result = $query->orderByDesc($mode === 'notifications' ? 'f.verified_at' : 'd.occurred_at')->orderByDesc('f.id')
-            ->paginate(10, ['f.id', 'f.status', 'd.occurred_at', 'f.verified_at'], 'page', $page)
+        $result = $query->select(['f.id', 'f.status', 'd.occurred_at', 'f.verified_at'])
+            ->selectRaw("CASE WHEN d.metadata #>> '{gateway,origin}' = 'remote_demo_video' THEN true END AS video_simulation")
+            ->orderByDesc($mode === 'notifications' ? 'f.verified_at' : 'd.occurred_at')->orderByDesc('f.id')
+            ->paginate(10, ['*'], 'page', $page)
             ->withPath($path)->appends(['resident_id' => $resident->id]);
         $rows = $result->toArray();
+        foreach ($rows['data'] as $row) {
+            if ($row->video_simulation === null) {
+                unset($row->video_simulation);
+            }
+        }
 
         return array_intersect_key($rows, array_flip(['data', 'total', 'current_page', 'last_page', 'prev_page_url', 'next_page_url']));
     }
@@ -58,15 +68,19 @@ final class FamilyMonitoringRead
         return [$start, $end, $selected->toDateString(), $today->toDateString()];
     }
 
-    public function gait(object $resident, string $ownershipStart, CarbonImmutable $start, CarbonImmutable $end): array
+    public function gait(object $resident, string $familyId, string $ownershipStart, CarbonImmutable $start, CarbonImmutable $end): array
     {
         $query = MonitoringReadService::recordContextSql()."
-            SELECT gait_category AS category, count(*)::int AS total FROM context
+            SELECT gait_category AS category, count(*)::int AS total,
+                count(*) FILTER (WHERE d.metadata #>> '{gateway,origin}' = 'exhibition_model')::int AS exhibition_model_total
+            FROM context JOIN ai_detections d ON d.id=context.id
             WHERE identity_basis='vip_room_single_resident' AND identity_elderly_id=?
-                AND occurred_at>=? AND occurred_at<? AND occurred_at>=? AND occurred_at<=?
+                AND context.occurred_at>=? AND context.occurred_at<? AND context.occurred_at>=? AND context.occurred_at<=?
                 AND gait_category IN ('walking_normal','walking_abnormal','no_walking_detected')
+                AND (d.metadata #>> '{gateway,demo_family_id}' IS NULL OR (d.metadata #>> '{gateway,demo_family_id}' = ?
+                    AND EXISTS (SELECT 1 FROM users demo_family WHERE demo_family.id = ? AND demo_family.email LIKE '%@silansia-demo.test')))
             GROUP BY gait_category";
 
-        return DB::select($query, [$resident->id, $start->utc()->toIso8601String(), $end->utc()->toIso8601String(), $ownershipStart, $resident->as_of]);
+        return DB::select($query, [$resident->id, $start->utc()->toIso8601String(), $end->utc()->toIso8601String(), $ownershipStart, $resident->as_of, $familyId, $familyId]);
     }
 }

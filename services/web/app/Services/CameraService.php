@@ -168,6 +168,9 @@ class CameraService
                 if ($camera->is_active === $active) {
                     return false;
                 }
+                if (! $active) {
+                    app(AiMonitoringControl::class)->ensureCameraIdle($camera->id);
+                }
                 if ($active) {
                     try {
                         $source = $camera->source_reference;

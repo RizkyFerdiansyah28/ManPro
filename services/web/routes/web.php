@@ -4,6 +4,7 @@ require __DIR__.'/payments.php';
 require __DIR__.'/payment-pages.php';
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\AiMonitoringController;
 use App\Http\Controllers\Admin\Billing\InvoiceController;
 use App\Http\Controllers\Admin\Billing\InvoiceIssuanceController;
 use App\Http\Controllers\Admin\CameraController;
@@ -70,6 +71,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::get('/{invoice}', [InvoiceController::class, 'show'])->whereUuid('invoice')->middleware('throttle:invoice-read')->name('show');
         });
         Route::get('/camera-room-options', [CameraController::class, 'roomOptions'])->name('camera-room-options');
+        Route::get('/ai-monitoring', [AiMonitoringController::class, 'status'])->name('ai-monitoring.status');
+        Route::post('/ai-monitoring/start', [AiMonitoringController::class, 'start'])->name('ai-monitoring.start');
+        Route::post('/ai-monitoring/stop', [AiMonitoringController::class, 'stop'])->name('ai-monitoring.stop');
         Route::get('/cameras', [CameraController::class, 'index'])->name('cameras.index');
         Route::get('/cameras/create', [CameraController::class, 'create'])->name('cameras.create');
         Route::post('/cameras', [CameraController::class, 'store'])->name('cameras.store');

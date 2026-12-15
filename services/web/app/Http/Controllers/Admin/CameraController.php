@@ -13,6 +13,7 @@ use App\Http\Requests\Cameras\UploadCameraSimulationRequest;
 use App\Http\Resources\CameraResource;
 use App\Models\Camera;
 use App\Models\Room;
+use App\Services\AiMonitoringControl;
 use App\Services\CameraService;
 use App\Services\CameraVideoNormalizer;
 use App\Services\CctvReadService;
@@ -56,7 +57,8 @@ class CameraController extends Controller
             ->toBase()->first();
         $cameraSummary = ['total' => (int) $summary->total, 'active' => (int) $summary->active, 'rooms' => (int) $summary->rooms];
 
-        return Inertia::render('Admin/Cameras/Index', compact('cameras', 'filters', 'cameraSummary'));
+        return Inertia::render('Admin/Cameras/Index', [...compact('cameras', 'filters', 'cameraSummary'),
+            'ai_monitoring_enabled' => app(AiMonitoringControl::class)->configured()]);
     }
 
     public function create(): Response

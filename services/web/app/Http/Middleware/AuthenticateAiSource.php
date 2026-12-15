@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Exceptions\AiGatewayException;
+use App\Support\AiGateway\LocalDevelopmentGateway;
+use App\Support\AiGateway\RemoteDemoGateway;
 use App\Support\AiGateway\RequestSignature;
 use App\Support\AiGateway\SourceRegistry;
 use Closure;
@@ -19,7 +21,15 @@ class AuthenticateAiSource
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (config('ai_gateway.enabled') !== true) {
+        $remote = config('ai_gateway.remote_demo') === true;
+        if (! $remote && config('ai_gateway.enabled') !== true) {
+            throw AiGatewayException::unavailable();
+        }
+        $development = config('ai_gateway.local_development') === true || config('ai_gateway.audience') === LocalDevelopmentGateway::AUDIENCE;
+        if ($development && ! LocalDevelopmentGateway::admits($request)) {
+            throw AiGatewayException::unavailable();
+        }
+        if (($remote && ! RemoteDemoGateway::admits($request)) || config('ai_gateway.audience') === RemoteDemoGateway::AUDIENCE) {
             throw AiGatewayException::unavailable();
         }
         if (! app()->environment('local', 'testing') && ! $request->isSecure()) {
@@ -56,7 +66,7 @@ class AuthenticateAiSource
         $timestamp = $request->header('X-Silansia-Timestamp');
         $nonce = $request->header('X-Silansia-Nonce');
         $authorization = $request->header('Authorization', '');
-        $audience = config('ai_gateway.audience');
+        $audience = $remote ? RemoteDemoGateway::AUDIENCE : config('ai_gateway.audience');
         if (! is_string($audience) || ! preg_match('/\A[a-zA-Z0-9._:-]{1,100}\z/', $audience)
             || (int) config('ai_gateway.request_window_seconds') !== 300 || (int) config('ai_gateway.nonce_ttl_seconds') < 660) {
             throw AiGatewayException::unavailable();
@@ -66,15 +76,24 @@ class AuthenticateAiSource
             || ! preg_match('/\ASilansia-HMAC-SHA256 ([a-f0-9]{64})\z/', $authorization, $signature)) {
             $this->unauthorized();
         }
-        $source = app(SourceRegistry::class)->all()[$sourceId] ?? null;
+        $source = $remote ? RemoteDemoGateway::source() : (app(SourceRegistry::class)->all()[$sourceId] ?? null);
         $key = $source['keys'][$keyId] ?? null;
-        if (! $source || ! $source['enabled'] || ! $key || ! $key['enabled']
+        if (! $source || $source['id'] !== $sourceId || ! $source['enabled'] || ! $key || ! $key['enabled']
+            || ($development && (! LocalDevelopmentGateway::admitsSource($source)
+                || ! preg_match('/\Adev_[a-f0-9]{64}\z/', $key['secret'])))
             || ! hash_equals(RequestSignature::sign($audience, $request->getPathInfo(), $sourceId, $keyId, $timestamp, $nonce, $body, $key['secret']), $signature[1])) {
             $this->unauthorized();
         }
         $type = $request->route()->getName() === 'ai.fall-detections' ? 'fall' : 'gait';
         if (! in_array($type, $source['event_types'], true)) {
             throw new AiGatewayException(403, 'source_scope_denied', 'Sumber tidak diizinkan untuk tindakan ini.');
+        }
+        $demo = [];
+        if ($remote || ($development && (array_key_exists('demo_perawat_id', $source) || array_key_exists('demo_family_id', $source)))) {
+            if (! SourceRegistry::uuid($source['demo_perawat_id'] ?? null) || ! SourceRegistry::uuid($source['demo_family_id'] ?? null)) {
+                throw AiGatewayException::unavailable();
+            }
+            $demo = ['demo_perawat_id' => $source['demo_perawat_id'], 'demo_family_id' => $source['demo_family_id']];
         }
         try {
             if (! $cache->add('ai-gateway:nonce:'.hash('sha256', $sourceId.':'.$nonce), true, 660)) {
@@ -94,8 +113,12 @@ class AuthenticateAiSource
         if (! $decoded instanceof \stdClass) {
             throw new AiGatewayException(400, 'invalid_json', 'Body harus berupa satu object JSON.');
         }
+        if ($development && $type === 'gait' && ! LocalDevelopmentGateway::admitsGaitCategory($decoded->category ?? null)) {
+            throw new AiGatewayException(403, 'source_scope_denied', 'Kategori Gait belum diizinkan pada profil lokal.');
+        }
         // Context tidak menyimpan secret, signature, atau seluruh registry.
-        $request->attributes->set('ai_source', ['id' => $sourceId, 'key_id' => $keyId, 'camera_ids' => $source['camera_ids'], 'event_types' => $source['event_types']]);
+        $request->attributes->set('ai_source', ['id' => $sourceId, 'key_id' => $keyId, 'camera_ids' => $source['camera_ids'],
+            'event_types' => $source['event_types'], ...($remote ? ['remote_demo' => true] : []), ...$demo]);
         $request->attributes->set('ai_payload', (array) $decoded);
 
         $response = $next($request);

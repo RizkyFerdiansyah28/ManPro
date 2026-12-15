@@ -309,6 +309,14 @@ test('error filter insiden dan konfirmasi baca-all terhubung ke field dan summar
     assert.match(notifications, /role="alert" tabindex="-1"/);
 });
 
+test('profil demo memperbarui inbox secara berkala hanya pada halaman pertama', async () => {
+    const props = { liveInbox: true, filters: { state: 'all', per_page: 15 }, as_of: received };
+    const first = await render('Notifications', { ...props, records: page() });
+    const second = await render('Notifications', { ...props, records: page([], { current_page: 2, last_page: 2 }) });
+    assert.match(first, /halaman pertama diperbarui berkala/i);
+    assert.match(second, /daftar dimuat ulang secara manual/i);
+});
+
 test('notifikasi kosong tidak membuat pesan aman atau link insiden rekaan', async () => {
     const html = await render('Notifications', { records: page(), filters: { state: 'unread', per_page: 15 }, as_of: received });
     assert.match(html, /Tidak ada notifikasi pada halaman dan filter ini/);

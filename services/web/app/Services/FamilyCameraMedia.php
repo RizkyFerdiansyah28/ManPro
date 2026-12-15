@@ -68,6 +68,21 @@ final class FamilyCameraMedia
         return ['stream' => $stream, 'size' => $stat['size']];
     }
 
+    /** Exposes only a verified private artifact reference to the local controller. */
+    public function monitoringArtifact(Camera $camera): ?array
+    {
+        if ($camera->video_upload_status !== 'ready' || ! is_string($camera->video_sha256)) {
+            return null;
+        }
+        $media = $this->open($camera);
+        if ($media === null) {
+            return null;
+        }
+        fclose($media['stream']);
+
+        return ['reference' => $camera->source_reference, 'sha256' => $camera->video_sha256, 'size' => $media['size']];
+    }
+
     public function withStoredSimulation(UploadedFile $file, callable $attach): mixed
     {
         $reference = $this->storeSimulation($file);

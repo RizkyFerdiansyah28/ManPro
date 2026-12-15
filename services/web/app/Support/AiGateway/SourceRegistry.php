@@ -10,8 +10,13 @@ final class SourceRegistry
 {
     public function all(): array
     {
+        return $this->parse(config('ai_gateway.sources_json'));
+    }
+
+    public function parse(mixed $json): array
+    {
         try {
-            $sources = json_decode(config('ai_gateway.sources_json'), true, 12, JSON_THROW_ON_ERROR);
+            $sources = json_decode($json, true, 12, JSON_THROW_ON_ERROR);
         } catch (JsonException|\TypeError) {
             throw AiGatewayException::unavailable();
         }
