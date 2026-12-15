@@ -222,7 +222,7 @@ final class FamilyCameraMedia
         return $offset === $size && isset($boxes['ftyp'], $boxes['moov'], $boxes['mdat']);
     }
 
-    private function privatePath(string $path): ?string
+    public function privatePath(string $path): ?string
     {
         $canonical = realpath($path);
         $publicDisk = config('filesystems.disks.public.root');

@@ -8,10 +8,10 @@ import NavigationIcon from '../../../components/navigation/NavigationIcon';
 import Button from '../../../components/ui/Button';
 import { cameraSources } from '../../../utils/cameraSources';
 
-export default function Create({ upload_limit_bytes: limit = cameraUploadLimit }) {
+export default function Create({ upload_limit_bytes: limit = cameraUploadLimit, video_normalization: normalizeVideo }) {
     const form = useForm({ room_id: '', name: '', source_type: 'webcam', source_reference: '', confirm_create: false, video: null });
     const uploadedVideo = form.data.source_type === 'uploaded_video';
-    const videoInvalid = uploadedVideo && (!form.data.video || cameraVideoError(form.data.video, limit));
+    const videoInvalid = uploadedVideo && (!form.data.video || cameraVideoError(form.data.video, limit, normalizeVideo));
 
     function save(event) {
         event.preventDefault();
@@ -35,7 +35,7 @@ export default function Create({ upload_limit_bytes: limit = cameraUploadLimit }
         </div></ManagementPageHeader>
         <div className="ui-camera-layout">
             <ManagementForm label="Daftarkan kamera" kind="editor" form={form} onSubmit={save}>
-                <CameraFields form={form} uploadLimit={limit} />
+                <CameraFields form={form} uploadLimit={limit} normalizeVideo={normalizeVideo} />
                 <label className="ui-management-choice ui-camera-confirm">
                     <ManagementControl field="confirm_create" type="checkbox" required checked={form.data.confirm_create} onChange={(event) => form.setData('confirm_create', event.target.checked)} />
                     <span>Saya mengonfirmasi pendaftaran kamera nonaktif. Aktivasi dilakukan melalui tindakan terpisah.</span>

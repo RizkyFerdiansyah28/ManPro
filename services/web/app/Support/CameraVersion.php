@@ -10,7 +10,7 @@ final class CameraVersion
     public static function of(Camera $camera): string
     {
         $attributes = [];
-        foreach (['id', 'room_id', 'name', 'source_type', 'source_reference', 'is_active', 'archived_at', 'created_at', 'updated_at'] as $field) {
+        foreach (['id', 'room_id', 'name', 'source_type', 'source_reference', 'is_active', 'archived_at', 'created_at', 'updated_at', 'video_upload_id', 'video_upload_status'] as $field) {
             $attributes[$field] = $camera->getRawOriginal($field);
         }
 

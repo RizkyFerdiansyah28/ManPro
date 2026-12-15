@@ -1,0 +1,30 @@
+[Unit]
+Description=Silansia demo camera video normalization
+Requires=postgresql@18-invoicestage.service
+After=postgresql@18-invoicestage.service
+
+[Service]
+Type=simple
+User=silansia-demo
+Group=silansia-demo
+WorkingDirectory=/srv/silansia-demo/app
+Environment=LARAVEL_STORAGE_PATH=/srv/silansia-demo/legacy/storage
+Environment=SILANSIA_NORMALIZE_VIDEO=true
+Environment=SILANSIA_FFMPEG=/usr/bin/ffmpeg
+Environment=SILANSIA_FFPROBE=/usr/bin/ffprobe
+ExecStartPre=/usr/bin/php8.4 /srv/silansia-demo/app/artisan silansia:check-camera-video-staging
+ExecStart=/usr/bin/php8.4 /srv/silansia-demo/app/artisan queue:work camera_video --queue=camera-video --timeout=175 --sleep=2
+Restart=always
+RestartSec=10s
+KillMode=mixed
+TimeoutStopSec=190s
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/silansia-demo/legacy/storage /srv/silansia-demo/app/bootstrap/cache
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

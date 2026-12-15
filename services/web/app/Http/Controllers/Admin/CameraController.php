@@ -14,6 +14,7 @@ use App\Http\Resources\CameraResource;
 use App\Models\Camera;
 use App\Models\Room;
 use App\Services\CameraService;
+use App\Services\CameraVideoNormalizer;
 use App\Services\CctvReadService;
 use App\Services\FamilyCameraMedia;
 use Illuminate\Http\JsonResponse;
@@ -62,7 +63,8 @@ class CameraController extends Controller
     {
         Gate::authorize('create', Camera::class);
 
-        return Inertia::render('Admin/Cameras/Create', ['upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize())]);
+        return Inertia::render('Admin/Cameras/Create', ['upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize()),
+            'video_normalization' => CameraVideoNormalizer::enabled() && config('ai_operations.verified_clips_only') !== true]);
     }
 
     public function store(StoreCameraRequest $request, CameraService $service): RedirectResponse
@@ -82,6 +84,7 @@ class CameraController extends Controller
             'camera' => (new CameraResource($camera))->resolve($request),
             'simulation' => $camera->archived_at === null ? $cctv->simulation($camera, preview: true) : null,
             'upload_limit_bytes' => min(FamilyCameraMedia::MAX_BYTES, UploadedFile::getMaxFilesize()),
+            'video_normalization' => CameraVideoNormalizer::enabled() && config('ai_operations.verified_clips_only') !== true,
         ]);
     }
 
@@ -89,7 +92,10 @@ class CameraController extends Controller
     {
         $service->uploadSimulation($request->user(), $camera, $request->validated('version'), $request->file('video'), $media);
 
-        return redirect()->route('admin.cameras.show', $camera)->with('status', 'Klip simulasi disimpan. Periksa pratinjau lalu aktifkan kamera untuk ditampilkan ke penonton.');
+        $message = CameraVideoNormalizer::enabled() ? 'Klip masuk antrean. Tunggu status Siap sebelum mengaktifkan kamera.'
+            : 'Klip simulasi disimpan. Periksa pratinjau lalu aktifkan kamera untuk ditampilkan ke penonton.';
+
+        return redirect()->route('admin.cameras.show', $camera)->with('status', $message);
     }
 
     public function edit(Request $request, Camera $camera): Response

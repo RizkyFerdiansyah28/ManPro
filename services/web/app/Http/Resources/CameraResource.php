@@ -14,6 +14,7 @@ class CameraResource extends JsonResource
             'room' => [...$this->room->only(['id', 'code', 'name', 'is_active']),
                 'service_class' => $this->room->serviceClass->only(['id', 'code', 'name', 'is_active'])],
             'has_source_reference' => $this->resource->getRawOriginal('source_reference') !== null,
+            'video_upload_status' => $this->video_upload_status,
             'is_archived' => $this->archived_at !== null,
             'detections_count' => (int) $this->ai_detections_count,
             'has_operating_history' => $this->whenHas('operating_periods_exists', fn () => (bool) $this->operating_periods_exists),

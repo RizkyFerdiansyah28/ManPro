@@ -31,6 +31,10 @@ checksum=${BASH_REMATCH[2]}
 release=$releases/$commit-${checksum:0:12}
 work=$(mktemp -d "$releases/.pending.XXXXXXXX")
 promoted=0
+video_worker_active=0
+if systemctl is-active --quiet silansia-demo-video.service; then
+    video_worker_active=1
+fi
 
 activate() {
     ln -sfn -- "$1" "$work/app-link"
@@ -38,7 +42,14 @@ activate() {
 }
 
 refresh_runtime() {
-    systemctl reload php8.4-fpm && systemctl restart silansia-demo-scanner.service
+    systemctl reload php8.4-fpm && systemctl restart silansia-demo-scanner.service || return 1
+    if (( video_worker_active )); then
+        if [[ -f $base/app/app/Console/Commands/CheckCameraVideoStaging.php ]]; then
+            systemctl restart silansia-demo-video.service
+        else
+            systemctl stop silansia-demo-video.service
+        fi
+    fi
 }
 
 cleanup() {
@@ -105,10 +116,22 @@ fi
 [[ ! -L $release && $(cat "$release/.package-sha256") == "$checksum" ]] || fail 'Identitas direktori rilis tidak cocok.'
 test -s "$release/vendor/autoload.php"
 test -s "$release/public/build/manifest.json"
-for directory in migrations staging; do
-    diff -qr -- "$previous/database/$directory" "$release/database/$directory" >/dev/null ||
+diff -qr -- "$previous/database/staging" "$release/database/staging" >/dev/null ||
+    fail 'Berkas migrasi staging berubah. Tinjau migrasi secara terpisah sebelum deploy.'
+video_migration=2026_12_14_000017_add_camera_video_normalization.php
+video_migration_sha=76c6240b4ceb0aaf44a8a1bda2280125debd302606836b15855ce915c1843b63
+if migration_diff=$(LC_ALL=C diff -qr -- "$previous/database/migrations" "$release/database/migrations"); then
+    :
+else
+    diff_status=$?
+    [[ $diff_status == 1 && $migration_diff == "Only in $release/database/migrations: $video_migration" ]] ||
         fail 'Berkas migrasi berubah. Tinjau migrasi secara terpisah sebelum deploy.'
-done
+    printf '%s  %s\n' "$video_migration_sha" "$release/database/migrations/$video_migration" | sha256sum --check --status ||
+        fail 'Checksum M17 berbeda dari migrasi yang disetujui.'
+fi
+if [[ -f $release/database/migrations/$video_migration ]]; then
+    runuser -u silansia-demo -- env LARAVEL_STORAGE_PATH="$storage" /usr/bin/php8.4 "$release/artisan" silansia:check-camera-video-staging --schema-only
+fi
 runuser -u silansia-demo -- env LARAVEL_STORAGE_PATH="$storage" /usr/bin/php8.4 "$release/artisan" silansia:payment-staging check
 
 promoted=1

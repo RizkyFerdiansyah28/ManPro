@@ -34,6 +34,10 @@ class CameraOperatingPeriodService
         $period->room_type = $class->room_type;
         $period->room_capacity = $room->capacity;
         $period->source_type = $camera->source_type;
+        if ($camera->source_type === 'uploaded_video' && $camera->video_sha256 !== null) {
+            $period->video_artifact_reference = $camera->source_reference;
+            $period->video_artifact_sha256 = $camera->video_sha256;
+        }
         $period->opened_at = self::serverTime();
         $period->save();
     }

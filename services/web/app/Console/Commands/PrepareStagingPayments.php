@@ -13,6 +13,7 @@ use App\Services\Billing\PaymentFailure;
 use App\Services\Billing\PaymentImageValidator;
 use App\Services\Billing\PaymentProofEnvironment;
 use App\Services\Billing\ProofScanSchemaContract;
+use App\Support\CameraVideoStagingSchema;
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
 use RuntimeException;
@@ -49,7 +50,7 @@ final class PrepareStagingPayments extends Command
             $expected = [...PrepareInvoiceStaging::MIGRATIONS, ...array_keys(self::MIGRATIONS)];
             if ($operation === 'install') {
                 $this->install($db, $expected);
-            } elseif ($this->installed($db) !== $expected) {
+            } elseif (! CameraVideoStagingSchema::matchesHistory($db, $this->installed($db), $expected)) {
                 throw new InvoiceIssuanceFailure('invoice_staging_payment_migration_history');
             } else {
                 app(PaymentProofEnvironment::class)->root();
