@@ -9,6 +9,7 @@ import os
 import secrets
 import signal
 import ssl
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from re import fullmatch
@@ -16,15 +17,17 @@ from threading import Event
 from time import monotonic, time
 from uuid import uuid4
 
+import psutil
 from pydantic import Field, SecretStr
 
 from silansia_ai.detectors.fall_detector import read_pinned_checkpoint
 from silansia_ai.detectors.gait_detector import read_gait_checkpoint
-from silansia_ai.gateway.configuration import (Config, REMOTE_CONTROL_AUDIENCE, REMOTE_DEMO_AUDIENCE,
+from silansia_ai.gateway.client import LoopbackHTTPSConnection
+from silansia_ai.gateway.configuration import (CPU_DEMO_AUDIENCE, Config, REMOTE_CONTROL_AUDIENCE, REMOTE_DEMO_AUDIENCE,
                                               REMOTE_DEMO_ORIGIN, gateway_values)
 from silansia_ai.gateway.contract import parse_utc, signed_headers, uuid_text
 
-from .configuration import REMOTE_DEMO_STATE, ROOT, Settings, confined
+from .configuration import CPU_DEMO_STATE, REMOTE_DEMO_STATE, ROOT, Settings, confined
 from .local_control import LocalMonitoring, RuntimeRequest
 
 CONTROL_PREFIX = "/api/ai/remote/v1"
@@ -33,7 +36,8 @@ MEDIA_DIRECTORY = Path("artifacts/samples/remote-monitoring")
 LEASE_SECONDS = 12
 COUNTERS = ("frames", "fall", "fall_candidates", "gait", "gait_raw_detections", "gait_candidates", "delivered")
 CAPTURE_STATES = {"idle", "starting", "running", "stopped", "completed", "failed"}
-RUNTIME_FIELDS = ("state", "busy", "gpu_available", "temperature", "error", "fall_inference_active", "gait_inference_active")
+RUNTIME_FIELDS = ("state", "busy", "gpu_available", "temperature", "error", "fall_inference_active",
+                  "gait_inference_enabled", "gait_inference_active")
 
 
 class ControlError(OSError):
@@ -60,13 +64,13 @@ class Command(Config):
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     size: int = Field(ge=32, le=100 * 1024 * 1024)
 
-    def plan(self, source, camera, event_key):
+    def plan(self, source, camera, event_key, *, profile="balanced"):
         if self.source_id != source or self.camera_id != camera or not time() < self.expires <= time() + 25:
             raise ValueError("Sumber, kamera, atau masa berlaku command berbeda.")
         anchor = parse_utc(self.anchor)
         if not parse_utc(self.opened_at) <= anchor or abs(anchor.timestamp() - time()) > 25:
             raise ValueError("Timeline simulasi belum sah.")
-        return RuntimeRequest(runtime_id=uuid_text(self.id), expires_at=self.expires, profile="balanced",
+        return RuntimeRequest(runtime_id=uuid_text(self.id), expires_at=self.expires, profile=profile,
                               max_duration=15, replay_policy="manual", event_scope=["fall"], sources=[{
                                   "artifact": {"reference": f"videos/family-simulation/{self.id}.mp4",
                                                "sha256": self.sha256, "size": self.size},
@@ -133,6 +137,9 @@ class RemoteMonitoring(LocalMonitoring):
     environment = "remote_demo"
     media_directory = MEDIA_DIRECTORY
     initial_state = "downloading"
+    runtime_state = REMOTE_DEMO_STATE
+    audience = REMOTE_DEMO_AUDIENCE
+    profile = "balanced"
 
     def __init__(self, directory, control, instance, event_secret, *, root=ROOT):
         super().__init__(directory, root=root, environ={})
@@ -140,13 +147,26 @@ class RemoteMonitoring(LocalMonitoring):
         self.anchor = None
 
     def gateway_settings(self, plan):
-        return gateway_values({"enabled": True, "profile": "remote_demo", "base_url": REMOTE_DEMO_ORIGIN,
-                               "audience": REMOTE_DEMO_AUDIENCE, "sources": self.gateway_sources(plan, self.anchor),
-                               "outbox_path": REMOTE_DEMO_STATE / "outbox.sqlite3"},
+        return gateway_values({"enabled": True, "profile": self.environment, "base_url": REMOTE_DEMO_ORIGIN,
+                               "audience": self.audience, "sources": self.gateway_sources(plan, self.anchor),
+                               "outbox_path": self.runtime_state / "outbox.sqlite3"},
                               {EVENT_REF: self.event_secret}, "SILANSIA_AI_")
 
     def copy_artifact(self, artifact, target):
         self.control.download(self.instance, str(self.plan.runtime_id), artifact, target, self.cancel)
+
+
+class VpsCpuMonitoring(RemoteMonitoring):
+    environment = "vps_cpu"
+    runtime_state = CPU_DEMO_STATE
+    media_directory = Path("artifacts/samples/vps-cpu-monitoring")
+    audience = CPU_DEMO_AUDIENCE
+    profile = "eco"
+    device = "cpu"
+    precision = "fp32"
+
+    def resource_ready(self):
+        return psutil.virtual_memory().available >= 1200 * 2**20
 
 
 def report(snapshot, session):
@@ -184,7 +204,7 @@ def run(monitor, control, instance, source, camera, event_key, shutdown):
                         session = None
             elif reply["command"] is not None and reply["continue"]:
                 command = Command.model_validate(reply["command"])
-                plan = command.plan(source, camera, event_key)
+                plan = command.plan(source, camera, event_key, profile=monitor.profile)
                 monitor.anchor = command.anchor
                 monitor.start(plan)
                 session = command.id
@@ -210,33 +230,54 @@ def run(monitor, control, instance, source, camera, event_key, shutdown):
 
 @contextmanager
 def worker_lock(directory):
-    import msvcrt
-
     with (directory / "worker.lock").open("a+b") as lock:
-        lock.seek(0)
         try:
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            if sys.platform == "win32":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as error:
             raise OSError("Worker remote lain sedang berjalan.") from error
-        try:
-            yield
-        finally:
-            lock.seek(0)
-            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+        yield
+
+
+def credentials(args):
+    if not args.vps_cpu:
+        return (args.source, args.camera, args.control_key, args.event_key,
+                os.environ["SILANSIA_REMOTE_AI_CONTROL_SECRET"], os.environ[EVENT_REF])
+    if sys.platform != "linux":
+        raise ValueError("CPU VPS memerlukan Linux.")
+    path = Path(os.environ["CREDENTIALS_DIRECTORY"]) / "worker.json"
+    with path.open("rb") as credential:
+        raw = credential.read(2049)
+    if len(raw) > 2048:
+        raise ValueError("Berkas kredensial terlalu besar.")
+    values = json.loads(raw)
+    return (*(uuid_text(values[name]) for name in ("source", "camera", "control_key", "event_key")),
+            values["control_secret"], values["event_secret"])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--vps-cpu", action="store_true")
     for key in ("source", "camera", "control-key", "event-key"):
-        parser.add_argument(f"--{key}", required=True, type=uuid_text)
+        parser.add_argument(f"--{key}", type=uuid_text)
     args = parser.parse_args()
+    provided = (args.source, args.camera, args.control_key, args.event_key)
+    if (args.vps_cpu and any(provided)) or (not args.vps_cpu and not all(provided)):
+        parser.error("Gunakan kredensial systemd untuk VPS atau empat UUID untuk hybrid.")
     try:
-        control_secret, event_secret = os.environ["SILANSIA_REMOTE_AI_CONTROL_SECRET"], os.environ[EVENT_REF]
+        source, camera, control_key, event_key, control_secret, event_secret = credentials(args)
         if not fullmatch(r"remote_control_[a-f0-9]{64}", control_secret) or not fullmatch(r"remote_event_[a-f0-9]{64}", event_secret):
             raise ValueError("Credential format")
-        directory = confined(REMOTE_DEMO_STATE, ROOT, "state")
-        if directory != ROOT / REMOTE_DEMO_STATE or confined(MEDIA_DIRECTORY, ROOT, "samples") != ROOT / MEDIA_DIRECTORY:
-            raise ValueError("Private storage")
+        monitor_type = VpsCpuMonitoring if args.vps_cpu else RemoteMonitoring
+        directory = confined(monitor_type.runtime_state, ROOT, "state")
+        confined(monitor_type.media_directory, ROOT, "samples")
         instance = str(uuid4())
         with worker_lock(directory):
             os.environ["YOLO_CONFIG_DIR"] = str(directory / "ultralytics")
@@ -244,19 +285,35 @@ def main():
             os.environ["YOLO_AUTOINSTALL"] = "false"
             import torch
 
+            if args.vps_cpu:
+                import cv2
+
+                if torch.__version__ != "2.11.0+cpu" or torch.version.cuda is not None:
+                    raise ValueError("CPU-only PyTorch diperlukan.")
+                torch.set_num_threads(1)
+                torch.set_num_interop_threads(1)
+                cv2.setNumThreads(1)
             settings = Settings()
             read_pinned_checkpoint(confined(settings.fall_weights, ROOT, "weights"))
             read_gait_checkpoint(confined(settings.gait_weights, ROOT, "weights"))
-            control = WorkerControl(ControlAuth(source_id=args.source, key_id=args.control_key, secret=control_secret))
-            monitor = RemoteMonitoring(directory, control, instance, event_secret)
-            if not torch.cuda.is_available() or torch.cuda.device_count() != 1 or not monitor.sample_gpu():
+            auth = ControlAuth(audience=monitor_type.audience + "-control", source_id=source, key_id=control_key,
+                               secret=control_secret)
+            control = WorkerControl(auth, connection=LoopbackHTTPSConnection) if args.vps_cpu else WorkerControl(auth)
+            monitor = monitor_type(directory, control, instance, event_secret)
+            if args.vps_cpu:
+                monitor.gait_inference = os.environ.get("SILANSIA_VPS_GAIT_INFERENCE", "1") != "0"
+            if args.vps_cpu and not monitor.resource_ready():
+                raise ValueError("RAM VPS tidak mencukupi.")
+            if not args.vps_cpu and (not torch.cuda.is_available() or torch.cuda.device_count() != 1 or not monitor.sample_gpu()):
                 raise ValueError("GPU preflight")
             shutdown = Event()
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, lambda *_: shutdown.set())
-            print("Checkpoint, CUDA dan sensor terverifikasi. Menunggu heartbeat HTTPS.", flush=True)
-            run(monitor, control, instance, args.source, args.camera, args.event_key, shutdown)
-    except (OSError, ValueError, RuntimeError, ImportError, KeyError) as error:
+            message = "Checkpoint dan CPU FP32 siap. Menunggu heartbeat HTTPS loopback." if args.vps_cpu else (
+                "Checkpoint, CUDA dan sensor terverifikasi. Menunggu heartbeat HTTPS.")
+            print(message, flush=True)
+            run(monitor, control, instance, source, camera, event_key, shutdown)
+    except (OSError, ValueError, RuntimeError, ImportError, KeyError, TypeError) as error:
         if isinstance(error, OSError) and str(error) == "Worker remote lain sedang berjalan.":
             print(str(error), flush=True)
         else:

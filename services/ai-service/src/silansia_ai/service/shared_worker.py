@@ -92,7 +92,8 @@ class SharedInferenceWorker(InferenceWorker):
         super().__init__(service)
         self.capture = service.capture_manager
         configs = self.models.configs
-        self.scheduler = SharedScheduler(configs["fall"].target_fps, configs["gait"].target_fps,
+        self.scheduler = SharedScheduler(configs["fall"].target_fps,
+                                         configs["gait"].target_fps if self.settings.gait_inference else None,
                                          self.settings.frame_freshness_seconds)
         self.contexts = {}
         self.pending = PendingEvents()
@@ -246,10 +247,14 @@ class SharedInferenceWorker(InferenceWorker):
                     return frame
         return None
 
-    def valid(self, frame):
+    def valid(self, frame, *, result=False):
         now = self.clock()
+        # Admission keeps the normal frame-age limit. For recorded VPS CPU video,
+        # allow a completed result up to one existing Fall temporal sample gap.
+        freshness = (self.settings.fall_maximum_gap
+                     if result and self.settings.env == "vps_cpu" else self.scheduler.freshness)
         return (not self.stop.is_set() and not self.monitor.stopped and now < self.runtime_deadline()
-                and frame.evidence_age(now) < self.scheduler.freshness
+                and frame.evidence_age(now) < freshness
                 and self.capture.is_current(frame.source_id, frame.session_id))
 
     def infer(self, work, pair):
@@ -284,7 +289,7 @@ class SharedInferenceWorker(InferenceWorker):
         if finished >= self.monitor.next_at and not self.stop.is_set():
             self.sample("during", pair)
         self.check_runtime()
-        if not self.valid(frame):
+        if not self.valid(frame, result=True):
             model.discarded += 1
             self.scheduler.miss(model)
             return
@@ -313,7 +318,7 @@ class SharedInferenceWorker(InferenceWorker):
         try:
             pipeline.feed(name, frame.source_timestamp, detections, cadence, frame=frame.image)
             for event in self.pending.events:
-                if self.valid(frame) and self.dispatcher.emit(event):
+                if self.valid(frame, result=True) and self.dispatcher.emit(event):
                     model.candidates += 1
         finally:
             self.pending.events.clear()
@@ -325,7 +330,7 @@ class SharedInferenceWorker(InferenceWorker):
             self.published_at = now
             self.context_count = len(self.contexts)
         self.health.publish(fall_inference_count=self.scheduler.total_completed["fall"],
-                            gait_inference_count=self.scheduler.total_completed["gait"],
+                            gait_inference_count=self.scheduler.total_completed.get("gait", 0),
                             missed_inference_slots=self.scheduler.total_missed,
                             **(self.event_counts() if self.dispatcher is not None else {}))
         if self.phase in {"starting", "warming", "running", "idle"}:
@@ -355,7 +360,7 @@ class SharedInferenceWorker(InferenceWorker):
     def snapshot(self):
         captures = self.capture.snapshots()
         status = self.health.status()
-        models_ready = status.models.fall == status.models.gait == "ready"
+        models_ready = status.models.fall == "ready" and (not self.settings.gait_inference or status.models.gait == "ready")
         with self.snapshot_lock:
             observed = self.published
             delay = self.clock() - self.published_at if observed else 0
@@ -380,8 +385,8 @@ class SharedInferenceWorker(InferenceWorker):
             self.phase, self.thermal_state(),
             sum(row.state == "running" for row in captures), sum(row.ready for row in sources),
             dict(self.models.load_counts), dict(self.models.warmup_counts), dict(self.models.release_counts),
-            models_ready, self.scheduler.total_completed["fall"], self.scheduler.total_completed["gait"],
-            self.scheduler.total_attempts["fall"], self.scheduler.total_attempts["gait"],
+            models_ready, self.scheduler.total_completed["fall"], self.scheduler.total_completed.get("gait", 0),
+            self.scheduler.total_attempts["fall"], self.scheduler.total_attempts.get("gait", 0),
             self.scheduler.total_missed, self.runtime_failure_count, contexts, tuple(sources),
         )
 

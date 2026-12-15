@@ -17,6 +17,7 @@ LOCAL_DEVELOPMENT_ORIGIN = "http://127.0.0.1:8000"
 REMOTE_DEMO_ORIGIN = "https://silansia.web.id"
 REMOTE_DEMO_AUDIENCE = "silansia-remote-demo"
 REMOTE_CONTROL_AUDIENCE = "silansia-remote-demo-control"
+CPU_DEMO_AUDIENCE = "silansia-vps-cpu"
 
 
 class Config(BaseModel):
@@ -85,7 +86,7 @@ class GatewaySource(Config):
 
 class GatewaySettings(Config):
     enabled: bool = False
-    profile: Literal["isolated_test", "local_development", "remote_demo"] = "isolated_test"
+    profile: Literal["isolated_test", "local_development", "remote_demo", "vps_cpu"] = "isolated_test"
     base_url: str = "http://127.0.0.1:8000"
     audience: str | None = Field(None, pattern=r"^[a-zA-Z0-9._:-]{1,100}$")
     source_id: str | None = None
@@ -107,8 +108,9 @@ class GatewaySettings(Config):
     @model_validator(mode="after")
     def validate_settings(self):
         destination = urlsplit(self.base_url)
-        if self.profile == "remote_demo":
-            if (self.base_url != REMOTE_DEMO_ORIGIN or self.audience != REMOTE_DEMO_AUDIENCE or not self.enabled
+        if self.profile in ("remote_demo", "vps_cpu"):
+            audience = CPU_DEMO_AUDIENCE if self.profile == "vps_cpu" else REMOTE_DEMO_AUDIENCE
+            if (self.base_url != REMOTE_DEMO_ORIGIN or self.audience != audience or not self.enabled
                     or self.gait_enabled or len(self.sources) != 1
                     or any(row.mapping.source_type != "video" or row.allowed_event_types != ("fall",)
                            or row.credential_ref != "SILANSIA_AI_GATEWAY_SOURCE_REMOTE_SECRET"

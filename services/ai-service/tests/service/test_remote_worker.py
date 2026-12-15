@@ -7,10 +7,14 @@ from pathlib import Path
 from threading import Event
 from time import time
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
-from silansia_ai.gateway.configuration import GatewaySettings, REMOTE_DEMO_AUDIENCE, REMOTE_DEMO_ORIGIN
+from silansia_ai.gateway.client import LoopbackHTTPSConnection
+from silansia_ai.gateway.configuration import CPU_DEMO_AUDIENCE, GatewaySettings, REMOTE_DEMO_AUDIENCE, REMOTE_DEMO_ORIGIN
+from silansia_ai.service.configuration import Settings
 from silansia_ai.service.remote_worker import Command, WorkerControl
+from silansia_ai.service.shared_worker import SharedInferenceWorker
 
 
 class RemoteWorkerTest(unittest.TestCase):
@@ -71,6 +75,41 @@ class RemoteWorkerTest(unittest.TestCase):
                 else:
                     with self.assertRaises(OSError):
                         control.download("instance", "session", artifact, target, cancel)
+
+    def test_vps_cpu_only_connects_to_loopback_with_original_tls_name(self):
+        connection = LoopbackHTTPSConnection("silansia.web.id", 443, timeout=2)
+        self.assertEqual(connection.host, "silansia.web.id")
+        self.assertTrue(connection._context.check_hostname)
+        with patch("silansia_ai.gateway.client.socket.create_connection") as tcp:
+            connection._create_connection((connection.host, connection.port), 2, None)
+            tcp.assert_called_once_with(("127.0.0.1", 443), 2, None)
+        with self.assertRaises(ValueError):
+            LoopbackHTTPSConnection("example.com")
+
+    def test_cpu_schedule_and_result_budget_preserve_temporal_rules(self):
+        options = {"env": "vps_cpu", "device": "cpu", "profile": "eco", "runtime_mode": "multi_inference",
+                   "sources": [{"source_id": "local-video-1", "source_type": "video",
+                                "source_path": "artifacts/samples/test.mp4"}]}
+        settings = Settings(**options)
+        self.assertEqual(settings.detector_configs()["fall"].target_fps, 3)
+        self.assertEqual(settings.detector_configs()["gait"].target_fps, 1)
+        self.assertEqual(settings.fall_minimum_samples, 3)
+        self.assertEqual(settings.fall_maximum_gap, .5)
+        worker = SimpleNamespace(clock=lambda: 9, settings=settings, scheduler=SimpleNamespace(freshness=.15),
+                                 stop=Event(), monitor=SimpleNamespace(stopped=False), runtime_deadline=lambda: 10,
+                                 capture=SimpleNamespace(is_current=lambda *_: True))
+        frame = SimpleNamespace(evidence_age=lambda _: .35, source_id="a", session_id="b")
+        self.assertFalse(SharedInferenceWorker.valid(worker, frame))
+        self.assertTrue(SharedInferenceWorker.valid(worker, frame, result=True))
+        frame.evidence_age = lambda _: .51
+        self.assertFalse(SharedInferenceWorker.valid(worker, frame, result=True))
+        line = self.command.plan(self.source, self.camera, self.key, profile="eco").sources[0]
+        with self.assertRaises(ValueError):
+            GatewaySettings(profile="vps_cpu", enabled=True, base_url=REMOTE_DEMO_ORIGIN,
+                            audience=CPU_DEMO_AUDIENCE, gait_enabled=True, sources=[{
+                                "mapping": line.mapping, "key_id": self.key, "credential_ref": line.credential_ref,
+                                "secret": "remote_event_" + "b" * 64, "video_test_anchor_utc": self.command.anchor,
+                            }])
 
 
 if __name__ == "__main__":

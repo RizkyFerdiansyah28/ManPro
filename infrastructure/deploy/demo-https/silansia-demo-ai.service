@@ -1,0 +1,42 @@
+[Unit]
+Description=SILANSIA demo inference CPU
+After=network.target nginx.service php8.4-fpm.service
+ConditionPathExists=/etc/silansia-demo/ai-cpu-worker.json
+
+[Service]
+Type=simple
+User=silansia-ai-cpu
+Group=silansia-ai-cpu
+WorkingDirectory=/srv/silansia-demo/ai-cpu
+Environment=PYTHONPATH=/srv/silansia-demo/ai-cpu/src
+Environment=PYTHONUNBUFFERED=1
+Environment=OMP_NUM_THREADS=1
+Environment=MKL_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=NUMEXPR_NUM_THREADS=1
+Environment=YOLO_OFFLINE=true
+Environment=YOLO_AUTOINSTALL=false
+LoadCredential=worker.json:/etc/silansia-demo/ai-cpu-worker.json
+ExecStart=/srv/silansia-demo/ai-cpu/.venv/bin/python -B -m silansia_ai.service.remote_worker --vps-cpu
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=35
+CPUQuota=100%
+CPUWeight=60
+MemoryHigh=1152M
+MemoryMax=1536M
+MemorySwapMax=256M
+TasksMax=64
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/silansia-demo/ai-cpu/artifacts/state /srv/silansia-demo/ai-cpu/artifacts/samples /srv/silansia-demo/ai-cpu/artifacts/outputs
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=127.0.0.1/32
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

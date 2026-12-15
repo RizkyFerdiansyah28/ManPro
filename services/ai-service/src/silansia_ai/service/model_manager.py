@@ -10,7 +10,7 @@ from silansia_ai.detectors.yolo_fall_backend import YoloFallBackend
 from silansia_ai.detectors.yolo_gait_backend import YoloGaitBackend
 from silansia_ai.runtime.common import warmup_cuda
 
-from .configuration import REMOTE_DEMO_STATE, confined
+from .configuration import CPU_DEMO_STATE, REMOTE_DEMO_STATE, confined
 
 
 class RuntimeIssue(RuntimeError):
@@ -31,6 +31,8 @@ class ModelManager:
         self.factories = factories if factories is not None else {
             "fall": (YoloFallBackend, FallDetector), "gait": (YoloGaitBackend, GaitDetector),
         }
+        if not settings.gait_inference:
+            self.factories = {name: factory for name, factory in self.factories.items() if name == "fall"}
         self.lock = Lock()
         self.called = False
         self.load_counts = dict.fromkeys(self.factories, 0)
@@ -45,7 +47,8 @@ class ModelManager:
 
         detectors, backends = {}, {}
         # Ultralytics keeps one configuration singleton while the remote poller runs.
-        model_directory = confined(REMOTE_DEMO_STATE, self.root, "state") if self.settings.env == "remote_demo" else run_dir
+        persistent = {"remote_demo": REMOTE_DEMO_STATE, "vps_cpu": CPU_DEMO_STATE}.get(self.settings.env)
+        model_directory = confined(persistent, self.root, "state") if persistent else run_dir
         for name, (backend_factory, detector_factory) in self.factories.items():
             check_runtime()
             self.update(name, "loading")

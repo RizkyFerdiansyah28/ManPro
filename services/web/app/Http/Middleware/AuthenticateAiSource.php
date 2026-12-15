@@ -21,7 +21,7 @@ class AuthenticateAiSource
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $remote = config('ai_gateway.remote_demo') === true;
+        $remote = RemoteDemoGateway::requested();
         if (! $remote && config('ai_gateway.enabled') !== true) {
             throw AiGatewayException::unavailable();
         }
@@ -29,7 +29,8 @@ class AuthenticateAiSource
         if ($development && ! LocalDevelopmentGateway::admits($request)) {
             throw AiGatewayException::unavailable();
         }
-        if (($remote && ! RemoteDemoGateway::admits($request)) || config('ai_gateway.audience') === RemoteDemoGateway::AUDIENCE) {
+        if (($remote && ! RemoteDemoGateway::admits($request))
+            || in_array(config('ai_gateway.audience'), [RemoteDemoGateway::AUDIENCE, RemoteDemoGateway::CPU_AUDIENCE], true)) {
             throw AiGatewayException::unavailable();
         }
         if (! app()->environment('local', 'testing') && ! $request->isSecure()) {
@@ -66,7 +67,7 @@ class AuthenticateAiSource
         $timestamp = $request->header('X-Silansia-Timestamp');
         $nonce = $request->header('X-Silansia-Nonce');
         $authorization = $request->header('Authorization', '');
-        $audience = $remote ? RemoteDemoGateway::AUDIENCE : config('ai_gateway.audience');
+        $audience = $remote ? RemoteDemoGateway::audience() : config('ai_gateway.audience');
         if (! is_string($audience) || ! preg_match('/\A[a-zA-Z0-9._:-]{1,100}\z/', $audience)
             || (int) config('ai_gateway.request_window_seconds') !== 300 || (int) config('ai_gateway.nonce_ttl_seconds') < 660) {
             throw AiGatewayException::unavailable();

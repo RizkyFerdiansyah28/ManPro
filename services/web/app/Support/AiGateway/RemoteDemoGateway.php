@@ -18,11 +18,30 @@ final class RemoteDemoGateway
 
     public const CONTROL_AUDIENCE = 'silansia-remote-demo-control';
 
+    public const CPU_AUDIENCE = 'silansia-vps-cpu';
+
+    public static function cpu(): bool
+    {
+        return config('ai_gateway.vps_cpu') === true;
+    }
+
+    public static function requested(): bool
+    {
+        return self::cpu() || config('ai_gateway.remote_demo') === true;
+    }
+
+    public static function audience(bool $control = false): string
+    {
+        $event = self::cpu() ? self::CPU_AUDIENCE : self::AUDIENCE;
+
+        return $control ? $event.'-control' : $event;
+    }
+
     public static function enabled(): bool
     {
         return app()->environment(InvoiceStagingAdmission::ENVIRONMENT)
             && config('app.url') === self::ORIGIN
-            && config('ai_gateway.remote_demo') === true
+            && (self::cpu() !== (config('ai_gateway.remote_demo') === true))
             && config('ai_gateway.enabled') === false
             && config('ai_gateway.local_development') === false
             && config('ai_operations.gait_delivery') === false
@@ -34,7 +53,13 @@ final class RemoteDemoGateway
     {
         return self::enabled() && $request->isSecure()
             && InvoiceStagingAdmission::allowsTransport($request)
+            && self::sourceAddressAllowed($request)
             && ! $request->headers->has('Origin') && ! $request->headers->has('Cookie');
+    }
+
+    public static function sourceAddressAllowed(Request $request): bool
+    {
+        return ! self::cpu() || $request->server->get('REMOTE_ADDR') === '127.0.0.1';
     }
 
     public static function source(): array

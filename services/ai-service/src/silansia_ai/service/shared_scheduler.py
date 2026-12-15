@@ -47,7 +47,7 @@ class Work:
 
 class SharedScheduler:
     def __init__(self, fall_rate, gait_rate, freshness):
-        self.rates = {"fall": fall_rate, "gait": gait_rate}
+        self.rates = {"fall": fall_rate, **({"gait": gait_rate} if gait_rate else {})}
         self.gait_rate = gait_rate
         self.freshness = min(MAX_FRAME_AGE_SECONDS, freshness)
         self.sources = {}
@@ -62,7 +62,9 @@ class SharedScheduler:
         return self.rates["fall"]
 
     def throttle(self, fall_rate):
-        self.rates.update(fall=fall_rate, gait=self.gait_rate / 4)
+        self.rates["fall"] = fall_rate
+        if self.gait_rate:
+            self.rates["gait"] = self.gait_rate / 4
         for source in self.sources.values():
             for name, model in source.models.items():
                 if model.examined_at is not None:

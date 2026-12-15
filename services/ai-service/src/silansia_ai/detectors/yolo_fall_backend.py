@@ -29,6 +29,11 @@ def qualified_name(symbol):
     return f"{symbol.__module__}.{symbol.__qualname__}"
 
 
+def reviewed_torch_version(torch, device):
+    return torch.__version__ == "2.11.0+cu128" or (
+        device == "cpu" and torch.__version__ == "2.11.0+cpu" and torch.version.cuda is None
+    )
+
 def restricted_load(torch, payload, reviewed, *, model_name="YOLOv8s Fall"):
     serialization = torch.serialization
     existing = set(serialization.get_safe_globals())
@@ -76,7 +81,7 @@ class YoloFallBackend:
         from ultralytics.utils import ONLINE, SETTINGS
         from ultralytics.utils.nms import non_max_suppression
 
-        if (torch.__version__ != "2.11.0+cu128" or ultralytics.__version__ != "8.4.171"
+        if (not reviewed_torch_version(torch, config.device) or ultralytics.__version__ != "8.4.171"
                 or ONLINE or SETTINGS.file.resolve().parent != config_path.resolve()):
             raise ModelBlocked("Versi runtime atau konfigurasi offline berbeda dari lingkungan yang ditinjau.")
         self.torch = torch
