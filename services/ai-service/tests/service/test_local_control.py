@@ -34,6 +34,24 @@ def request_plan():
 
 
 class LocalControlTest(TestCase):
+    def test_local_accepts_eco_without_changing_remote_profile_requirements(self):
+        for environment, profile in (("development", "eco"), ("remote_demo", "eco"), ("vps_cpu", "balanced")):
+            with self.subTest(environment=environment), TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                monitor = LocalMonitoring(root, root=root, environ={REF: SECRET})
+                monitor.environment = environment
+                plan = RuntimeRequest.model_validate(request_plan() | {"profile": profile})
+                with patch.object(monitor, "run") as run:
+                    if environment == "development":
+                        monitor.start(plan)
+                        monitor.thread.join(2)
+                        run.assert_called_once()
+                        self.assertEqual(run.call_args.args[1].profile, "eco")
+                    else:
+                        with self.assertRaisesRegex(ValueError, "Profil command"):
+                            monitor.start(plan)
+                        run.assert_not_called()
+
     def test_controller_uses_each_verified_duration_instead_of_request_budget(self):
         with TemporaryDirectory() as directory, patch(
             "psutil.virtual_memory", return_value=SimpleNamespace(available=4096 * 2**20),

@@ -114,15 +114,21 @@ export default function AiMonitoringPanel() {
         </div>
         <dl className="ui-camera-facts">
             {runtime.remote && <div><dt>Worker AI</dt><dd>{runtime.worker_online ? 'Online' : 'Offline'}{runtime.last_heartbeat && ` · Heartbeat ${new Intl.DateTimeFormat('id-ID', { timeStyle: 'medium', timeZone: 'Asia/Jakarta' }).format(new Date(runtime.last_heartbeat))} WIB`}</dd></div>}
-            <div><dt>GPU lokal</dt><dd>{runtime.gpu_available ? `Terdeteksi${runtime.temperature == null ? '' : ` · ${runtime.temperature} °C`}` : runtime.gpu_available === false ? 'Belum terdeteksi' : 'Belum diperiksa'}</dd></div>
+            {runtime.compute === 'vps_cpu'
+                ? <div><dt>Komputasi</dt><dd>CPU VPS · FP32</dd></div>
+                : <div><dt>GPU lokal</dt><dd>{runtime.gpu_available ? `Terdeteksi${runtime.temperature == null ? '' : ` · ${runtime.temperature} °C`}` : runtime.gpu_available === false ? 'Belum terdeteksi' : 'Belum diperiksa'}</dd></div>}
             <div><dt>Fall Detection</dt><dd>{runtime.fall_inference_active ? 'Inferensi aktif' : 'Siaga'}</dd></div>
-            <div><dt>Gait Analysis</dt><dd>{runtime.gait_inference_active ? 'Inferensi aktif' : 'Siaga'}</dd></div>
+            <div><dt>Gait Analysis</dt><dd>{runtime.gait_inference_active ? 'Inferensi aktif' : runtime.gait_inference_enabled === false ? 'Fall diprioritaskan' : 'Siaga'}</dd></div>
             <div><dt>Pengiriman Gait</dt><dd>{runtime.gait_delivery ? 'Aktif untuk sumber berizin' : gaitReasons[runtime.gait_delivery_reason] ?? 'Pengiriman belum aktif.'}</dd></div>
         </dl>
         {['starting', 'loading_models', 'warming_up'].includes(runtime.state) && <p role="status">Model sedang disiapkan. Pemanasan dapat berlangsung sekitar 30 detik.</p>}
-        {runtime.remote && runtime.state === 'offline' && <p role="status">Worker AI laptop belum tersedia. CCTV tetap dapat digunakan.</p>}
+        {runtime.remote && runtime.state === 'offline' && <p role="status">{runtime.compute === 'vps_cpu' ? 'Layanan AI VPS belum tersedia.' : 'Worker AI laptop belum tersedia.'} CCTV tetap dapat digunakan.</p>}
         {message && <p role="alert">{message}</p>}
-        {runtime.error && runtime.error !== 'runtime_config_invalid' && <p role="alert">{errors[runtime.error] ?? errors.runtime_start_failed}</p>}
+        {runtime.error && runtime.error !== 'runtime_config_invalid' && <p role="alert">
+            {runtime.compute === 'vps_cpu' && runtime.error === 'resource_preflight'
+                ? 'RAM tersedia pada VPS belum memenuhi batas aman untuk inferensi.'
+                : errors[runtime.error] ?? errors.runtime_start_failed}
+        </p>}
         {!runtime.remote && <label className="ui-field-label block">
             Profil inferensi
             <select className="ui-input mt-2" value={profile} disabled={working || runtime.busy}

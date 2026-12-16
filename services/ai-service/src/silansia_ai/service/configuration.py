@@ -19,6 +19,7 @@ from silansia_ai.temporal.processors import FallRules, GaitRules
 ROOT = Path(__file__).resolve().parents[3]
 PREFIX = "SILANSIA_AI_"
 REMOTE_DEMO_STATE = Path("artifacts/state/remote-monitoring")
+CPU_DEMO_STATE = Path("artifacts/state/vps-cpu-monitoring")
 MAX_CAPTURE_SOURCES = 2
 MAX_SOURCE_DESCRIPTORS = 8
 MAX_EXHIBITION_SECONDS = 180
@@ -68,7 +69,7 @@ class CaptureSourceSettings(BaseModel):
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False, hide_input_in_errors=True)
 
-    env: Literal["development", "test", "remote_demo"] = "development"
+    env: Literal["development", "test", "remote_demo", "vps_cpu"] = "development"
     host: str = "127.0.0.1"
     port: int = Field(8090, ge=1, le=65535)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
@@ -79,6 +80,7 @@ class Settings(BaseModel):
     sources: tuple[CaptureSourceSettings, ...] | None = Field(None, max_length=MAX_SOURCE_DESCRIPTORS)
     fall_weights: Path = Path("artifacts/weights/fall detection.pt.zip")
     gait_weights: Path = Path("artifacts/weights/gait.pt.zip")
+    gait_inference: bool = True
     fall_confidence: float = Field(.50, gt=0, le=1)
     fall_iou: float = Field(.45, gt=0, le=1)
     gait_confidence: float = Field(.50, gt=0, le=1)
@@ -124,6 +126,11 @@ class Settings(BaseModel):
             raise ValueError("Host harus berupa alamat loopback.")
         if self.device == "cpu" and self.precision == "fp16":
             raise ValueError("CPU memerlukan FP32.")
+        if self.env == "vps_cpu" and (self.device != "cpu" or self.effective_precision != "fp32" or self.profile != "eco"
+                                      or self.runtime_mode != "multi_inference" or len(self.sources or ()) != 1):
+            raise ValueError("Profil VPS memerlukan CPU FP32, Eco, dan satu sumber.")
+        if not self.gait_inference and self.env != "vps_cpu":
+            raise ValueError("Mode Fall saja hanya tersedia pada CPU VPS.")
         if self.source_type == "video":
             if self.webcam_index is not None or (self.source_enabled and self.source_path is None):
                 raise ValueError("Sumber video aktif memerlukan satu path MP4.")
@@ -140,7 +147,8 @@ class Settings(BaseModel):
         elif self.max_duration > 60 or any(row.max_duration > 60 for row in self.sources or ()):
             raise ValueError("Budget lebih dari 60 detik hanya berlaku untuk playback pameran.")
         if self.event_mode == "gateway":
-            expected_environment = {"local_development": "development", "isolated_test": "test", "remote_demo": "remote_demo"}[self.gateway.profile]
+            expected_environment = {"local_development": "development", "isolated_test": "test",
+                                    "remote_demo": "remote_demo", "vps_cpu": "vps_cpu"}[self.gateway.profile]
             if self.env != expected_environment or not self.gateway.enabled:
                 raise ValueError("Mode Gateway memerlukan environment yang cocok dan pengaktifan eksplisit.")
             mapping = self.gateway.mapping
@@ -212,6 +220,8 @@ class Settings(BaseModel):
 
     def detector_configs(self):
         size, fall_rate, gait_rate = PROFILES[self.profile]
+        if self.env == "vps_cpu":
+            gait_rate = 1
         common = {"device": self.device, "precision": self.effective_precision, "imgsz": size}
         return {
             "fall": FallConfig(**common, target_fps=fall_rate, confidence=self.fall_confidence, iou=self.fall_iou),

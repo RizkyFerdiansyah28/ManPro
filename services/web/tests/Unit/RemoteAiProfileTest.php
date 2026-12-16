@@ -81,6 +81,17 @@ final class RemoteAiProfileTest extends TestCase
             ]);
             self::assertTrue(RemoteDemoGateway::enabled());
             self::assertFalse(RemoteDemoGateway::admits(Request::create(RemoteDemoGateway::ORIGIN)));
+            config(['ai_gateway.vps_cpu' => true]);
+            self::assertFalse(RemoteDemoGateway::enabled());
+            config(['ai_gateway.remote_demo' => false]);
+            self::assertTrue(RemoteDemoGateway::enabled());
+            self::assertSame('silansia-vps-cpu-control', RemoteDemoGateway::audience(control: true));
+            self::assertTrue(RemoteDemoGateway::sourceAddressAllowed(Request::create(
+                RemoteDemoGateway::ORIGIN, server: ['REMOTE_ADDR' => '127.0.0.1'],
+            )));
+            self::assertFalse(RemoteDemoGateway::sourceAddressAllowed(Request::create(
+                RemoteDemoGateway::ORIGIN, server: ['REMOTE_ADDR' => '192.0.2.1', 'HTTP_X_FORWARDED_FOR' => '127.0.0.1'],
+            )));
             config(['ai_gateway.enabled' => true]);
             self::assertFalse(RemoteDemoGateway::enabled());
             config(['ai_gateway.enabled' => false, 'ai_operations.gait_delivery' => true]);

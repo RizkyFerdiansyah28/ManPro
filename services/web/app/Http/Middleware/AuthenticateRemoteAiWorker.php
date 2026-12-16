@@ -38,7 +38,7 @@ final class AuthenticateRemoteAiWorker
             abort_if($sourceId !== $source['id'] || $secret === null || ! preg_match('/\A[1-9][0-9]{9}\z/', $time)
                 || abs(time() - (int) $time) > 30 || ! preg_match('/\A[a-f0-9]{64}\z/', $nonce)
                 || ! preg_match('/\ASilansia-HMAC-SHA256 ([a-f0-9]{64})\z/', $request->header('Authorization', ''), $signature)
-                || ! hash_equals(RequestSignature::sign(RemoteDemoGateway::CONTROL_AUDIENCE, $request->getPathInfo(),
+                || ! hash_equals(RequestSignature::sign(RemoteDemoGateway::audience(control: true), $request->getPathInfo(),
                     $sourceId, $keyId, $time, $nonce, $body, $secret), $signature[1]), 401);
             abort_unless($cache->add('silansia-remote:nonce:'.hash('sha256', $sourceId.':'.$nonce), true, 90), 401);
             abort_if($limiter->increment('silansia-remote:source:'.$sourceId, decaySeconds: 60) > 60, 429);

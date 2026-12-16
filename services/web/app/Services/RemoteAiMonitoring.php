@@ -272,7 +272,8 @@ final class RemoteAiMonitoring
         return [...$status, 'state' => $stateName, 'busy' => $busy || ($online && ($state['status']['busy'] ?? false)),
             'worker_online' => $online, 'last_heartbeat' => isset($state['seen']) ? gmdate(DATE_ATOM, $state['seen']) : null,
             'sources' => $status['sources'] ?? [], 'error' => $expired ? 'remote_command_expired' : ($status['error'] ?? null),
-            'remote' => true, 'playback_limit_seconds' => 15, 'gait_delivery' => false, 'gait_delivery_reason' => 'gait_disabled'];
+            'remote' => true, 'compute' => RemoteDemoGateway::cpu() ? 'vps_cpu' : 'remote_gpu',
+            'playback_limit_seconds' => 15, 'gait_delivery' => false, 'gait_delivery_reason' => 'gait_disabled'];
     }
 
     private function busy(array $command): bool

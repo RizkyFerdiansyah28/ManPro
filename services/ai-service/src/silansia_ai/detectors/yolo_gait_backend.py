@@ -5,7 +5,7 @@ from time import perf_counter
 
 from .fall_detector import FrameTransform, ModelBlocked
 from .gait_detector import GAIT_CHECKSUM, LABELS, read_gait_checkpoint
-from .yolo_fall_backend import configure_ultralytics, restricted_load
+from .yolo_fall_backend import configure_ultralytics, restricted_load, reviewed_torch_version
 
 BACKEND = "yolov8n_seg_restricted_checkpoint"
 MASK_DIM = 32
@@ -123,7 +123,7 @@ class YoloGaitBackend:
         from ultralytics.utils import ONLINE, SETTINGS
         from ultralytics.utils.nms import non_max_suppression
 
-        if (torch.__version__ != "2.11.0+cu128" or ultralytics.__version__ != "8.4.171"
+        if (not reviewed_torch_version(torch, config.device) or ultralytics.__version__ != "8.4.171"
                 or ONLINE or SETTINGS.file.resolve().parent != config_path.resolve()):
             raise ModelBlocked("Versi runtime atau konfigurasi offline Gait berbeda dari lingkungan yang ditinjau.")
         self.torch = torch

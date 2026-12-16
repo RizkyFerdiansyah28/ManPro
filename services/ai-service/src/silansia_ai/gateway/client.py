@@ -3,6 +3,7 @@
 import http.client
 import json
 import secrets
+import socket
 import ssl
 from datetime import timezone
 from email.utils import parsedate_to_datetime
@@ -10,6 +11,21 @@ from time import time
 from urllib.parse import urlsplit
 
 from .contract import ENDPOINTS, make_event, parse_utc, signed_headers, uuid_text
+
+
+class LoopbackHTTPSConnection(http.client.HTTPSConnection):
+    """Connect locally while verifying the normal SILANSIA vhost certificate."""
+
+    def __init__(self, host, port=None, **kwargs):
+        if host != "silansia.web.id" or port not in (None, 443):
+            raise ValueError("Origin TLS tidak diizinkan untuk CPU VPS.")
+        kwargs.setdefault("context", ssl.create_default_context())
+        super().__init__(host, port, **kwargs)
+        self._create_connection = self.connect_loopback
+
+    @staticmethod
+    def connect_loopback(address, timeout, source_address):
+        return socket.create_connection(("127.0.0.1", address[1]), timeout, source_address)
 
 
 class DeliveryError(RuntimeError):
@@ -53,7 +69,8 @@ class GatewayClient:
             raise ValueError("Gateway belum diaktifkan.")
         self.config, self.clock, self.nonce = config, clock, nonce
         self.destination = urlsplit(config.base_url)
-        self.connection = connection or (self.https if self.destination.scheme == "https" else http.client.HTTPConnection)
+        self.connection = connection or (LoopbackHTTPSConnection if config.profile == "vps_cpu" else
+                                         self.https if self.destination.scheme == "https" else http.client.HTTPConnection)
 
     @staticmethod
     def https(host, port, *, timeout):

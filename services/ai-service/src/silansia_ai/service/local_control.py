@@ -75,6 +75,9 @@ class LocalMonitoring:
     environment = "development"
     media_directory = Path("artifacts/samples/local-monitoring")
     initial_state = "starting"
+    device = "cuda:0"
+    precision = "fp16"
+    gait_inference = True
     def __init__(self, private_root, *, root=ROOT, environ=None, service_factory=Service, read=read_resources):
         self.private_root = Path(private_root).resolve(strict=True)
         if not self.private_root.is_dir():
@@ -103,6 +106,9 @@ class LocalMonitoring:
                 return
             if not time() < plan.expires_at <= time() + 35:
                 raise ValueError("Konfigurasi monitoring kedaluwarsa.")
+            if ((self.environment == "vps_cpu" and plan.profile != "eco")
+                    or (self.environment == "remote_demo" and plan.profile != "balanced")):
+                raise ValueError("Profil command tidak sesuai dengan deployment.")
             if self.environment == "development" and any(row.credential_ref.endswith("_REMOTE_SECRET") for row in plan.sources):
                 raise ValueError("Gunakan profil worker HTTPS terpisah.")
             gateway = self.gateway_settings(plan)
@@ -111,8 +117,9 @@ class LocalMonitoring:
                         "source_path": directory / f"{row.mapping.local_source_id}.mp4", "max_duration": 15}
                        for row in plan.sources]
             settings = Settings(env=self.environment, runtime_mode="multi_inference", event_mode="gateway",
-                                gateway=gateway, sources=sources, profile=plan.profile, device="cuda:0", precision="fp16",
-                                max_duration=plan.max_duration, shared_startup_timeout=40, thermal_sample_seconds=2)
+                                gateway=gateway, sources=sources, profile=plan.profile, device=self.device, precision=self.precision,
+                                max_duration=plan.max_duration, shared_startup_timeout=40, thermal_sample_seconds=2,
+                                gait_inference=self.gait_inference)
             self.plan, self.service, self.error, self.released = plan, None, None, False
             self.durations = {}
             self.cancel.clear()
@@ -155,11 +162,14 @@ class LocalMonitoring:
         if size != artifact.size or not hmac.compare_digest(sha.hexdigest(), artifact.sha256):
             raise OSError("Checksum klip berubah.")
 
+    def resource_ready(self):
+        return self.sample_gpu() and psutil.virtual_memory().available >= 2350 * 2**20
+
     def run(self, plan, settings, directory):
         runtime, media, created = None, None, False
         error, released = None, True
         try:
-            if not self.sample_gpu() or psutil.virtual_memory().available < 2350 * 2**20:
+            if not self.resource_ready():
                 error = "resource_preflight"
                 return
             media = confined(directory, self.root, "samples")
@@ -274,7 +284,8 @@ class LocalMonitoring:
                     "temperature": self.thermal, "error": self.error, "gait_delivery": gait_delivery,
                     "gait_delivery_reason": None if gait_delivery else gait_reason,
                     "fall_inference_active": state == "running" and bool(shared and shared.models_ready),
-                    "gait_inference_active": state == "running" and bool(shared and shared.models_ready),
+                    "gait_inference_enabled": self.gait_inference,
+                    "gait_inference_active": self.gait_inference and state == "running" and bool(shared and shared.models_ready),
                     "playback_limit_seconds": MAX_EXHIBITION_SECONDS if self.exhibition_playback else 15}
 
 
