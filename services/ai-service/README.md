@@ -38,9 +38,12 @@ Jalankan dari `services/ai-service/`.
 ```powershell
 uv run --locked --no-sync --offline python -I -B scripts/check_environment.py
 uv run --locked --no-sync --offline python -B -m unittest discover -s tests -v
+uv run --locked --no-sync --offline python -B -m unittest discover -s tests/service -v
 ```
 
 Diagnostik memeriksa runtime, GPU, operasi FP32/FP16, dan decode video sintetis. Exit code `0` berarti lulus, `1` berarti gagal, dan `2` berarti prasyarat belum terpenuhi. Suite unit dan smoke sintetis menguji kontrak serta lifecycle. Gunakan klip berizin dan model terpin untuk membuktikan inferensi aktual.
+
+GitHub Actions menjalankan kedua suite pada Ubuntu dengan PyTorch CPU dan OpenCV headless. Dependensi tes CI ada di [`requirements-ci.txt`](requirements-ci.txt). Profil Windows tetap memakai lockfile CUDA.
 
 Untuk mengecek pipeline Fall secara standalone dengan MP4 sintetis dan backend mock, gunakan:
 
@@ -321,7 +324,7 @@ Invoke-RestMethod http://127.0.0.1:8090/api/v1/metrics
 ### Tes dan batas verifikasi
 
 ~~~powershell
-# Suite core stdlib yang juga digunakan CI
+# Suite unit yang juga digunakan CI
 uv run --locked --no-sync --offline python -B -m unittest discover -s tests
 # Suite HTTP dan lifecycle sintetis tanpa kamera, GPU atau checkpoint
 uv run --locked --no-sync --offline python -B -m unittest discover -s tests/service

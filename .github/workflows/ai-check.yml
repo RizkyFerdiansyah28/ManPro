@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   check:
-    name: Periksa metadata dan sintaks Python
+    name: Periksa metadata dan jalankan tes AI CPU
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
 
     steps:
       - name: Ambil kode
@@ -27,10 +27,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Periksa paket AI
+      - name: Periksa metadata, lockfile, dan sintaks
         working-directory: services/ai-service
-        env:
-          PYTHONPATH: src
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -66,4 +64,21 @@ jobs:
               compile(source.read_bytes(), str(source), 'exec')
           print(f'Metadata, lock, dan sintaks {len(sources)} file Python valid.')
           PY
-          python3 -B -m unittest discover -s tests -v
+
+      - name: Pasang dependensi tes CPU
+        working-directory: services/ai-service
+        run: |
+          python3 -m venv "$RUNNER_TEMP/silansia-ai-ci"
+          ci_python="$RUNNER_TEMP/silansia-ai-ci/bin/python"
+          "$ci_python" -m pip install --disable-pip-version-check --only-binary=:all: \
+            --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+          "$ci_python" -m pip install --disable-pip-version-check --only-binary=:all: -r requirements-ci.txt
+
+      - name: Jalankan unit test dan tes layanan
+        working-directory: services/ai-service
+        env:
+          PYTHONPATH: src
+        run: |
+          ci_python="$RUNNER_TEMP/silansia-ai-ci/bin/python"
+          "$ci_python" -B -m unittest discover -s tests -v
+          "$ci_python" -B -m unittest discover -s tests/service -v

@@ -1,0 +1,9 @@
+# Dependensi tes sintetis Ubuntu. PyTorch CPU dipasang dari indeks PyTorch.
+# Versi mengikuti uv.lock. Varian OpenCV headless mengikuti profil VPS CPU.
+fastapi==0.168.0
+httpx2==2.18.1
+numpy==2.5.5
+opencv-python-headless==4.13.0.92
+psutil==7.2.2
+pydantic==2.14.4
+uvicorn==0.56.0
