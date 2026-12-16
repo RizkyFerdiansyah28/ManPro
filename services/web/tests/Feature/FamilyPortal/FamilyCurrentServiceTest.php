@@ -87,18 +87,35 @@ class FamilyCurrentServiceTest extends FamilyPortalFeatureTestCase
     }
 
     #[DataProvider('classes')]
-    public function test_catalog_is_final_but_does_not_grant_any_runtime_feature(string $code): void
+    public function test_catalog_does_not_grant_runtime_features_without_ownership_or_camera(string $code): void
     {
         $e = $this->resident();
         $room = $this->room($code);
         $this->enrollment($e, $room);
         $this->stay($e, $room);
+        if (DB::scalar("SELECT to_regclass('public.financial_ownership_periods') IS NOT NULL")) {
+            $this->assertFalse(DB::table('financial_ownership_periods')->where('elderly_id', $e->id)->exists());
+        }
         $props = $this->detail($e);
         $this->assertSame(CanonicalServiceClasses::DEFINITIONS[$code], $props['resident']['service']['catalog_benefits']);
         $this->assertTrue($props['resident']['service']['catalog_benefits']['instant_verified_emergency']);
         $this->assertSame($props['as_of'], $props['resident']['entitlement']['as_of']);
         foreach ($props['resident']['entitlement']['benefits'] as $key => $benefit) {
-            $this->assertSame(CanonicalServiceClasses::DEFINITIONS[$code][$key] ? 'unavailable' : 'not_in_class', $benefit['status']);
+            $expected = match (true) {
+                ! CanonicalServiceClasses::DEFINITIONS[$code][$key] => 'not_in_class',
+                $key === 'family_live_cctv' => 'unavailable',
+                default => 'needs_review',
+            };
+            $this->assertSame($expected, $benefit['status'], $key);
+        }
+        foreach (['notifikasi', 'insiden', 'laporan-gait'] as $path) {
+            $page = $this->get("/keluarga/$path?resident_id=".$e->id)->assertOk()->viewData('page')['props'];
+            $this->assertSame('needs_review', $page['access']['status']);
+            if ($path === 'laporan-gait') {
+                $this->assertSame([], $page['counts']);
+            } else {
+                $this->assertNull($page['records']);
+            }
         }
         foreach (['allowed', 'entitled', 'paid', 'live_url', 'incident_count', 'gait_count'] as $key) {
             $this->assertStringNotContainsString('"'.$key.'"', json_encode($props));

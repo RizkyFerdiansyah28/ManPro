@@ -87,7 +87,12 @@ function MonitoringScreen({ mode, residents, selected, access, as_of, records, p
                         <div><h2 id="family-monitoring-result">{gait ? 'Ringkasan observasi' : mode === 'notifications' ? 'Pemberitahuan terbaru' : 'Kejadian terverifikasi'}</h2>
                             <p>{selected.name}{selected.class_name && ` · ${selected.class_name}`}</p>
                             {gait && access?.status === 'allowed' && from && until && <p>Periode laporan: {reportRange(from, until)} (WIB)</p>}</div>
-                        <FamilyBenefitStatus status={access?.status} />
+                        <div>
+                            <FamilyBenefitStatus status={access?.status} />
+                            {mode === 'notifications' && access?.status === 'allowed' && records && <span aria-live="polite">
+                                <StatusBadge tone="neutral">{records.total.toLocaleString('id-ID')} notifikasi terverifikasi</StatusBadge>
+                            </span>}
+                        </div>
                     </div>
                     {access?.status !== 'allowed' ? <div className="ui-family-context-note">
                         <p>{access?.reason ?? 'Akses perlu diperiksa oleh Admin.'}</p>
@@ -105,6 +110,7 @@ function IncidentList({ mode, records, residentId }) {
             <span className="ui-family-monitoring__event-icon"><NavigationIcon name={notifications ? 'shield' : 'incidents'} /></span>
             <div className="ui-family-monitoring__event-copy">
                 <h3>Jatuh terverifikasi oleh Perawat</h3>
+                {row.video_simulation && <StatusBadge tone="info">Simulasi berbasis video</StatusBadge>}
                 <div className="ui-family-monitoring__timestamps">
                     <p>Kejadian <time dateTime={row.occurred_at}>{formatMonitoringTime(row.occurred_at)}</time></p>
                     <p>Diverifikasi <time dateTime={row.verified_at}>{formatMonitoringTime(row.verified_at)}</time></p>
@@ -120,11 +126,13 @@ function IncidentList({ mode, records, residentId }) {
 }
 
 function GaitSummary({ counts }) {
+    const modelDemoCount = counts.reduce((total, row) => total + (row.exhibition_model_total ?? 0), 0);
     return <div className="ui-family-monitoring__result">
         {counts.length ? <dl className="ui-family-monitoring__metrics">{categories.map(([key, label, tone, icon]) => <div key={key}>
             <dt><StatusBadge tone={tone}>{label}</StatusBadge><NavigationIcon name={icon} /></dt>
             <dd>{counts.find(row => row.category === key)?.total ?? 0}</dd>
         </div>)}</dl> : <EmptyState icon={<NavigationIcon name="resident" />} title="Belum ada observasi yang dapat ditampilkan" description="Observasi yang belum dapat dikaitkan dengan lansia tidak masuk laporan ini." />}
+        {modelDemoCount > 0 && <p className="ui-family-monitoring__note">{modelDemoCount} observasi berasal dari inferensi model pada klip simulasi pameran.</p>}
         <p className="ui-family-monitoring__note">Angka merangkum jumlah observasi aktivitas berjalan yang tercatat pada periode terpilih.</p>
     </div>;
 }

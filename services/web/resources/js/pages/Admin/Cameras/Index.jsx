@@ -11,8 +11,9 @@ import EmptyState from '../../../components/ui/EmptyState';
 import StatusBadge from '../../../components/ui/StatusBadge';
 import TableFrame from '../../../components/ui/TableFrame';
 import { cameraSources } from '../../../utils/cameraSources';
+import AiMonitoringPanel from '../../../components/Monitoring/AiMonitoringPanel';
 
-export default function Index({ cameras, filters, cameraSummary }) {
+export default function Index({ cameras, filters, cameraSummary, ai_monitoring_enabled: aiMonitoring }) {
     const form = useForm({ search: filters.search ?? '', status: filters.status ?? 'current', room_id: filters.room_id ?? '' });
     function search(event) { event.preventDefault(); form.get('/admin/cameras', { preserveState: true, replace: true }); }
     return <ManagementLayout brandTheme className="ui-cameras-page">
@@ -26,6 +27,7 @@ export default function Index({ cameras, filters, cameraSummary }) {
             <div><span className="ui-directory-summary__icon"><NavigationIcon name="checkCircle" /></span><div><dt>Aktif administrasi</dt><dd>{cameraSummary.active} kamera</dd></div></div>
             <div><span className="ui-directory-summary__icon"><NavigationIcon name="bed" /></span><div><dt>Kamar terpasang</dt><dd>{cameraSummary.rooms} kamar</dd></div></div>
         </dl>}
+        {aiMonitoring && <AiMonitoringPanel />}
         <section className="ui-management-list ui-directory-list ui-camera-list">
             <ManagementForm label="Filter daftar" kind="filters" form={form} onSubmit={search}>
                 <div>

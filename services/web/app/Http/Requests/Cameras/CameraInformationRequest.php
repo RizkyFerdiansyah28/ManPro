@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Cameras;
 
+use App\Services\CameraVideoNormalizer;
 use App\Services\FamilyCameraMedia;
 use App\Support\CameraSource;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +24,13 @@ abstract class CameraInformationRequest extends FormRequest
 
     protected function videoRules(string ...$presence): array
     {
+        if (CameraVideoNormalizer::enabled()) {
+            $extensions = config('ai_operations.verified_clips_only') === true ? ['mp4'] : CameraVideoNormalizer::EXTENSIONS;
+
+            return ['bail', ...$presence, 'file', 'max:'.(FamilyCameraMedia::MAX_BYTES / 1024),
+                'extensions:'.implode(',', $extensions)];
+        }
+
         return ['bail', ...$presence, 'file', 'max:'.(FamilyCameraMedia::MAX_BYTES / 1024),
             'extensions:mp4', 'mimetypes:video/mp4', function ($attribute, $file, $fail): void {
                 if (! preg_match('/\A[A-Za-z0-9][A-Za-z0-9 ._-]{0,114}\.mp4\z/i', $file->getClientOriginalName())) {
@@ -40,16 +48,19 @@ abstract class CameraInformationRequest extends FormRequest
 
     public function messages(): array
     {
+        $type = CameraVideoNormalizer::enabled() && config('ai_operations.verified_clips_only') !== true
+            ? 'video MP4, MOV, AVI, MKV, WebM, atau M4V' : 'klip MP4';
+
         return ['required' => 'Kolom :attribute wajib diisi.', 'string' => 'Kolom :attribute harus berupa teks.',
             'name.max' => 'Nama kamera maksimal 255 karakter.', 'source_reference.max' => 'Sumber privat terlalu panjang.',
             'uuid' => 'ID kamar tidak valid.', 'exists' => 'Kamar tidak ditemukan.', 'source_type.in' => 'Jenis sumber tidak didukung.',
             'source_action.in' => 'Tindakan sumber privat tidak valid.', 'accepted' => 'Konfirmasikan tindakan ini terlebih dahulu.',
             'boolean' => 'Konfirmasi harus bernilai benar atau salah.', 'version.regex' => 'Versi konfigurasi tidak valid. Muat ulang halaman.',
-            'video.required' => 'Pilih klip MP4.',
-            'video.required_if' => 'Pilih klip MP4 untuk sumber video.',
+            'video.required' => "Pilih $type.",
+            'video.required_if' => "Pilih $type untuk sumber video.",
             'video.max' => 'Ukuran klip CCTV maksimal 100 MiB.',
             'video.uploaded' => 'Klip gagal diunggah. Periksa batas unggah yang ditampilkan dan coba lagi.',
-            'video.extensions' => 'Gunakan berkas berekstensi .mp4.',
+            'video.extensions' => "Gunakan format $type.",
             'video.mimetypes' => 'Isi berkas harus berupa video MP4.',
             'video.prohibited_unless' => 'Pilih jenis sumber video privat untuk mengunggah MP4.',
             'source_reference.prohibited_if' => 'Pilih klip MP4 melalui formulir unggah.',

@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePoll } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import AppLayout from '../../layouts/AppLayout';
 import OperationPagination from '../../components/OperationPagination';
@@ -15,12 +15,17 @@ import { notificationReadContext, submitNotificationRead } from '../../utils/not
 
 const readStates = { all: 'Semua', unread: 'Belum dibaca', read: 'Sudah dibaca' };
 
-function InboxSummary({ summary, asOf }) {
+function RefreshInbox() {
+    usePoll(20000, { only: ['records', 'as_of'] });
+    return null;
+}
+
+function InboxSummary({ summary, asOf, live }) {
     const counts = summary.stale ? null : summary.data;
     const metrics = [
         { title: 'Notifikasi belum dibaca', value: counts?.unread_count ?? '—', icon: 'bell', note: 'Status baca terpisah dari penanganan' },
         { title: 'Insiden pending', value: counts?.pending_count ?? '—', icon: 'incidents', note: 'Antrean staf belum diakui' },
-        { title: 'Daftar dimuat', value: <time dateTime={asOf}>{formatMonitoringTime(asOf)}</time>, icon: 'clock', note: 'Daftar dimuat ulang secara manual' },
+        { title: 'Daftar dimuat', value: <time dateTime={asOf}>{formatMonitoringTime(asOf)}</time>, icon: 'clock', note: live ? 'Halaman pertama diperbarui berkala' : 'Daftar dimuat ulang secara manual' },
     ];
 
     return <dl className="ui-notifications__summary" aria-label="Ringkasan inbox">
@@ -31,7 +36,7 @@ function InboxSummary({ summary, asOf }) {
     </dl>;
 }
 
-export default function Index({ records, filters, as_of, errors = {} }) {
+export default function Index({ records, filters, as_of, errors = {}, liveInbox = false }) {
     const [state, setState] = useState(filters.state);
     const [perPage, setPerPage] = useState(filters.per_page);
     const [loading, setLoading] = useState(false);
@@ -43,6 +48,7 @@ export default function Index({ records, filters, as_of, errors = {} }) {
     const allRef = useRef(null);
     const summaryRef = useRef(null);
     const allLock = useRef(false);
+    const live = liveInbox && records.current_page === 1;
     const fieldErrors = { ...errors, ...all.errors };
     const signature = JSON.stringify(fieldErrors);
     const fail = () => { setError('Permintaan belum dapat dipastikan. Muat ulang daftar lalu coba kembali.'); return false; };
@@ -94,9 +100,10 @@ export default function Index({ records, filters, as_of, errors = {} }) {
 
     return <AppLayout brandTheme contentClassName="ui-incident-page ui-notifications" pageHeader={header}>{(summary) => <>
             <Head title="Notifikasi saya · Silansia" />
+            {live && !loading && !all.processing && <RefreshInbox />}
             {error && <p role="alert" className="ui-incident-error">{error}</p>}
             {Object.keys(fieldErrors).length > 0 && <div ref={summaryRef} role="alert" tabIndex={-1} className="ui-incident-error">{[...new Set(Object.values(fieldErrors))].map((message, index) => <p key={index}>{message}</p>)}</div>}
-            <InboxSummary summary={summary} asOf={as_of} />
+            <InboxSummary summary={summary} asOf={as_of} live={live} />
             <MonitoringSection title="Inbox insiden" description="Status baca notifikasi terpisah dari status penanganan insiden."
                 actions={filter} className="ui-notifications__inbox">
                 {!records.data.length

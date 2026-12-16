@@ -27,6 +27,9 @@ class FallSafetyNotificationService
                     DB::statement("SET LOCAL lock_timeout = '2s'");
                     // Semua user locks mendahului source/FK incident, sesuai urutan layanan existing.
                     $recipients = DB::table('users')->where('is_active', true)->whereIn('role', ['admin', 'perawat'])
+                        ->whereExists(fn ($query) => $query->selectRaw('1')->from('fall_incidents as f')
+                            ->join('ai_detections as d', 'd.id', '=', 'f.ai_detection_id')->where('f.id', $incidentId)
+                            ->whereRaw("(d.metadata #>> '{gateway,demo_perawat_id}' IS NULL OR (users.id::text = d.metadata #>> '{gateway,demo_perawat_id}' AND users.role = 'perawat' AND users.email LIKE '%@silansia-demo.test'))"))
                         ->when($cursor, fn ($q) => $q->where('id', '>', $cursor))
                         ->orderBy('id')->limit(100)->lock('for key share')->get(['id']);
                     if ($recipients->isEmpty() || ! StaffNotification::pending()->where('f.id', $incidentId)
@@ -68,6 +71,7 @@ class FallSafetyNotificationService
             // Lewati pending yang semua recipient aktifnya sudah memiliki row: hindari starvation.
             $ids = StaffNotification::pending()->whereExists(function ($users) {
                 $users->selectRaw('1')->from('users as u')->where('u.is_active', true)->whereIn('u.role', ['admin', 'perawat'])
+                    ->whereRaw("(d.metadata #>> '{gateway,demo_perawat_id}' IS NULL OR (u.id::text = d.metadata #>> '{gateway,demo_perawat_id}' AND u.role = 'perawat' AND u.email LIKE '%@silansia-demo.test'))")
                     ->whereNotExists(fn ($n) => $n->selectRaw('1')->from('notifications as n')
                         ->whereColumn('n.notifiable_id', 'u.id')->whereColumn('n.fall_incident_id', 'f.id')
                         ->where('n.notifiable_type', StaffNotification::MORPH)->where('n.type', StaffNotification::KIND));

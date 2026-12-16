@@ -52,8 +52,10 @@ final class BillingC2Cluster
         return $path;
     }
 
-    public function verify(string &$stage, ?BillingC3Runtime $c3 = null, ?Application $demoApp = null, ?BillingOnboardingWebsite $website = null): array
+    public function verify(string &$stage, ?BillingC3Runtime $c3 = null, ?Application $demoApp = null,
+        ?BillingOnboardingWebsite $website = null, ?GatewayTestProfile $gateway = null): array
     {
+        Identity::require($gateway === null || ($c3 === null && $demoApp === null && $website === null), 'gateway_profile_conflict');
         Identity::require(($c3 === null) === ($this->windowsHelpers === null), 'billing_c3_windows_helper_profile_required');
         if ($website !== null) {
             Identity::require($c3 === null && $demoApp === null, 'onboarding_website_mode_conflict');
@@ -150,12 +152,13 @@ final class BillingC2Cluster
         Identity::write($this->root.'/cluster-receipt.json', $proof);
         $c3Checks = [];
         $demoResult = null;
+        $gatewayResult = null;
         $oid = self::withDisconnectedConnection(
             new PostgresConnection(Identity::neutral(self::HOST, $port, $this->owner, $password), 'postgres'),
-            function (PostgresConnection $admin) use ($expected, $password, &$stage, $c3, &$c3Checks, $demoApp, &$demoResult, $website): string {
-                return $this->verifyDisposableDatabase($admin, $expected, $password, $stage, $c3, $c3Checks, $demoApp, $demoResult, $website);
+            function (PostgresConnection $admin) use ($expected, $password, &$stage, $c3, &$c3Checks, $demoApp, &$demoResult, $website, $gateway, &$gatewayResult): string {
+                return $this->verifyDisposableDatabase($admin, $expected, $password, $stage, $c3, $c3Checks, $demoApp, $demoResult, $website, $gateway, $gatewayResult);
             },
-            function () use ($expected, $proof, &$stage): void {
+            function () use ($expected, $proof, &$stage, $gateway): void {
                 $stage = 'stop_cluster';
                 if ($this->c3Processes !== null) {
                     $this->c3Processes->assertLive($proof);
@@ -167,6 +170,9 @@ final class BillingC2Cluster
                 clearstatcache(true);
                 Identity::require(! file_exists($this->data.'\\postmaster.pid') && ! is_link($this->data.'\\postmaster.pid')
                     && $this->control() === ['system_id' => $expected['system_id'], 'state' => 'shut down'], 'billing_c2_shutdown_unconfirmed');
+                if ($gateway !== null) {
+                    $this->assertListenerAbsent($expected['port'], $expected['pid']);
+                }
                 if ($this->c3Processes !== null) {
                     $this->c3Processes->assertCleanShutdown($this->c3Coordinators(BillingC3ProcessJob::open()),
                         BillingC3ProcessJob::deadline(BillingC3ProcessJob::EXIT_SECONDS));
@@ -176,11 +182,12 @@ final class BillingC2Cluster
 
         return ['database_dropped' => $website === null, 'cluster_stopped' => true, 'loopback_port' => $port, 'database_oid' => $oid,
             'negative_catalog_checks' => 3, ...($c3 === null ? [] : ['c3_checks' => $c3Checks]),
-            ...($demoApp === null ? [] : ['demo' => $demoResult])];
+            ...($demoApp === null ? [] : ['demo' => $demoResult]), ...($gateway === null ? [] : ['gateway' => $gatewayResult])];
     }
 
     private function verifyDisposableDatabase(PostgresConnection $admin, array $expected, #[\SensitiveParameter] string $password, string &$stage,
-        ?BillingC3Runtime $c3, array &$c3Checks, ?Application $demoApp, ?array &$demoResult, ?BillingOnboardingWebsite $website): string
+        ?BillingC3Runtime $c3, array &$c3Checks, ?Application $demoApp, ?array &$demoResult, ?BillingOnboardingWebsite $website,
+        ?GatewayTestProfile $gateway, ?array &$gatewayResult): string
     {
         $neutral = $admin->getPdo();
         $port = $expected['port'];
@@ -189,7 +196,9 @@ final class BillingC2Cluster
         Identity::require(Identity::catalog($neutral, $this->database) === false, 'billing_c2_target_already_exists');
 
         $stage = 'create_database';
-        if ($website === null) {
+        if ($gateway !== null) {
+            GatewayTestProfile::verifyPreservation();
+        } elseif ($website === null) {
             BillingC2Baseline::verify(dirname(__DIR__, 2));
         } else {
             $website->assertOwned($this->root, $this->run);
@@ -218,6 +227,10 @@ final class BillingC2Cluster
         $this->assertDatabaseList($neutral, true);
         $this->verifyTarget($identity, $guard, $expected, $password);
         $this->verifyNegativeOwnership($neutral, $identity);
+        if ($gateway !== null) {
+            $stage = 'gateway_workload';
+            $gatewayResult = $gateway->exercise($guard, $password, $this->clusterProof($expected));
+        }
         if ($c3 !== null) {
             $c3Checks = $c3->execute($identity, $password, function () use ($neutral, $expected, $identity): void {
                 $this->assertOwnedCluster($neutral, $expected);
@@ -239,7 +252,9 @@ final class BillingC2Cluster
 
         $stage = 'drop_database';
         Runtime::assertProtected();
-        if ($website === null) {
+        if ($gateway !== null) {
+            GatewayTestProfile::verifyPreservation();
+        } elseif ($website === null) {
             BillingC2Baseline::verify(dirname(__DIR__, 2));
         } else {
             $stage = 'verify_retained_database';
@@ -408,6 +423,22 @@ final class BillingC2Cluster
         [$code, $output] = $this->run([$netstat, '-ano'], 10, 1_048_576);
         Identity::require($code === 0, 'billing_c2_process_failed');
         self::assertListenerFacts($output, $port, $pid);
+    }
+
+    private function assertListenerAbsent(string $port, string $pid): void
+    {
+        $windows = getenv('SystemRoot');
+        [$code, $output] = $this->run([self::windowsPath($windows.'\\System32\\netstat.exe'), '-ano'], 10, 1_048_576);
+        Identity::require($code === 0, 'gateway_cluster_listener_postcheck_failed');
+        self::assertAbsentListenerFacts($output, $port, $pid);
+    }
+
+    public static function assertAbsentListenerFacts(string $output, string $port, string $pid): void
+    {
+        preg_match_all('/^\h*TCP\h+(\S+)\h+\S+\h+LISTENING\h+([0-9]+)\h*\r?$/mi', $output, $rows, PREG_SET_ORDER);
+        foreach ($rows as [, $address, $owner]) {
+            Identity::require(! str_ends_with($address, ':'.$port) && $owner !== $pid, 'gateway_listener_still_active');
+        }
     }
 
     public static function assertListenerFacts(string $output, string $port, string $pid): void

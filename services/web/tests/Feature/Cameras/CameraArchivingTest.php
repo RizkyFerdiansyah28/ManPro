@@ -144,14 +144,19 @@ class CameraArchivingTest extends CameraFeatureTestCase
     {
         $camera = $this->camera();
         $before = $camera->getRawOriginal();
+        ksort($before);
         $migration = require database_path('migrations/2026_12_07_000016_archive_cameras.php');
         DB::transaction(function () use ($migration, $camera, $before): void {
             $migration->down();
             $legacy = $camera->fresh()->getRawOriginal();
             $this->assertArrayNotHasKey('archived_at', $legacy);
-            $this->assertSame($before, [...$legacy, 'archived_at' => null]);
+            $legacy['archived_at'] = null;
+            ksort($legacy);
+            $this->assertSame($before, $legacy);
             $migration->up();
-            $this->assertSame($before, $camera->fresh()->getRawOriginal());
+            $after = $camera->fresh()->getRawOriginal();
+            ksort($after);
+            $this->assertSame($before, $after);
         });
     }
 

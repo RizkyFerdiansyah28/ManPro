@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Services\Billing\InvoiceIssuanceFailure;
 use App\Services\Billing\InvoiceIssuanceReadiness;
 use App\Services\Billing\InvoiceStagingAdmission;
+use App\Support\CameraVideoStagingSchema;
 use Database\Seeders\ServiceClassSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Database\Connection;
@@ -47,7 +48,7 @@ final class PrepareInvoiceStaging extends Command
             }
             $installed = $this->installed($db);
             $withPayment = [...self::MIGRATIONS, ...array_keys(PrepareStagingPayments::MIGRATIONS)];
-            if ($installed !== self::MIGRATIONS && $installed !== $withPayment) {
+            if ($installed !== self::MIGRATIONS && ! CameraVideoStagingSchema::matchesHistory($db, $installed, $withPayment)) {
                 throw new RuntimeException('invoice_staging_migration_history');
             }
             $db->transaction(fn () => $readiness->transaction(onboarding: true));

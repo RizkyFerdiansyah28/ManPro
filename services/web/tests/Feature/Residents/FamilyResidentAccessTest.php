@@ -38,9 +38,12 @@ class FamilyResidentAccessTest extends PostgresFeatureTestCase
         $inactive = $this->resident($family, ['name' => 'Lansia Nonaktif', 'is_active' => false]);
         $this->useAccount($family);
         $this->get('/keluarga/residents')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Family/Residents/Index')->has('residents.data', 15)->where('residents.total', 17)
+            ->component('Family/Residents/Index')->has('residents.data', 5)->where('residents.total', 17)->where('filters.per_page', 5)
             ->missing('residents.data.0.family')->missing('residents.data.0.family_id')->missing('residents.data.0.invoices'));
-        $this->get('/keluarga/residents?page=2')->assertInertia(fn (Assert $page) => $page->has('residents.data', 2));
+        $this->get('/keluarga/residents?per_page=15')->assertInertia(fn (Assert $page) => $page
+            ->has('residents.data', 15)->where('residents.total', 17));
+        $this->get('/keluarga/residents?per_page=15&page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('residents.data', 2)->where('residents.current_page', 2));
         $this->get('/keluarga/residents?search=lansia&status=inactive')->assertInertia(fn (Assert $page) => $page
             ->has('residents.data', 1)->where('residents.data.0.id', $inactive->id));
         $this->get('/keluarga/residents?search=Rahasia')->assertInertia(fn (Assert $page) => $page->has('residents.data', 0));

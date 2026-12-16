@@ -8,6 +8,7 @@ use Tests\Support\BillingC3Admission;
 use Tests\Support\BillingC3Bootstrap;
 use Tests\Support\BillingOnboardingWebsite;
 use Tests\Support\FrameworkRuntimeIsolation as Runtime;
+use Tests\Support\GatewayTestProfile;
 use Tests\Support\PaymentR2IntegrationIdentity as Identity;
 
 if (PHP_SAPI === 'cli' && in_array($argv[1] ?? '', ['--authorized-onboarding-website', '--onboarding-website-child'], true)) {
@@ -38,12 +39,25 @@ if (PHP_SAPI === 'cli' && in_array($argv[1] ?? '', ['--authorized-billing-c3', '
 
 if (PHP_SAPI === 'cli' && in_array($argv[1] ?? '', [
     '--authorized-billing-c2', '--billing-c2-owned-child', '--authorized-billing-demo', '--billing-demo-owned-child',
+    '--authorized-ai-gateway', '--ai-gateway-owned-child', '--authorized-ai-8d', '--ai-8d-owned-child',
+    '--authorized-ai-8e', '--ai-8e-owned-child',
 ], true)) {
     ini_set('display_errors', '0');
     if (in_array($argv[1], ['--authorized-billing-c2', '--authorized-billing-demo'], true)) {
         ini_set('log_errors', '0');
     }
     require dirname(__DIR__, 2).'/vendor/autoload.php';
+    if (array_slice($argv, 1) === ['--authorized-ai-gateway', 'check']) {
+        exit(GatewayTestProfile::check());
+    }
+    if (array_slice($argv, 1) === ['--authorized-ai-8d', 'check']) {
+        GatewayTestProfile::selectDualCamera();
+        exit(GatewayTestProfile::check());
+    }
+    if (array_slice($argv, 1) === ['--authorized-ai-8e', 'check']) {
+        GatewayTestProfile::selectOperational();
+        exit(GatewayTestProfile::check());
+    }
 
     exit(BillingC2Preflight::entry(array_slice($argv, 1)));
 }

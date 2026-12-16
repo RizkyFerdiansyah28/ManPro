@@ -7,6 +7,9 @@ use App\Models\ElderlyStay;
 use App\Models\ServiceEnrollment;
 use App\Services\CameraService;
 use App\Support\CameraVersion;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\AiGatewayFeatureTestCase;
 
@@ -100,5 +103,48 @@ class AiAttributionTest extends AiGatewayFeatureTestCase
         $this->assertNull($incident->elderly_id);
         $this->assertNull($incident->verified_at);
         $this->assertDatabaseCount('notifications', 0);
+    }
+
+    public function test_signed_gait_is_counted_once_in_each_wib_report_and_is_private(): void
+    {
+        $room = $this->room($this->vip, ['code' => 'VIP-GAIT']);
+        $camera = $this->camera($room);
+        app(CameraService::class)->setActive($this->admin, $camera, CameraVersion::of($camera), true);
+        $period = $camera->operatingPeriods()->sole();
+        $period->update(['opened_at' => $this->eventTime->subHours(3)]);
+        $stay = $this->stay($room);
+        $resident = $stay->elderly;
+        $family = $resident->family;
+        ServiceEnrollment::create(['elderly_id' => $resident->id, 'service_class_id' => $this->vip->id,
+            'monthly_price' => '123.45', 'started_at' => $this->eventTime->subHours(2)]);
+        $stay->update(['started_at' => $this->eventTime->subHour()]);
+        DB::table('financial_ownership_periods')->insert([
+            'id' => (string) Str::uuid(), 'elderly_id' => $resident->id, 'family_id' => $family->id,
+            'effective_from' => $this->eventTime->subHours(2), 'recorded_at' => $this->eventTime->subHours(2),
+            'recorded_by' => $this->admin->id, 'source' => 'cutover_capture',
+        ]);
+        $payload = $this->payload('gait', ['camera_id' => $camera->id, 'camera_period_id' => $period->id]);
+        $this->configureSource(['camera_ids' => [$camera->id], 'event_types' => ['fall']]);
+        $this->sendEvent($payload)->assertForbidden()->assertJsonPath('error.code', 'source_scope_denied');
+        $this->configureSource(['camera_ids' => [$camera->id]]);
+        $this->sendEvent($payload)->assertCreated();
+        $this->sendEvent($payload)->assertOk()->assertJsonPath('duplicate', true);
+        $this->sendEvent([...$payload, 'category' => 'walking_abnormal'])->assertConflict();
+        $this->assertDatabaseCount('gait_observations', 1);
+        $this->assertDatabaseCount('fall_incidents', 0);
+        $date = $this->eventTime->setTimezone('Asia/Jakarta');
+        $url = '/keluarga/laporan-gait?resident_id='.$resident->id;
+        $this->actingAs($family);
+        foreach (['daily', 'weekly', 'monthly'] as $window) {
+            $this->get($url.'&period='.$window.'&date='.$date->toDateString())->assertOk()
+                ->assertInertia(fn ($page) => $page->component('Family/Monitoring')->where('access.status', 'allowed')
+                    ->has('counts', 1)->where('counts.0.category', 'walking_normal')->where('counts.0.total', 1)
+                    ->where('counts.0.exhibition_model_total', 0));
+        }
+        $this->get($url.'&period=daily&date='.$date->subDay()->toDateString())->assertOk()
+            ->assertInertia(fn ($page) => $page->where('counts', []));
+        Auth::forgetGuards();
+        session()->flush();
+        $this->actingAs($this->account('keluarga'))->get($url)->assertNotFound();
     }
 }

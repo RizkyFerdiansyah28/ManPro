@@ -64,7 +64,7 @@ class AiIngestionService
                 $time = $payload->occurredAt->format('Y-m-d H:i:s.uP');
                 $stays = ElderlyStay::where('room_id', $observedPeriod->room_id)->where('started_at', '<=', $time)
                     ->where(fn ($query) => $query->whereNull('ended_at')->orWhere('ended_at', '>', $time))->get();
-                Elderly::whereIn('id', $stays->pluck('elderly_id'))->orderBy('id')->lockForUpdate()->get();
+                $residents = Elderly::whereIn('id', $stays->pluck('elderly_id'))->orderBy('id')->lockForUpdate()->get();
                 $camera = Camera::whereKey($v['camera_id'])->lockForUpdate()->first();
                 $period = CameraOperatingPeriod::whereKey($v['camera_period_id'])->where('camera_id', $v['camera_id'])->lockForUpdate()->first();
                 if (! $camera || ! $period || $camera->room_id !== $observedCamera->room_id
@@ -75,6 +75,12 @@ class AiIngestionService
                 if ($existing = AiDetection::where('external_event_id', $externalId)->first()) {
                     return $this->duplicate($existing, $payload, $source, $hash);
                 }
+                if (($source['remote_demo'] ?? false) === true) {
+                    if ($period->closed_at !== null) {
+                        $this->invalidPeriod();
+                    }
+                    app(RemoteAiMonitoring::class)->assertObservation($v, $source, $payload->occurredAt->timestamp);
+                }
                 if ($payload->occurredAt->greaterThan($received)
                     || $payload->occurredAt->lessThan($received->subSeconds((int) config('ai_gateway.max_event_age_seconds', 86400)))
                     || $payload->occurredAt->lessThan($period->opened_at)
@@ -84,9 +90,22 @@ class AiIngestionService
                 if ($period->closed_at === null && (! $camera->is_active || $camera->room_id !== $period->room_id || $camera->source_type !== $period->source_type)) {
                     $this->stateChanged();
                 }
+                $demo = [];
+                if (isset($source['demo_family_id'], $source['demo_perawat_id'])) {
+                    if (! str_starts_with($camera->name, 'Simulasi Pameran ') || $period->source_type !== 'uploaded_video'
+                        || $stays->count() !== 1 || $residents->sole()->family_id !== $source['demo_family_id']
+                        || DB::table('users')->where('is_active', true)->where('email', 'like', '%@silansia-demo.test')
+                            ->where(fn ($query) => $query->where(fn ($q) => $q->where('id', $source['demo_family_id'])->where('role', 'keluarga'))
+                                ->orWhere(fn ($q) => $q->where('id', $source['demo_perawat_id'])->where('role', 'perawat')))->count() !== 2) {
+                        throw new AiGatewayException(403, 'demo_scope_denied', 'Kamera atau akun simulasi belum cocok dengan konfigurasi pameran.');
+                    }
+                    $demo = ['demo_perawat_id' => $source['demo_perawat_id'], 'demo_family_id' => $source['demo_family_id']];
+                }
                 $id = (string) Str::uuid7();
                 $metadata = json_encode(['gateway' => ['hash_version' => 1, 'contract_version' => '1',
-                    'source_id' => $source['id'], 'producer_event_id' => $v['external_event_id'], 'payload_hash' => $hash, 'key_id' => $source['key_id']]], JSON_THROW_ON_ERROR);
+                    'source_id' => $source['id'], 'producer_event_id' => $v['external_event_id'], 'payload_hash' => $hash, 'key_id' => $source['key_id'], ...$demo,
+                    ...($demo !== [] && $v['event_type'] === 'gait' ? ['origin' => 'exhibition_model'] : []),
+                    ...(($source['remote_demo'] ?? false) ? ['origin' => 'remote_demo_video'] : [])]], JSON_THROW_ON_ERROR);
                 if (strlen($metadata) > 1024) {
                     throw AiGatewayException::unavailable();
                 }
@@ -106,7 +125,7 @@ class AiIngestionService
                 $event = AiDetection::findOrFail($id);
                 if ($v['event_type'] === 'fall') {
                     $incident = $event->fallIncident()->create([]); // Pending tanpa identitas/verifikasi.
-                    NotificationDispatch::afterCommit($incident->id);
+                    NotificationDispatch::afterCommit($incident->id, $demo !== []);
                 } else {
                     $elderlyId = null;
                     if ($period->room_type === 'private' && $period->room_capacity === 1

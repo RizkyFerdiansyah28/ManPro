@@ -39,32 +39,55 @@ final class BillingC2Preflight
         $root = null;
         $stage = 'baseline';
         $childFacts = null;
+        $operational = $c3Manifest === null && in_array($args[0] ?? '', ['--authorized-ai-8e', '--ai-8e-owned-child'], true);
+        if ($operational) {
+            GatewayTestProfile::selectOperational();
+            $args[0] = $args[0] === '--authorized-ai-8e' ? '--authorized-ai-gateway' : '--ai-gateway-owned-child';
+        }
+        $dualCamera = $c3Manifest === null && in_array($args[0] ?? '', ['--authorized-ai-8d', '--ai-8d-owned-child'], true);
+        if ($dualCamera) {
+            GatewayTestProfile::selectDualCamera();
+            $args[0] = $args[0] === '--authorized-ai-8d' ? '--authorized-ai-gateway' : '--ai-gateway-owned-child';
+        }
         $demo = $c3Manifest === null && in_array($args[0] ?? '', ['--authorized-billing-demo', '--billing-demo-owned-child'], true);
+        $gateway = $c3Manifest === null && in_array($args[0] ?? '', ['--authorized-ai-gateway', '--ai-gateway-owned-child'], true);
         try {
+            $ownedChild = ($args[0] ?? null) === '--ai-gateway-owned-child';
+            $syntheticBrowser = $gateway && (($args[1] ?? null) === 'e2e-synthetic' || ($ownedChild && ($args[3] ?? null) === 'synthetic'));
+            $gatewayDemo = $gateway && (($args[1] ?? null) === 'demo' || ($ownedChild && ($args[3] ?? null) === 'demo'));
+            $e2e = $gateway && (in_array($args[1] ?? '', ['e2e', 'e2e-synthetic', 'demo'], true) || ($ownedChild && count($args) >= 3));
+            Identity::require(! $dualCamera || ($e2e && ! $gatewayDemo), 'gateway_dual_command_invalid');
+            $node = $e2e ? BillingC2Cluster::windowsPath($args[($args[0] === '--ai-gateway-owned-child') ? 2 : 4] ?? '') : null;
+            Identity::require($node === null || (is_file($node) && basename($node) === 'node.exe'), 'gateway_node_invalid');
             Identity::require(($c3Manifest === null) === ($windowsHelpers === null), 'billing_c3_windows_helper_profile_required');
             $childFlag = $c3Manifest === null ? '--billing-c2-owned-child' : '--billing-c3-owned-child';
             if ($demo) {
                 $childFlag = '--billing-demo-owned-child';
             }
-            if (count($args) === 2 && $args[0] === $childFlag) {
+            if ($gateway) {
+                $childFlag = '--ai-gateway-owned-child';
+            }
+            if (count($args) === ($syntheticBrowser || $gatewayDemo ? 4 : ($e2e ? 3 : 2)) && $args[0] === $childFlag) {
                 $stage = 'child_environment';
                 self::assertChildEnvironment();
                 if ($c3Manifest !== null) {
                     self::registerC3Coordinator('CHILD');
                 }
                 $stage = 'baseline';
-                $snapshot = BillingC2Baseline::verify($base);
+                $snapshot = $gateway ? GatewayTestProfile::baseline() : BillingC2Baseline::verify($base);
                 $root = Runtime::root();
                 self::checkWindowsRootAcl($root, windowsHelpers: $windowsHelpers);
                 Identity::require(Identity::read($root.'/protected.json') === $snapshot, 'billing_c2_parent_snapshot_mismatch');
-                Identity::require(Identity::read($root.'/child-launch.json') === self::childClaim($args[1], $c3Manifest, $demo), 'billing_c2_child_claim_invalid');
+                Identity::require(Identity::read($root.'/child-launch.json') === self::childClaim($args[1], $c3Manifest, $demo, $gateway, $node, $syntheticBrowser, $gatewayDemo), 'billing_c2_child_claim_invalid');
                 Identity::writeNew(Runtime::path($root.'/child.claim'), $demo ? BillingMinimumDemo::CHILD_CLAIM : 'owned-preflight');
                 $stage = 'framework_no_database';
                 $app = self::verifyFramework($base);
                 $stage = 'owned_cluster';
                 $cluster = new BillingC2Cluster($args[1], $root, $windowsHelpers);
                 $c3 = $c3Manifest === null ? null : new BillingC3Runtime($c3Manifest, $root, $windowsHelpers);
-                echo json_encode(['ok' => true, ...$cluster->verify($stage, $c3, $demo ? $app : null)], JSON_THROW_ON_ERROR).PHP_EOL;
+                $profile = $gateway ? new GatewayTestProfile($app, $node, $syntheticBrowser, $gatewayDemo) : null;
+                $profile?->beforeProvisioning();
+                echo json_encode(['ok' => true, ...$cluster->verify($stage, $c3, $demo ? $app : null, gateway: $profile)], JSON_THROW_ON_ERROR).PHP_EOL;
 
                 return 0;
             }
@@ -73,8 +96,15 @@ final class BillingC2Preflight
             if ($demo) {
                 $command = ['--authorized-billing-demo', 'run'];
             }
-            Identity::require(count($args) === 3 && array_slice($args, 0, 2) === $command, 'billing_c2_invalid_command');
-            $snapshot = BillingC2Baseline::verify($base);
+            if ($gateway) {
+                $command = ['--authorized-ai-gateway', $gatewayDemo ? 'demo' : ($syntheticBrowser ? 'e2e-synthetic' : ($e2e ? 'e2e' : 'run'))];
+            }
+            Identity::require(count($args) === ($e2e ? 5 : ($gateway ? 4 : 3)) && array_slice($args, 0, 2) === $command, 'billing_c2_invalid_command');
+            if ($gateway) {
+                Identity::require(preg_match('/\A[a-f0-9]{64}\z/', $args[3]) === 1
+                    && hash_equals($args[3], GatewayTestProfile::digest()), 'gateway_manifest_digest_mismatch');
+            }
+            $snapshot = $gateway ? GatewayTestProfile::baseline() : BillingC2Baseline::verify($base);
             if ($c3Manifest !== null) {
                 self::registerC3Coordinator('PARENT');
             }
@@ -87,6 +117,9 @@ final class BillingC2Preflight
             $stage = 'private_root';
             $run = bin2hex(random_bytes(8));
             $root = $temp.DIRECTORY_SEPARATOR.'silansia-p94e1-'.$run;
+            if ($gateway) {
+                GatewayTestProfile::assertPrivateLocation($root);
+            }
             Identity::require(! str_starts_with(strtolower(str_replace('\\', '/', $root)).'/', strtolower(str_replace('\\', '/', $base)).'/')
                 && ! file_exists($root) && ! is_link($root) && mkdir($root, 0700), 'billing_c2_root_create_failed');
             Runtime::canonical($root);
@@ -97,8 +130,22 @@ final class BillingC2Preflight
             putenv('SILANSIA_RUNTIME_ROOT='.$root);
             putenv('SILANSIA_RUNTIME_OWNER='.$owner);
             Identity::write($root.'/protected.json', $snapshot);
+            if ($gateway) {
+                GatewayTestProfile::capturePreservation();
+            }
             $env = self::childEnvironment($root, $run, $owner, $windowsHelpers);
-            Identity::write($root.'/child-launch.json', self::childClaim($bin, $c3Manifest, $demo));
+            if ($gateway && ($programFiles = getenv('ProgramFiles')) !== false) {
+                // NVIDIA's Windows driver uses this directory to initialize NVML.
+                $env['ProgramFiles'] = BillingC2Cluster::windowsPath($programFiles);
+            }
+            if ($e2e) {
+                foreach (['LOCALAPPDATA', 'APPDATA', 'USERPROFILE'] as $key) {
+                    $path = getenv($key);
+                    Identity::require(is_string($path) && is_dir($path), 'gateway_browser_windows_profile_missing');
+                    $env[$key] = BillingC2Cluster::windowsPath($path);
+                }
+            }
+            Identity::write($root.'/child-launch.json', self::childClaim($bin, $c3Manifest, $demo, $gateway, $node, $syntheticBrowser, $gatewayDemo));
             if ($c3Manifest !== null) {
                 $env['SILANSIA_BILLING_C3_MANIFEST'] = $c3Manifest;
                 $env['SILANSIA_BILLING_C3_DEPENDENCY_POLICY'] = BillingC3Bootstrap::policyDigest();
@@ -107,14 +154,30 @@ final class BillingC2Preflight
             Runtime::assertProtected();
 
             $stage = 'preflight_child';
-            $childArgs = [$base.'/tests/Support/run-payment-r2-integration.php', $childFlag, $bin];
+            $childArgs = [$base.'/tests/Support/run-payment-r2-integration.php', $operational ? '--ai-8e-owned-child' : ($dualCamera ? '--ai-8d-owned-child' : $childFlag), $bin];
+            if ($node !== null) {
+                $childArgs[] = $node;
+                if ($syntheticBrowser) {
+                    $childArgs[] = 'synthetic';
+                }
+                if ($gatewayDemo) {
+                    $childArgs[] = 'demo';
+                    fwrite(STDERR, 'SILANSIA_DEMO_ROOT='.$root.PHP_EOL);
+                }
+            }
             $child = $c3Manifest === null ? [PHP_BINARY, ...$childArgs] : BillingC3Bootstrap::phpCommand($childArgs, $root);
             [$code, $output] = $c3Manifest === null
-                ? self::runProcess($child, $root, $env, 300)
+                ? self::runProcess($child, $root, $env, $gatewayDemo ? 960 : ($e2e ? 720 : ($gateway ? 480 : 300)), $e2e ? 262144 : 65536)
                 : BillingC3Process::run($child, $root, $env, BillingC3ProcessJob::CHILD_SECONDS);
-            $childFacts = json_decode($output, true, 8);
+            $childFacts = json_decode($output, true, $gateway ? 32 : 8);
             $c3Checks = [];
             $demoResult = null;
+            $gatewayResult = null;
+            if ($gateway && $code === 0 && is_array($childFacts) && ($childFacts['ok'] ?? null) === true) {
+                $gatewayResult = $childFacts['gateway'] ?? null;
+                Identity::require(is_array($gatewayResult) && is_bool($gatewayResult['passed'] ?? null), 'gateway_result_unverified');
+                unset($childFacts['gateway']);
+            }
             if ($demo && $code === 0 && is_array($childFacts) && ($childFacts['ok'] ?? null) === true) {
                 $demoResult = BillingMinimumDemo::validateResult($childFacts['demo'] ?? null);
                 unset($childFacts['demo']);
@@ -132,7 +195,11 @@ final class BillingC2Preflight
                 && $childFacts['negative_catalog_checks'] === 3, 'billing_c2_child_unverified');
 
             $stage = 'cleanup_private_root';
-            BillingC2Baseline::verify($base);
+            if ($gateway) {
+                GatewayTestProfile::verifyPreservation();
+            } else {
+                BillingC2Baseline::verify($base);
+            }
             if ($c3Manifest !== null) {
                 BillingC3Admission::verifyManifest($c3Manifest);
             }
@@ -143,6 +210,13 @@ final class BillingC2Preflight
                 $job->assertCleanupProcesses([$job->process(getmypid())]);
             }
             self::removePrivateRoot($root);
+            if ($gateway) {
+                Identity::require(! file_exists($root), 'gateway_root_postcheck_failed');
+                echo json_encode(['status' => $gatewayResult['passed'] ? 'PASS' : 'PARTIAL', 'mode' => 'ai-gateway',
+                    ...$childFacts, 'root_removed' => true, 'gateway' => $gatewayResult], JSON_THROW_ON_ERROR).PHP_EOL;
+
+                return $gatewayResult['passed'] ? 0 : 1;
+            }
             if ($demo) {
                 echo json_encode(['mode' => 'billing-minimum-demo', ...$demoResult, 'database_dropped' => true,
                     'cluster_stopped' => true, 'root_removed' => true], JSON_THROW_ON_ERROR).PHP_EOL;
@@ -164,8 +238,13 @@ final class BillingC2Preflight
 
                 return 78;
             }
+            $details = self::childFailureDetails($childFacts, $c3Manifest !== null);
+            if ($gateway && is_array($childFacts)) {
+                $details = array_intersect_key($childFacts, array_flip(['stage', 'reason']));
+                $details = array_combine(array_map(static fn ($key) => 'child_'.$key, array_keys($details)), $details);
+            }
             echo json_encode(['status' => 'BLOCKED', 'stage' => $stage, 'reason' => $reason, 'root' => $root,
-                ...self::childFailureDetails($childFacts, $c3Manifest !== null)], JSON_THROW_ON_ERROR).PHP_EOL;
+                ...$details], JSON_THROW_ON_ERROR).PHP_EOL;
             if ($c3Manifest !== null) {
                 BillingC3ProcessJob::signalFailure();
             }
@@ -294,7 +373,8 @@ final class BillingC2Preflight
         }
     }
 
-    private static function childClaim(string $bin, ?string $c3Manifest = null, bool $demo = false): array
+    private static function childClaim(string $bin, ?string $c3Manifest = null, bool $demo = false, bool $gateway = false, ?string $node = null,
+        bool $syntheticBrowser = false, bool $gatewayDemo = false): array
     {
         $claim = ['root' => Runtime::root(), 'bin' => BillingC2Cluster::windowsPath($bin)];
         if ($c3Manifest !== null) {
@@ -303,6 +383,14 @@ final class BillingC2Preflight
         }
         if ($demo) {
             $claim['functional_demo'] = true;
+        }
+        if ($gateway) {
+            $claim['gateway_manifest'] = GatewayTestProfile::digest();
+            if ($node !== null) {
+                $claim['gateway_e2e_node'] = $node;
+                $claim['gateway_e2e_synthetic'] = $syntheticBrowser;
+                $claim['gateway_e2e_demo'] = $gatewayDemo;
+            }
         }
         $claim['digest'] = hash_hmac('sha256', json_encode($claim, JSON_THROW_ON_ERROR), getenv('SILANSIA_RUNTIME_OWNER'));
 

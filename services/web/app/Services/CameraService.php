@@ -39,7 +39,14 @@ class CameraService
                 if ($camera->source_type === 'uploaded_video') {
                     $file = $data['video'] ?? null;
                     if (! $file instanceof UploadedFile) {
-                        $this->reject('video', 'Pilih klip MP4 untuk sumber video.');
+                        $this->reject('video', 'Pilih klip untuk sumber video.');
+                    }
+
+                    if (CameraVideoNormalizer::enabled()) {
+                        $camera = $this->saveNewCamera($camera, null);
+                        app(CameraVideoUpload::class)->queue($camera, $admin, $file);
+
+                        return $camera;
                     }
 
                     $this->lockVideoReferences();
@@ -118,6 +125,9 @@ class CameraService
                 } elseif ($action === 'clear') {
                     $camera->source_reference = null;
                 }
+                if (($changingType || $action !== 'keep') && $camera->video_upload_status !== null) {
+                    $camera->video_upload_id = $camera->video_upload_status = $camera->video_sha256 = null;
+                }
                 if (! in_array($data['source_type'], CameraSource::TYPES, true)) {
                     $this->reject('source_type', 'Jenis sumber tidak didukung.');
                 }
@@ -128,8 +138,8 @@ class CameraService
                 // tanpa mendekripsi nilai lama pada pemeriksaan dirty encrypted cast.
                 $attributes = $camera->getAttributes();
                 $changes = [];
-                foreach (['name', 'room_id', 'source_type', 'source_reference'] as $field) {
-                    if ($attributes[$field] !== $camera->getRawOriginal($field)) {
+                foreach (['name', 'room_id', 'source_type', 'source_reference', 'video_upload_id', 'video_upload_status', 'video_sha256'] as $field) {
+                    if (($attributes[$field] ?? null) !== $camera->getRawOriginal($field)) {
                         $changes[$field] = $attributes[$field];
                     }
                 }
@@ -150,10 +160,16 @@ class CameraService
                     $this->reject('room_id', 'Kamar kamera berubah. Muat ulang halaman.');
                 }
                 if ($active) {
+                    if (in_array($camera->video_upload_status, ['uploaded', 'processing'], true)) {
+                        $this->reject('camera', 'Tunggu konversi klip selesai sebelum mengaktifkan kamera.');
+                    }
                     $this->eligibleRoom($rooms->get($camera->room_id), $classes);
                 }
                 if ($camera->is_active === $active) {
                     return false;
+                }
+                if (! $active) {
+                    app(AiMonitoringControl::class)->ensureCameraIdle($camera->id);
                 }
                 if ($active) {
                     try {
@@ -198,16 +214,56 @@ class CameraService
                 if ($camera->source_type !== 'uploaded_video' && $camera->aiDetections()->exists()) {
                     $this->reject('video', 'Jenis sumber kamera yang memiliki riwayat deteksi tidak dapat diubah.');
                 }
+                if (CameraVideoNormalizer::enabled()) {
+                    app(CameraVideoUpload::class)->queue($camera, $admin, $file);
+
+                    return;
+                }
                 $this->lockVideoReferences();
                 $media->withStoredSimulation($file, function (string $source) use ($camera): void {
                     $camera->source_reference = $source;
-                    if (Camera::whereKey($camera->id)->toBase()->update([
+                    $changes = [
                         'source_type' => 'uploaded_video',
                         'source_reference' => $camera->getAttributes()['source_reference'],
                         'updated_at' => $camera->freshTimestampString(),
-                    ]) !== 1) {
+                    ];
+                    if ($camera->video_upload_status !== null) {
+                        $changes += ['video_upload_id' => null, 'video_upload_status' => null, 'video_sha256' => null];
+                    }
+                    if (Camera::whereKey($camera->id)->toBase()->update($changes) !== 1) {
                         $this->reject('video', 'Penggantian klip belum tersimpan. Muat ulang halaman dan coba lagi.');
                     }
+                });
+            });
+    }
+
+    public function publishNormalizedSimulation(User $actor, Camera $target, string $uploadId, UploadedFile $output): void
+    {
+        $this->locked($actor, [$target->room_id], $target,
+            function ($admin, $rooms, $classes, Camera $camera) use ($target, $uploadId, $output): void {
+                Gate::forUser($admin)->authorize('update', $camera);
+                if ($camera->video_upload_id !== $uploadId || $camera->video_upload_status !== 'processing') {
+                    return;
+                }
+                if ($camera->is_active || $camera->room_id !== $target->room_id
+                    || ($camera->source_type !== 'uploaded_video' && $camera->aiDetections()->exists())) {
+                    $this->reject('video', 'Konfigurasi kamera berubah selama konversi.');
+                }
+                $this->eligibleRoom($rooms->get($camera->room_id), $classes);
+                $this->lockVideoReferences();
+                $checksum = hash_file('sha256', $output->getPathname());
+                if ($checksum === false) {
+                    $this->reject('video', 'Checksum klip belum dapat diverifikasi.');
+                }
+                app(FamilyCameraMedia::class)->withStoredSimulation($output, function (string $source) use ($camera, $checksum): void {
+                    $camera->source_reference = $source;
+                    Camera::whereKey($camera->id)->toBase()->update([
+                        'source_type' => 'uploaded_video',
+                        'source_reference' => $camera->getAttributes()['source_reference'],
+                        'video_sha256' => $checksum,
+                        'video_upload_status' => 'ready',
+                        'updated_at' => $camera->freshTimestampString(),
+                    ]);
                 });
             });
     }

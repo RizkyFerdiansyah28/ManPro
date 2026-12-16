@@ -1,32 +1,80 @@
-# Silansia
+# SILANSIA Web Service
 
-Aplikasi web pemantauan lansia untuk panti. Implementasi saat ini mencakup fondasi database Phase 1, autentikasi/provisioning/otorisasi Phase 2, pengelolaan lansia dan hubungan keluarga Phase 3A, kelas layanan dan kamar Phase 3B, masa tinggal dan enrollment Phase 3C, konfigurasi kamera Admin Phase 4A, gateway hasil AI Phase 4B yang default nonaktif, serta monitoring baca Admin/Perawat Phase 5.
+Web Service menyediakan aplikasi Laravel dan React/Inertia untuk Admin, Perawat, dan Keluarga. Service ini mengelola PostgreSQL, otorisasi berbasis sesi, Billing simulasi, Service Entitlement, video privat, serta penerimaan event AI.
 
-Laravel 13, PostgreSQL, Inertia React, Tailwind CSS 4, dan Vite digunakan sesuai dependency yang sudah tersedia. Entitas aplikasi memakai UUID. Tidak ada registrasi publik.
+## Fitur berdasarkan peran
 
-## Menjalankan lokal
+| Peran | Beranda | Cakupan |
+| --- | --- | --- |
+| Admin | `/admin` | Kelola akun Perawat dan Keluarga, lansia, penanggung jawab, kelas layanan, kamar, masa tinggal, enrollment, kamera, invoice, dan pemeriksaan pembayaran. |
+| Perawat | `/perawat` | Pantau CCTV dan rekaman, terima notifikasi dugaan jatuh, verifikasi identitas dan insiden, serta selesaikan penanganan atau tandai alarm palsu. |
+| Keluarga | `/keluarga` | Lihat lansia yang terhubung, tagihan dan pembayaran simulasi, notifikasi darurat, riwayat insiden terverifikasi, laporan Gait, dan CCTV VIP sesuai hak akses. |
 
-Jalankan perintah di bawah dari `services/web/`. Bagian bernomor fase mendokumentasikan cakupan dan keputusan pada saat masing-masing fase dikerjakan.
+Masuk dari `/login`. Admin membuat dan mengaktifkan akun Perawat dan Keluarga. Ketiga peran dapat memperbarui nama tampilan melalui **Profil saya**.
 
-Gunakan PHP dengan ekstensi pdo_pgsql, Composer, Node/npm, dan PostgreSQL. Pada mesin ini PHP tersedia melalui Herd:
+Perlindungan staf dan penanganan insiden berlaku untuk semua kelas terlepas dari status tagihan. Hak Keluarga dinilai per penghuni berdasarkan hubungan akun, manfaat kelas dan kondisi layanan. Video CCTV serta bukti pembayaran tetap berada di penyimpanan privat. [Kontrak AI Gateway v1](../../docs/api/SILANSIA_AI_GATEWAY_V1.md) · [Kontrak pembayaran](../../docs/api/SILANSIA_PAYMENT_HTTP_CONTRACT.md)
 
-~~~powershell
-$php = 'C:/Users/Dije Naufal/.config/herd/bin/php85/php.exe'
-& $php --version
-~~~
+## Menjalankan Web Service
 
-Untuk checkout baru, pasang dependency yang belum tersedia dengan composer install dan npm ci. Buat .env dari .env.example hanya jika .env belum ada, isi koneksi PostgreSQL privat, dan buat APP_KEY hanya pada instalasi baru. Jangan menimpa .env atau mengganti key instalasi yang sudah digunakan. Hindari composer setup pada instalasi yang sudah memiliki key.
+Gunakan PHP yang sesuai dengan `composer.lock` dan ekstensi `pdo_pgsql`, Composer, PostgreSQL, serta Node/npm. Vite yang terkunci menerima Node `20.19+` pada cabang 20, atau `22.12+`. Untuk normalisasi video, sediakan FFmpeg dengan `libx264` dan FFprobe.
 
-~~~powershell
-& $php artisan migrate:status
-& $php artisan migrate
-npm.cmd run build
-& $php artisan serve
-# Alternatif saat mengembangkan frontend, pada terminal terpisah:
-npm.cmd run dev
-~~~
+Dari root repositori, pasang dependensi dan buat aset frontend.
 
-Migration UUID Phase 1 sengaja berhenti bila ada user legacy atau sesi terhubung yang belum dipetakan. Jangan menghapus data untuk melewati guard. Tidak ada migration baru untuk Phase 2, Phase 3A–3C, atau Phase 4A.
+```powershell
+Set-Location services/web
+composer install
+npm ci
+npm run build
+```
+
+Untuk instalasi baru, buat `.env` dari [`.env.example`](.env.example) hanya jika file belum ada. Isi koneksi PostgreSQL secara privat. Buat `APP_KEY` dengan `php artisan key:generate` hanya pada instalasi baru tanpa key. Verifikasi target dan ikuti panduan skema sebelum menjalankan migration atau seeder. Untuk database yang sudah digunakan, pertahankan `.env` dan key instalasinya. [Panduan database](../../docs/database/README.md)
+
+Untuk menjalankan web beserta pengendali AI dan worker, ikuti [mulai cepat di README utama](../../README.md#mulai-cepat-di-windows). Untuk mengerjakan web dan frontend saja, gunakan server berikut dari `services/web/` saat stack utama berhenti.
+
+| Terminal | Perintah | Kegunaan |
+| --- | --- | --- |
+| Laravel | `php artisan serve --host=127.0.0.1 --port=8000` | Menjalankan aplikasi di [port 8000](http://127.0.0.1:8000/login). |
+| Vite | `npm run dev` | Memuat ulang perubahan frontend. Jalankan di terminal lain bila diperlukan. |
+
+PHP Herd dapat dipanggil lewat path executable jika `php` belum tersedia di PATH. Pada instalasi yang belum memiliki Admin, bootstrap awal dilakukan secara interaktif lewat `php artisan silansia:bootstrap-admin`. Perintah ini meminta kata sandi tersembunyi.
+
+## Struktur Web Service
+
+| Lokasi | Isi |
+| --- | --- |
+| [`app/`](app/) | Controller, model, validasi, otorisasi, layanan domain, dan job. |
+| [`routes/`](routes/) | Rute web dan endpoint integrasi. |
+| [`resources/js/`](resources/js/) | Halaman React/Inertia dan komponen antarmuka. |
+| [`database/`](database/) | Migration, factory, dan seeder. |
+| [`tests/`](tests/) | Unit dan feature test PHP, regresi frontend, dan acceptance browser. |
+
+## Pengujian
+
+Jalankan dari `services/web/`.
+
+```powershell
+php vendor/bin/phpunit --testsuite Unit --do-not-cache-result
+node --test tests/Frontend/*.test.mjs
+npm run build
+```
+
+Untuk HTTP regression pada PostgreSQL, profil `LOCAL-FINAL` membandingkan digest source sebelum membuat klaster disposable baru. Ia memerlukan Windows, dependensi proyek, dan PostgreSQL 18 di `C:\Program Files\PostgreSQL\18\bin`. Runner memverifikasi ownership dan identitas target, serta memakai root runtime privat per invocation.
+
+```powershell
+$snapshot = php tests/Support/run-local-final.php snapshot | ConvertFrom-Json
+php tests/Support/run-local-final.php run $snapshot.digest management
+```
+
+Kelompok lain yang tersedia adalah `family`, `ledger`, `ledger-schema`, dan `workflow`. Untuk `workflow`, siapkan path FFmpeg dan FFprobe melalui `SILANSIA_LOCAL_FINAL_FFMPEG` dan `SILANSIA_LOCAL_FINAL_FFPROBE`, serta klip `artifacts/samples/fall/public/fall-01-h264.mp4` di AI Service sesuai checksum runner. Saat pengujian berjalan, tunda build Vite agar aset yang diawasi guard tetap stabil. [Runner LOCAL-FINAL](tests/Support/run-local-final.php) · [Panduan artefak AI](../ai-service/artifacts/README.md)
+
+Acceptance browser Billing memakai fixture sintetis yang terpisah dari HTTP regression PostgreSQL. [Panduan browser](tests/Browser/README.md)
+
+## Catatan fase terdahulu
+
+<details>
+<summary>Riwayat modul web dan keputusan tiap fase</summary>
+
+Catatan berikut merekam kondisi setiap fase saat dikerjakan. Untuk menjalankan snapshot saat ini, gunakan konfigurasi dan perintah di atas.
 
 ## Membuat Admin awal
 
@@ -233,3 +281,5 @@ Sesudah transfer committed, request baru keluarga lama ditolak untuk lansia yang
 Pembaruan portal memakai tombol manual tanpa polling staf. Halaman Family dimuat sebagai chunk terpisah. Tidak ada migration/seeder/sinkronisasi atau perubahan data development dalam fase ini. Worker `tests/Support/family-portal-worker.php` hanya untuk HTTP concurrency tests pada DB owned runner, jangan dijalankan langsung.
 
 Rancangan historis: [audit Phase 8](../../docs/report/SILANSIA_PHASE_8_AUDIT_REPORT.md). Hasil aktual, batas browser dan smoke test: [laporan Phase 8](../../docs/report/SILANSIA_PHASE_8_REPORT.md).
+
+</details>

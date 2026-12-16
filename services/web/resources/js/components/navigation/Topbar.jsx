@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import Button from '../ui/Button';
 import { roleLabels } from '../../utils/navigation';
 
@@ -13,7 +14,9 @@ export default function Topbar({ user, context, notifications, menuOpen, drawerI
                 <p className="ui-topbar__eyebrow">Ruang kerja {roleLabel}</p><p className="ui-topbar__title">{context.title}</p>
             </div>}
             <div className="ui-topbar__account">
-                <div className="ui-topbar__identity"><p className="ui-topbar__name">{user.name}</p><p className="ui-topbar__role">{roleLabel}</p></div>
+                <Link href="/profil" className="ui-topbar__identity" aria-label="Profil saya">
+                    <p className="ui-topbar__name">{user.name}</p><p className="ui-topbar__role">{roleLabel}</p>
+                </Link>
                 <Button variant="secondary" onClick={onLogout} processing={logoutProcessing}>{logoutProcessing ? 'Keluar…' : 'Keluar'}</Button>
             </div>
         </div>

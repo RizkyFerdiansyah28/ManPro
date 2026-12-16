@@ -10,12 +10,17 @@ use Throwable;
 
 final class NotificationDispatch
 {
-    public static function afterCommit(string $incidentId): void
+    public static function afterCommit(string $incidentId, bool $demo = false): void
     {
         try {
-            DB::afterCommit(function () use ($incidentId) {
+            DB::afterCommit(function () use ($incidentId, $demo) {
                 try {
-                    Bus::dispatch(new ReconcileFallNotifications($incidentId));
+                    $job = new ReconcileFallNotifications($incidentId);
+                    if ($demo) {
+                        Bus::dispatchSync($job);
+                    } else {
+                        Bus::dispatch($job);
+                    }
                 } catch (Throwable) {
                     self::warning();
                 }

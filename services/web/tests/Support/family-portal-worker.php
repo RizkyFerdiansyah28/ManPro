@@ -41,8 +41,12 @@ try {
     $guard->assertSafe($app, DB::connection());
     $request = Request::create($data['path'], 'GET', server: ['HTTP_X_INERTIA' => 'true',
         'HTTP_ACCEPT' => 'text/html, application/xhtml+xml', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-    $request->headers->set('X-Inertia-Version', app(HandleInertiaRequests::class)->version($request));
+    $request->headers->set('X-Inertia-Version', (string) app(HandleInertiaRequests::class)->version($request));
     $response = $app->make(HttpKernel::class)->handle($request);
+    if ($response->getStatusCode() !== 200 || ! $response->headers->has('X-Inertia')) {
+        echo json_encode(['ok' => false, 'status' => $response->getStatusCode(), 'kind' => 'unexpected_inertia_response']).PHP_EOL;
+        exit(1);
+    }
     echo json_encode(['ok' => true, 'status' => $response->getStatusCode(),
         'page' => json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR)], JSON_THROW_ON_ERROR).PHP_EOL;
 } catch (Throwable $e) {

@@ -46,6 +46,7 @@ class IncidentReadService
         $page = (int) ($request->validated('page') ?? 1);
         $offset = ($page - 1) * 15;
         $query = $this->projection()->where('f.id', $id)->addSelect('f.notes')
+            ->selectRaw("COALESCE(d.metadata #>> '{gateway,origin}' = 'remote_demo_video', false) AS video_simulation")
             ->selectRaw('(SELECT count(*)::int FROM fall_incident_actions a WHERE a.fall_incident_id=f.id) AS action_total')
             ->selectRaw("COALESCE((SELECT jsonb_agg(to_jsonb(journal)) FROM (
                 SELECT a.id,a.sequence,a.action,a.from_status,a.to_status,a.notes,a.acted_at,

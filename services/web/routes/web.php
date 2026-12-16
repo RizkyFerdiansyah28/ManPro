@@ -4,6 +4,7 @@ require __DIR__.'/payments.php';
 require __DIR__.'/payment-pages.php';
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\AiMonitoringController;
 use App\Http\Controllers\Admin\Billing\InvoiceController;
 use App\Http\Controllers\Admin\Billing\InvoiceIssuanceController;
 use App\Http\Controllers\Admin\CameraController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Admin\ResidentController as AdminResidentController;
 use App\Http\Controllers\Admin\ResidentOperationsController;
 use App\Http\Controllers\Admin\RoomController;
 use App\Http\Controllers\Admin\ServiceClassController;
+use App\Http\Controllers\Auth\ProfileController;
 use App\Http\Controllers\Auth\SessionController;
 use App\Http\Controllers\Family\CameraController as FamilyCameraController;
 use App\Http\Controllers\Family\DashboardController as FamilyDashboardController;
@@ -37,6 +39,8 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'auth.session'])->group(function () {
+    Route::get('/profil', [ProfileController::class, 'show'])->name('profile.show');
+    Route::patch('/profil', [ProfileController::class, 'update'])->name('profile.update');
     Route::middleware('can:viewNotifications')->prefix('notifications')->name('notifications.')->group(function () {
         Route::get('/', [NotificationController::class, 'index'])->name('index');
         Route::get('/summary', [NotificationController::class, 'summary'])->middleware('throttle:notification-summary')->name('summary');
@@ -70,6 +74,9 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
             Route::get('/{invoice}', [InvoiceController::class, 'show'])->whereUuid('invoice')->middleware('throttle:invoice-read')->name('show');
         });
         Route::get('/camera-room-options', [CameraController::class, 'roomOptions'])->name('camera-room-options');
+        Route::get('/ai-monitoring', [AiMonitoringController::class, 'status'])->name('ai-monitoring.status');
+        Route::post('/ai-monitoring/start', [AiMonitoringController::class, 'start'])->name('ai-monitoring.start');
+        Route::post('/ai-monitoring/stop', [AiMonitoringController::class, 'stop'])->name('ai-monitoring.stop');
         Route::get('/cameras', [CameraController::class, 'index'])->name('cameras.index');
         Route::get('/cameras/create', [CameraController::class, 'create'])->name('cameras.create');
         Route::post('/cameras', [CameraController::class, 'store'])->name('cameras.store');

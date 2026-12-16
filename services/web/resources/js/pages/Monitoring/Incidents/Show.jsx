@@ -46,7 +46,9 @@ export default function Show({ incident, actions: journal }) {
             <div>
                 <h1>Detail insiden</h1>
                 <p>Rekaman deteksi AI, verifikasi manual, dan penanganan ditampilkan terpisah.</p>
-                <div className="ui-incident-status-line"><IncidentStatus status={incident.status} /><StatusBadge tone={incident.is_verified ? 'info' : 'neutral'}>{incident.is_verified ? 'Jatuh benar terverifikasi manusia' : 'Belum/tidak terverifikasi'}</StatusBadge></div>
+                <div className="ui-incident-status-line"><IncidentStatus status={incident.status} /><StatusBadge tone={incident.is_verified ? 'info' : 'neutral'}>{incident.is_verified ? 'Jatuh benar terverifikasi manusia' : 'Belum/tidak terverifikasi'}</StatusBadge>
+                    {incident.video_simulation && <StatusBadge tone="info">Simulasi berbasis video</StatusBadge>}
+                </div>
             </div>
             <div className="ui-incident-detail-header__actions">
                 <Link href="/monitoring/incidents" className="ui-button ui-button--secondary"><span aria-hidden="true">←</span> Kembali ke seluruh insiden</Link>

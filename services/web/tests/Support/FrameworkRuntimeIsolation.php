@@ -118,6 +118,9 @@ final class FrameworkRuntimeIsolation
     public static function attach(Application $app): void
     {
         self::environment();
+        if (getenv('SILANSIA_GATEWAY_PROFILE') === '1') {
+            GatewayTestProfile::attach($app);
+        }
         $app->useStoragePath(getenv('LARAVEL_STORAGE_PATH'));
         // Laravel's default absolute cache prefixes omit Windows drive letters.
         // All env destinations have already passed canonical owned-root validation.

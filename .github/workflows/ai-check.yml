@@ -29,20 +29,41 @@ jobs:
 
       - name: Periksa paket AI
         working-directory: services/ai-service
+        env:
+          PYTHONPATH: src
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import tomllib
 
-          project = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
+          config = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))
+          project = config['project']
           version = Path('.python-version').read_text(encoding='utf-8').strip()
-          if not version or project['project']['requires-python'] != f'=={version}':
+          if not version or project['requires-python'] != f'=={version}':
               raise SystemExit('Pin Python pada .python-version dan pyproject.toml berbeda.')
 
-          sources = sorted(Path('src/silansia_ai').rglob('*.py'))
-          if not sources:
+          lock = tomllib.loads(Path('uv.lock').read_text(encoding='utf-8'))
+          packages = {package['name']: package for package in lock['package']}
+          if lock['requires-python'] != project['requires-python']:
+              raise SystemExit('Pin Python pada uv.lock berbeda.')
+          for dependency in project['dependencies']:
+              name, pinned = dependency.split('==', 1)
+              if packages[name]['version'] != pinned:
+                  raise SystemExit(f'Pin {name} pada uv.lock berbeda.')
+          cuda_index = 'https://download.pytorch.org/whl/cu128'
+          for name in ('torch', 'torchvision'):
+              package = packages[name]
+              if package['source']['registry'] != cuda_index or not any(
+                  wheel['url'].endswith('-cp312-cp312-win_amd64.whl') and wheel.get('hash', '').startswith('sha256:')
+                  for wheel in package['wheels']
+              ):
+                  raise SystemExit(f'Wheel CUDA Windows dengan checksum tidak ditemukan untuk {name}.')
+
+          if not Path('src/silansia_ai/__init__.py').is_file():
               raise SystemExit('Sumber paket silansia_ai tidak ditemukan.')
+          sources = sorted(source for folder in ('src', 'scripts', 'tests') for source in Path(folder).rglob('*.py'))
           for source in sources:
               compile(source.read_bytes(), str(source), 'exec')
-          print(f'Metadata dan sintaks {len(sources)} file Python valid.')
+          print(f'Metadata, lock, dan sintaks {len(sources)} file Python valid.')
           PY
+          python3 -B -m unittest discover -s tests -v

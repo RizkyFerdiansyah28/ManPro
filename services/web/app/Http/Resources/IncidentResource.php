@@ -34,6 +34,9 @@ class IncidentResource extends JsonResource
                 'verifier_name' => $row->verifier_name, 'legacy_notes' => $row->notes,
                 'version' => $canHandle ? IncidentVersion::ofAttributes((array) $row) : null,
                 'allowed_actions' => $canHandle ? $allowed : []];
+            if ($row->video_simulation ?? false) {
+                $data['video_simulation'] = true;
+            }
         }
 
         return $data;

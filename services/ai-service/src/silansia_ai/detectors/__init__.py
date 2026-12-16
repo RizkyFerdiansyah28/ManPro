@@ -1,0 +1,1 @@
+"""Detektor standalone SILANSIA."""

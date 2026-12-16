@@ -99,7 +99,7 @@ class FamilyPortalReadService
                     return [...$props, 'access' => $access, 'period' => $period, 'date' => $date, 'today' => $today,
                         'from' => $start->toDateString(), 'until' => $end->subDay()->toDateString(),
                         'counts' => $access['status'] === 'allowed' && $ownershipStart !== null
-                            ? $this->monitoringRead->gait($resident, $ownershipStart, $start, $end) : []];
+                            ? $this->monitoringRead->gait($resident, $request->user()->id, $ownershipStart, $start, $end) : []];
                 }
 
                 $access = $entitlement['benefits'][FamilyMonitoringRead::INCIDENT_BENEFITS[$mode]];

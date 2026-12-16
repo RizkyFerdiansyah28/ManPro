@@ -5,7 +5,7 @@ import { ManagementControl } from './Management/ManagementForm';
 import NavigationIcon from './navigation/NavigationIcon';
 import { cameraSourceLabels, cameraSources } from '../utils/cameraSources';
 
-export default function CameraFields({ form, camera = null, uploadLimit, onRoomSelected }) {
+export default function CameraFields({ form, camera = null, uploadLimit, onRoomSelected, normalizeVideo }) {
     const sourceLocked = Boolean(camera?.is_active);
     const typeLocked = sourceLocked || Boolean(camera?.detections_count);
     const changingRoom = Boolean(camera && form.data.room_id !== camera.room.id);
@@ -45,7 +45,7 @@ export default function CameraFields({ form, camera = null, uploadLimit, onRoomS
                 </label>)}
             </div>
         </fieldset>}
-        {!camera && form.data.source_type === 'uploaded_video' && <CameraVideoInput form={form} limit={uploadLimit} preview />}
+        {!camera && form.data.source_type === 'uploaded_video' && <CameraVideoInput form={form} limit={uploadLimit} normalize={normalizeVideo} preview />}
         {((!camera && form.data.source_type === 'rtsp') || (camera && form.data.source_type !== 'webcam' && form.data.source_action === 'replace')) && <FormField id="source_reference" label={form.data.source_type === 'rtsp' ? 'URL sumber privat baru' : 'Referensi berkas privat baru'} type="password" autoComplete="new-password" spellCheck={false} maxLength={4096} value={form.data.source_reference} onChange={(event) => form.setData('source_reference', event.target.value)} error={form.errors.source_reference} hint={form.data.source_type === 'rtsp' ? 'Hanya rtsp/rtsps. Disimpan terenkripsi tanpa koneksi atau uji jaringan. Boleh kosong saat pendaftaran nonaktif.' : 'Gunakan path relatif pada penyimpanan privat. Untuk mengunggah berkas baru, buka detail kamera.'} />}
         {form.data.source_type === 'webcam' && <p className="ui-camera-note">Webcam tidak menggunakan referensi sumber. Izin kamera diminta saat pengguna menyalakan webcam di halaman pemantauan.</p>}
     </>;
